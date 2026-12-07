@@ -10,12 +10,12 @@
 #     and settings.local.json (loaded, hooks and all, by the next session there).
 #   Read: denied under <home>/.ssh and <home>/.claude/channels, and on the credential files
 #   .git-credentials, .config/git/credentials, .config/gh, .netrc, .cargo/credentials and
-#   .cargo/credentials.toml, and on this checkout's .router/keys (E-SANDTRIM.W1: no worker reads the
-#   approval key).
+#   .cargo/credentials.toml, and on the .router/keys of every worktree of the project but its own (E-SANDTRIM.W1: no
+#   worker reads the approval key, wherever the router's checkout is).
 #   Grep, Glob: denied when their path is, lies under, or contains one of those directories.
-#   Bash (E-SANDBOXCLEAN.W1, DEC-102; the Claude Code Bash sandbox is off, DEC-101): denied when the command's
-#   text names a key, token or git-dir path - <home>/.ssh, .claude/channels, the credential files above, this
-#   checkout's .router/ and the main checkout's .router/, the shared git dir's config, hooks, keel-hooks, info,
+#   Bash (E-SANDBOXCLEAN.W1, DEC-104; the Claude Code Bash sandbox is off, DEC-101): denied when the command's
+#   text names a key, token or git-dir path - <home>/.ssh, .claude/channels, the credential files above, the
+#   .router/ of every worktree of the project, the router-app/inbox/worker scripts of the Keel folder and of every other worktree, the shared git dir's config, hooks, keel-hooks, info,
 #   commondir and config.worktree, the worktree's own .git link and .claude/settings*.json - or builds the git
 #   dir with a $(git rev-parse --git-common-dir) substitution. The words are read by scripts/router-bash-paths.jq
 #   (which holds the rules and the known limits: it reads text, it runs no shell); a command that names none of
@@ -86,7 +86,9 @@ if [ "$who" = router ]; then
   [ "$(printf '%s' "$in" | jq -r '.agent_type // ""')" = router ] || exit 0
   case "$tool" in Read|Grep|Glob) ;; *) exit 0;; esac
 fi
-ck=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd -P) || { echo "router-file-guard: cannot find its checkout" >&2; exit 2; }
+# the Keel folder this script is in (a checkout, when its own scripts/ copy is run): it holds the Bash check's jq program
+# and the router's scripts, never the project's keys or .router/ (E-APPBUNDLE.W4: those are found through git below)
+kf=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd -P) || { echo "router-file-guard: cannot find its folder" >&2; exit 2; }
 # The one list of credential paths under the home (E-SANDBOXCLEAN.W1 review: it was written twice): the file tools'
 # Read, Grep and Glob and the worker's Bash check read it from here; cargo's two are a worker's only.
 cred_rel=".ssh .claude/channels .git-credentials .config/git/credentials .config/gh .netrc"
@@ -102,7 +104,7 @@ if [ "$tool" = Bash ] && [ "$who" = worker ]; then
   # the jq program is superlinear in a command's length (13 s on 32 KB of repeated ~): a command over 8 KB is refused
   # unread (a long script goes in a file the Write tool makes), and the read itself is cut off at 5 s; either way it fails closed
   [ "$(printf '%s' "$cmd" | wc -c)" -le 8192 ] || deny "Bash: the command is over 8192 bytes, too long to read for a protected path; put the script in a file and run that"
-  jqf=$ck/scripts/router-bash-paths.jq
+  jqf=$kf/scripts/router-bash-paths.jq
   [ -f "$jqf" ] || { echo "router-file-guard: no $jqf" >&2; exit 2; }
   # the shared git dir, read from the worktree's .git link and its admin dir's commondir (no git is run here)
   gdir=
@@ -112,8 +114,12 @@ if [ "$tool" = Bash ] && [ "$who" = worker ]; then
     case "$adm" in /*) ;; *) adm=;; esac
     [ -z "$adm" ] || gdir=$(cd -P "$adm/$(cat "$adm/commondir" 2>/dev/null)" 2>/dev/null && pwd -P) || gdir=
   fi
-  routers=$ck
-  case "$gdir" in */.git) routers="$routers ${gdir%/.git}";; esac
+  # the router's checkout may be any worktree of the project (E-APPBUNDLE review round 2), so the .router/ of every
+  # worktree is protected, the worker's own too (stricter than the file tools' keys rule: no worker or test of its
+  # has business in a real .router/), found from the worktree it was given, plus the main checkout of the git dir
+  routers=$(git -C "$wt" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+  case "$gdir" in */.git) routers="$routers$nl${gdir%/.git}";; esac
+  [ -n "$routers" ] || { echo "router-file-guard: cannot find the project's checkout (not in a git directory)" >&2; exit 2; }
   prot=$(
     pr() { printf '%s\t%s\n' "$1" "$2"; }
     for raw in "$2" "$home"; do
@@ -121,9 +127,19 @@ if [ "$tool" = Bash ] && [ "$who" = worker ]; then
         pr "${raw%/}/$rel" "${raw%/}/$rel holds a key or token, not a worker's to touch (use the owner's own terminal)"
       done
     done
-    for rc in $routers; do pr "$rc/.router" "$rc/.router is the router's state and keys, not a worker's to touch (a worker's test or script runs in a temp project)"; done
-    # the router's own scripts that write .router/: a worker runs its worktree's copies, which refuse it, never these
-    for sc in router-app.sh router-inbox.sh router-worker.sh; do pr "$ck/scripts/$sc" "$ck/scripts/$sc is the router's, not a worker's to run"; done
+    # the router's own scripts that write .router/: the Keel folder's, and the copies in every other worktree (the main
+    # checkout's run from there writes its .router/); a worker runs its own worktree's copies, which refuse it
+    scs="router-app.sh router-inbox.sh router-worker.sh"
+    for sc in $scs; do pr "$kf/scripts/$sc" "$kf/scripts/$sc is the router's, not a worker's to run"; done
+    oifs=$IFS; IFS=$nl
+    for rc in $routers; do
+      pr "$rc/.router" "$rc/.router is the router's state and keys, not a worker's to touch (a worker's test or script runs in a temp project)"
+      [ "$(cd -P "$rc" 2>/dev/null && pwd -P)" != "$wt" ] || continue
+      IFS=$oifs
+      for sc in $scs; do pr "$rc/scripts/$sc" "$rc/scripts/$sc is the router's, not a worker's to run"; done
+      IFS=$nl
+    done
+    IFS=$oifs
     for w in "$wt" "$1"; do
       pr "${w%/}/.git" "the worktree's .git link is git's, not a worker's to change"
       pr "${w%/}/.claude/settings.json" "the next session in this worktree loads it (read it with the Read tool)"
@@ -180,9 +196,29 @@ fi
 # E-SANDTRIM.W1: no worker reads the approval key or a credential file; the router reads no key either. The file tools
 # keep .router/ itself readable but its keys (a worker reads its brief copy and the router its own state), where the Bash
 # check above refuses the whole folder: a shell's command can write it and a test has no business there (deliberate).
+# The keys live in the project's checkouts, not in the Keel folder this script is in (E-APPBUNDLE.W4): the main
+# checkout's are closed, found through git. A worker finds the checkouts from the worktree it was given (never from its
+# working directory: a nested repository it made and moved into would hide them) and closes the .router/keys of every
+# worktree but its own, because the router's checkout may be a linked worktree and holds its keys there (E-APPBUNDLE
+# review round 2); its own worktree holds none, and closing it would deny a Grep over its own root. The router finds
+# the main checkout from its working directory and closes the toplevel's too (its own checkout may be a linked worktree).
+if [ "$who" = router ]; then gd=.; else gd=$wt; fi
+wts=$(git -C "$gd" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+ck=; [ "$who" != router ] || ck=$(printf '%s\n' "$wts" | sed -n 1p)
+if [ "$who" = router ]; then top=$(git rev-parse --show-toplevel 2>/dev/null) || top=; else top=; fi
+[ -n "$wts$top" ] || { echo "router-file-guard: cannot find the project's checkout (not in a git directory)" >&2; exit 2; }
 set --
 for rel in $cred_rel; do set -- "$@" "$home/$rel"; done
-set -- "$@" "$ck/.router/keys"
+[ -z "$ck" ] || set -- "$@" "$ck/.router/keys"
+[ -z "$top" ] || [ "$top" = "$ck" ] || set -- "$@" "$top/.router/keys"
+if [ "$who" = worker ]; then
+  own=$(canon "$wt") || deny "$tool: the worktree $wt cannot be resolved"
+  oifs=$IFS; IFS=$nl
+  for w in $wts; do
+    [ "$(canon "$w" 2>/dev/null)" = "$own" ] || set -- "$@" "$w/.router/keys"
+  done
+  IFS=$oifs
+fi
 [ "$who" = router ] || for rel in $cargo_rel; do set -- "$@" "$home/$rel"; done
 for d in "$@"; do
   d=$(canon "$d") || deny "$tool: $d cannot be resolved"

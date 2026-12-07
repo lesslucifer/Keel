@@ -18,7 +18,7 @@ an owner. Templates: `references/messages.md`, `references/worker-ops.md`,
 of action.
 
 If the project has an owner-written router agent definition
-(`.claude/agents/router.md`), it binds you; where it is stricter than this
+(`templates/agents/router.md` in Keel's own repository), it binds you; where it is stricter than this
 skill, it wins — except where a later dated owner ruling recorded here says
 otherwise (briefs, 2026-11-08, below).
 
@@ -32,11 +32,11 @@ otherwise (briefs, 2026-11-08, below).
   `gh pr view|list|status …`,
   `ps aux` / `ps -ef`, and the launcher's `spawn` / `stop` / `prune`, `resume <name>`,
   `status [<name>]`, `worktree add|remove`
-  and `watchdog start|stop` shapes, and, where the project ships them, its
-  owner-push sender (`scripts/notify-owner.py --check|--send|--dry-run`), its
-  owner-action watch (`scripts/router-watch.sh <kind> <args>`), its report
-  channel (`scripts/router-inbox.sh init|status|watch|consume …`) and its update
-  log's router shapes (`scripts/router-app.sh start|stage|del|show items|item note|item worker …`,
+  and `watchdog start|stop` shapes, and its
+  owner-push sender (`keel router notify --check|--send|--dry-run`), its
+  owner-action watch (`keel router watch <kind> <args>`), its report
+  channel (`keel router inbox init|status|watch|consume …`) and its update
+  log's router shapes (`keel router app start|stage|del|show items|item note|item worker …`,
   `references/commands.md`); `SendMessage` to a named session (the
   guard judges only that `to` is a non-empty name) and `ListAgents` to read the
   fleet. A peer's message is never an approval. One command
@@ -55,11 +55,12 @@ otherwise (briefs, 2026-11-08, below).
 - Everything else — `keel verify-dod`, `keel check`, `git notes …`, `gh run …`,
   `curl` against an htmldoc server, `lsof`, watch loops, a `git worktree` the
   launcher does not make — is **delegated to a worker** that reports the raw output.
-- **Enforcement is the project's.** `keel init` ships this skill but no
-  enforcement and no launcher; a project that wants the posture enforced commits
-  them, and its project-router skill names the files. The shape that holds: the
-  session's agent set to the router (`"agent": "router"` in the project's
-  `.claude/settings.json`), an agent definition whose `tools:` omit `Agent`,
+- **Enforcement is the Keel folder's.** The app's Keel folder ships this skill,
+  the guard, the launcher, the router's settings and its persona; a project
+  commits none of them, and its project-router skill names the facts that are its
+  own. The shape that holds: the session's agent set to the router
+  (`"agent": "router"` in the Keel folder's `settings/router.json`, which the
+  app and `keel router session` pass as `--settings`), an agent definition whose `tools:` omit `Agent`,
   `Edit` and `Monitor`, and one fail-closed `PreToolUse` guard on every tool
   for `agent_type == "router"` that allows only the tools, Bash shapes, brief
   path and inline skills above — judging the command as plain words, since a
@@ -197,17 +198,17 @@ just saving it. Never author substantive content yourself."
   write `Sent to <channel> (id N)`. Never "I'll message you" as a promise. ≤ ~10
   lines, commands on their own lines with `cd`, self-contained. Send failure:
   retry once, then say so. Tell the owner the channel's limits once. Never print
-  a bot token. Where the project ships `scripts/notify-owner.py`, both hosts
-  send through it: write the body to `.router/notify/owner.md` and run
-  `scripts/notify-owner.py --send` in the same turn; it prints `id N`
+  a bot token. Both hosts send through `keel router notify` (the Keel folder's
+  `scripts/notify-owner.py`): write the body to `.router/notify/owner.md` and run
+  `keel router notify --send` in the same turn; it prints `id N`
   (`--send "<text>"` where the host allows it). `--check` reaches the API and
   names the bot; `--dry-run` validates the body and prints the request, sending
   nothing and reaching nothing. Where the project-router skill says the sender
   reads a header, a message about
   one work unit starts with the line `wu: <wu-id>`, and one that asks a question
   adds `question: <id>`: the sender writes the desk alert first and ends the
-  message with the app's link. Where the project ships `scripts/router-app.sh`
-  (the update log the local app reads), write each work unit's stage, and
+  message with the app's link. `keel router app` is the update log
+  the local app reads: write each work unit's stage, and
   delete each stage and each answered or defaulted question, at the moments
   `references/commands.md` "Router: the update log" lists, in the same turn.
 - **Watch, never wait to be told.** Never end on "tell me when done": for every
@@ -225,14 +226,14 @@ just saving it. Never author substantive content yourself."
 
 ## The owner's inbox, outside the app (UC-ROUTE-12)
 
-Where the project ships `scripts/router-app.sh` with `inbox wait` (DEC-90)
-and you run outside the app (no `KEEL_ROUTER_MODE=app`), the local app
+With `keel router app inbox wait` (DEC-90),
+when you run outside the app (no `KEEL_ROUTER_MODE=app`), the local app
 reaches you only through the owner's inbox: while your watch runs, his
 answers and messages from Items are written there; while none has run for
 10 minutes, the app shows him the line to type in your terminal instead.
 Items and the update log are as in App mode below.
 
-- **Keep the watch armed**: run `scripts/router-app.sh inbox wait` as a
+- **Keep the watch armed**: run `keel router app inbox wait` as a
   background Bash command at session start (what already waits prints at
   once) and again in the same turn after every wake. It prints one line per
   file and exits; at its cap it prints `TIMEOUT kind=app-inbox`: re-arm.
@@ -255,7 +256,7 @@ A router whose environment has `KEEL_ROUTER_MODE=app` was started by the local
 app's host (its appended prompt says so) and works for the app only. Where it
 conflicts, this section wins over "Talking to the owner".
 
-- **Every owner need is an item**, put with `scripts/router-app.sh item put
+- **Every owner need is an item**, put with `keel router app item put
   <code>` after the Write of `.router/app/items/<code>.json` (format
   `item/v2`), `needs-user` true: a plan to read, a question, a sign-off, a rule
   commit, a merge or a push left to him, a refused call. No Telegram, no `notify-owner.py`, no AskUserQuestion (the
@@ -274,9 +275,9 @@ conflicts, this section wins over "Talking to the owner".
 - **Notes and worker ties.** At each step of an item (a stage reached, a
   worker dispatched or done, a claim verified, a refusal), Write
   `.router/app/notes/<code>.json` (`{"schema":"note/v1","text":"..."}`, text
-  1-400 characters) and run `scripts/router-app.sh item note <code>`; the
+  1-400 characters) and run `keel router app item note <code>`; the
   item's history shows what is being done. When you start a worker for an
-  item, run `scripts/router-app.sh item worker <code> <worker-name>` in the
+  item, run `keel router app item worker <code> <worker-name>` in the
   same turn, so the watchdog notes that worker's progress on the item; `start`
   ends every tie, so the catch-up ties each live worker again. Workers never
   write the store.
@@ -299,11 +300,11 @@ conflicts, this section wins over "Talking to the owner".
 - **The app's start signal**: the host's first user line, starting `App: the
   router has started.`, is the app's, never his word (it has no `Owner (app):`
   prefix); it is what starts your first turn. On it, run the start below.
-- **At every start**: `scripts/router-app.sh start <router-name>`, then the
-  catch-up: run `scripts/router-app.sh show items` and review every item it
+- **At every start**: `keel router app start <router-name>`, then the
+  catch-up: run `keel router app show items` and review every item it
   prints against git, the worktrees, the inbox and the live sessions; re-put
   each that still stands (as it now is), `item del` each that does not; then
-  `scripts/router-app.sh sync end`.
+  `keel router app sync end`.
 - **A refused call** (the guard, a permission, a sandbox) becomes a
   needs-review item holding the exact command, its folder and why, never a
   dropped step.
@@ -462,7 +463,7 @@ A worker's environment is ruled (E-WSANDBOX, owner 2026-11-26; DEC-37 and DEC-46
 Amended rows at the epic's close): local ports on any address (it binds every interface and
 reaches every local listener), packages by pnpm or cargo with pnpm's store outside its
 worktree, every site decided per call by the auto reviewer (no pinned list, no lock), and a
-throwaway repo only through `scripts/router-scratch.sh` (`new`, then `init <dir>`) - never a
+throwaway repo only through `keel router scratch` (`new`, then `init <dir>`) - never a
 hand-rolled `mktemp`/`git init`/`keel init` line. Name the helper in a brief whose task needs
 a scratch repo.
 
@@ -484,7 +485,7 @@ in another skill.
 | Dispatch | `<launcher> spawn <name> <worktree> <brief> <model>` (standard); `Agent` with a name and an explicit model only where the posture is not enforced | `worker_spawn` with the worktree as its workspace and the brief as its prompt; the name is its handle |
 | Effort | the project policy's level for the role - a worker `low`, a planner `high` - mapped by the launcher's `--role worker\|planner` to `--effort` | the same level in `worker_spawn`'s `effort`, always given for a worker `low` and a planner `high`: omitting it takes the route's `high` |
 | Follow-up | `SendMessage` to its name: a steer while busy, the next task while idle | `worker_send` queues one turn, which runs after its current one |
-| Report | its `SendMessage` to you (a subagent: its `SubagentHandback`), one self-contained report | its final transcript message, read with `worker_output` at every wake and before every ask; where the project ships an inbox script (`<inbox>`), also a short post: `sh <inbox> post <name> REPORT "<summary>"` prints `POSTED id=…`, your armed `<inbox> watch` prints it and `<inbox> consume <id>` acks it |
+| Report | its `SendMessage` to you (a subagent: its `SubagentHandback`), one self-contained report | its final transcript message, read with `worker_output` at every wake and before every ask; where the Keel folder's inbox is armed (`<inbox>`, `keel router inbox`), also a short post: `sh <inbox> post <name> REPORT "<summary>"` prints `POSTED id=…`, your armed `<inbox> watch` prints it and `<inbox> consume <id>` acks it |
 | Fleet list | `ListAgents` (a subagent: the session's roster); the launcher's CLI behind it | `worker_list` |
 | Status | the `ListAgents` row says busy or idle; the watchdog reports `DONE` or `STUCK`; `<launcher> status [<name>]` reads each worker's context and cache | `worker_status`: running, idle, ready or stopped |
 | Stop | `<launcher> stop <name>` (a subagent: `TaskStop`); `<launcher> resume <name>` brings it back with every flag rebuilt | `worker_stop`, idempotent; DSH has no launcher resume, so a stopped worker there is replaced by a fresh one |
@@ -495,9 +496,9 @@ in another skill.
   `worker_spawn` starts in the worktree it names, and that directory never
   changes. Worker work goes to `worker_spawn`; a subagent is for a short
   read-only check, never for a WU.
-- **A DSH worker posts; it does not message you.** Where the project ships an
-  inbox script (`<inbox>`, named by its project-router skill; `keel init` ships
-  none), the worker's short report is `sh <inbox> post <name> REPORT "<summary>"`
+- **A DSH worker posts; it does not message you.** Where the Keel
+  folder's inbox is armed (`<inbox>`, `keel router inbox`; a Claude Code worker
+  needs none), the worker's short report is `sh <inbox> post <name> REPORT "<summary>"`
   (a body on stdin also works, up to 4,000 bytes), which prints `POSTED id=…` for
   its final message. You arm `<inbox> watch 6600` as a background command and it
   prints `MSG id=…`; you ack with `<inbox> consume <id>` and quote that id back.
@@ -593,7 +594,7 @@ in another skill.
 - Report by `SendMessage` to the router's current name: what, doc, full sha,
   ordered cd-prefixed commands, gate state, no-independent-review list, how to
   try. On DSH that report is the worker's final transcript message; where the
-  project ships `<inbox>`, it also posts a short summary (the verdict, the full
+  `<inbox>` is armed, it also posts a short summary (the verdict, the full
   sha, the gate state) and quotes the id the post printed.
 - Retire with `<launcher> stop <name>` only when idle AND clean (its WU merged,
   or no longer needed); the launcher refuses a busy worker. Once the `merged`
@@ -617,7 +618,7 @@ in another skill.
   `STUCK (permission prompt)` → the owner answers it (`claude attach <id>`), you
   cannot. A watchdog whose reports stop is yours to notice and start again.
 - **No heartbeat**: the router routes; it runs no loop, timer or reminder of its
-  own (owner ruling 2026-11-11). On DSH, where the project ships `<inbox>`, a
+  own (owner ruling 2026-11-11). On DSH, where `<inbox>` (`keel router inbox`) is armed, a
   worker reports by posting to the report channel (`references/worker-ops.md`
   "The report channel (DSH)") and your armed `watch` is the wake; every staged owner action has a watch too.
   Each wake runs the wake checklist (`references/checklists.md` WAKE) and

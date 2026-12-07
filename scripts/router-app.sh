@@ -102,27 +102,29 @@ set -eu
 for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 export LC_ALL=C
 umask 077
-HERE=$(cd "$(dirname "$0")" && pwd -P)
 nl='
 '
 die() { echo "router-app: $*" >&2; exit 2; }
 fail() { echo "router-app: $*" >&2; exit 1; }
+# the folder this script is in: a checkout's scripts/, or the Keel folder's (no git there), judged by not_from_worker
+HERE=$(cd "$(dirname "$0")" && pwd -P)
 # BEGIN not_from_worker (held byte-equal in router-app.sh and router-inbox.sh by tests/suite/router/file_guard.rs)
-# E-SANDBOXCLEAN.W1 (DEC-102): no worker, and no script run from a linked worktree, writes the router's own folder
+# E-SANDBOXCLEAN.W1 (DEC-104): no worker, and no script run from a linked worktree, writes the router's own folder
 # (2026-12-06: a worker's test ran this script from its worktree and wrote the real store). With the Bash sandbox
 # off nothing else stops it, so the script refuses when its checkout or its working directory is a linked worktree
 # (git dir is not the common dir), or KEEL_WORKER is set at all (the launcher's flag in a worker's env: any value,
 # so KEEL_WORKER=0 does not lift it), unless the folder it would write belongs to a temp project, a place under /tmp
 # or /var/folders (a fixed list: the caller's TMPDIR is never trusted) that a test builds. A caller that unsets
 # the flag and runs the main checkout's script from outside a worktree is stopped earlier, by the worker file
-# guard denying a command that names the router checkout's scripts. $1: the folder written, when it is not the
-# main checkout's (the inbox override).
+# guard denying a command that names the Keel folder's scripts. The folder written is the main checkout of the
+# working directory (E-APPBUNDLE.W4: a script finds its project through git from there, the script's own folder
+# only when that is no repository); $1: the folder written, when it is not that (the inbox override).
 not_from_worker() {
   nw_why=
   for nw_d in "$HERE" "$PWD"; do
     nw_o=$(git -C "$nw_d" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null) || continue
     nw_g=${nw_o%%"$nl"*} nw_x=${nw_o#*"$nl"}
-    [ "$nw_d" != "$HERE" ] || nw_c=$nw_x
+    nw_c=$nw_x
     [ "$nw_g" = "$nw_x" ] || nw_why="this script runs from, or in, the linked worktree $nw_d, not the main checkout"
   done
   [ "${KEEL_WORKER+set}" != set ] || nw_why="this is a worker session (KEEL_WORKER is set)"
@@ -614,7 +616,7 @@ inbox_wait() {
   case "$HOME/" in */../*|*/./*|*//*) die "HOME must be a plain absolute path: $HOME" ;; esac
   HOME=${HOME%/}
   inbox_uid=$(id -u)
-  common=$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir) || fail "not inside a git checkout: $HERE"
+  common=$(git -C "$PWD" rev-parse --path-format=absolute --git-common-dir) || fail "not inside a git checkout: $PWD"
   root=$(cd "$(dirname "$common")" && pwd -P) || fail "cannot read the main checkout"
   if command -v shasum >/dev/null 2>&1; then key=$(printf '%s' "$root" | shasum -a 256); else key=$(printf '%s' "$root" | sha256sum); fi
   key=$(printf '%s' "$key" | cut -c1-12)
@@ -664,8 +666,8 @@ fi
 
 # The store's place, found from git (from any worktree): the main checkout's .router/app.
 store_place() {
-  common=$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir) \
-    || fail "not inside a git checkout: $HERE"
+  common=$(git -C "$PWD" rev-parse --path-format=absolute --git-common-dir) \
+    || fail "not inside a git checkout: $PWD"
   ROOT=$(dirname "$common")
   APP=$ROOT/.router/app
   DB=$APP/store.db
@@ -760,7 +762,7 @@ open_draft() {
   exec 3< "$DRAFT" || die "cannot open $DRAFT"
   # the open file must be the checked path (GNU stat first; BSD stat refuses -c)
   path_ino=$(stat -c %i "$DRAFT" 2>/dev/null || stat -f %i "$DRAFT") || fail "cannot stat $DRAFT"
-  fd=$(stat -L -c '%i %h %s' /dev/fd/3 2>/dev/null || stat -L -f '%i %l %z' /dev/fd/3) || fail "cannot stat the open draft"
+  fd=$(stat -L -c '%i %h %s' - <&3 2>/dev/null || stat -L -f '%i %l %z' <&3) || fail "cannot stat the open draft"
   [ ! -L "$DRAFT" ] && [ "${fd%% *}" = "$path_ino" ] || die "$DRAFT changed while it was opened; refused"
   rest=${fd#* }
   [ "${rest%% *}" = 1 ] || die "$DRAFT has more than one link; refused"

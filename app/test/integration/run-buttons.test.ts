@@ -103,7 +103,7 @@ function world(t: { after: (fn: () => void) => void }, opts: { roster?: boolean 
   return { root, proj, epic, w1, runs, parts, confirms, answer, facts, unitItem, view, ended, pushes: () => pushes };
 }
 
-test('Sign off… with the owner\'s waiver: the reason he typed shows keel\'s waiver and code and writes nothing; the code he typed writes the cr and mr notes the typed line writes', async (t) => {
+test('Sign off… with the owner\'s waiver: the reason he typed shows keel\'s waiver and writes the cr and mr notes in one run (E-WALKWU)', async (t) => {
   const w = world(t);
   const item = await w.unitItem();
   const tip = rev(w.proj, WU);
@@ -114,24 +114,13 @@ test('Sign off… with the owner\'s waiver: the reason he typed shows keel\'s wa
   // The confirm shows the folder (the epic's) and the full line, built from git's values.
   assert.equal(c.folder, w.epic);
   assert.equal(c.line, `${KEEL} mr confirm wu ${tip} --as vu --target epic/E-A --report docs/work/w1-result.html --waive-review 'owner ruling: a fixture with no review'`);
-  const preview = await w.ended();
-  assert.equal(preview.state, 'failed');
-  assert.match(preview.output, /a preview: nothing is written/);
-  assert.equal(hasNote(w.proj, 'mr', WU), false);
-  assert.equal(hasNote(w.proj, 'cr', WU), false);
-  // He reads the code in keel's words and types it; the app never reads it out of the output itself.
-  const code = /--confirm-waiver ([0-9a-f]{12})/.exec(preview.output)?.[1] as string;
-  const b = await w.runs.start('waive-confirm', item, w.view([item]), { reason, code }, w.parts);
-  assert.deepEqual(b, { done: true });
-  assert.ok((w.confirms[1] as Confirm).line.endsWith(`--confirm-waiver ${code}`));
   const signed = await w.ended();
   assert.equal(signed.state, 'done', signed.output);
+  assert.match(signed.output, /owner ruling: a fixture with no review/);
   assert.match(signed.output, /mr\/v1 on [0-9a-f]+ - username vu attests docs\/work\/w1-result\.html and accepts the review waiver/);
   assert.equal(hasNote(w.proj, 'mr', WU), true);
   assert.equal(hasNote(w.proj, 'cr', WU), true);
-  assert.ok(w.pushes() >= 4, 'each start and end reached the window');
-  // A wrong code writes nothing more: keel refuses it.
-  void tip;
+  assert.ok(w.pushes() >= 2, 'the start and the end reached the window');
 });
 
 test('Merge… merges the signed unit into its epic in the epic\'s folder, as git merge --no-ff --no-edit does; a refused dialog runs nothing', async (t) => {

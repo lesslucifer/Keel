@@ -108,17 +108,23 @@ export async function lookup(tool: Tool, entries: readonly string[], projects: r
   return null;
 }
 
-/** One tool's state: a set path checked where it is; an unset one looked up on the PATH. */
-export async function toolState(tool: Tool, settings: Settings, entries: readonly string[], projects: readonly string[]): Promise<ToolState> {
+/**
+ * One tool's state: a set path checked where it is; an unset one tries `first` (keel: the app's own, E-APPBUNDLE.W5),
+ * then looks on the PATH.
+ */
+export async function toolState(tool: Tool, settings: Settings, entries: readonly string[], projects: readonly string[], first: readonly string[] = []): Promise<ToolState> {
   const set = settings.tools[tool];
   if (set !== undefined) return { path: set, source: 'set', problem: await toolProblem(tool, set, projects) };
+  for (const candidate of first) {
+    if ((await toolProblem(tool, candidate, projects)) === null) return { path: candidate, source: 'path', problem: null };
+  }
   const found = await lookup(tool, entries, projects);
   return found === null ? { path: null, source: 'missing', problem: 'not found on the PATH' } : { path: found, source: 'path', problem: null };
 }
 
-/** Each tool's state, as toolState. */
-export async function toolStates(settings: Settings, entries: readonly string[], projects: readonly string[]): Promise<Record<Tool, ToolState>> {
+/** Each tool's state, as toolState; `keelFirst` are the keels tried before the PATH's. */
+export async function toolStates(settings: Settings, entries: readonly string[], projects: readonly string[], keelFirst: readonly string[] = []): Promise<Record<Tool, ToolState>> {
   const out = {} as Record<Tool, ToolState>;
-  for (const tool of TOOL_NAMES) out[tool] = await toolState(tool, settings, entries, projects);
+  for (const tool of TOOL_NAMES) out[tool] = await toolState(tool, settings, entries, projects, tool === 'keel' ? keelFirst : []);
   return out;
 }

@@ -30,7 +30,7 @@ const note = (v: unknown): void => {
   if (record !== undefined) appendFileSync(record, `${JSON.stringify(v)}\n`);
 };
 const session = randomUUID();
-note({ argv: process.argv.slice(2), cwd: process.cwd(), mode: process.env.KEEL_ROUTER_MODE ?? null, electron: process.env.ELECTRON_RUN_AS_NODE ?? null, pid: process.pid });
+note({ argv: process.argv.slice(2), cwd: process.cwd(), mode: process.env.KEEL_ROUTER_MODE ?? null, electron: process.env.ELECTRON_RUN_AS_NODE ?? null, path: process.env.PATH ?? null, keelHome: process.env.KEEL_HOME ?? null, pid: process.pid });
 let inited = false;
 const init = (): void => {
   if (inited) return;

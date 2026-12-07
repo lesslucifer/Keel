@@ -1,4 +1,4 @@
-# Path extraction for the worker file guard's Bash check (E-SANDBOXCLEAN.W1, DEC-37, DEC-102).
+# Path extraction for the worker file guard's Bash check (E-SANDBOXCLEAN.W1, DEC-37, DEC-104).
 # Run by scripts/router-file-guard.sh as   jq -c -f router-bash-paths.jq   on one object:
 #   {command, cwd, home, gitdir, protected: [{path, why}]}
 # and prints {deny: <reason or null>, paths: [<the absolute, lowercased path each word of the command names>]}.
@@ -10,7 +10,7 @@
 # place; no other symlink is followed: the guard cannot see the shell's own state). A word is a hit when it is, or
 # lies under, a protected path (compared lowercased: APFS is usually case-insensitive), or when its glob
 # characters (* ? [) could match one. gitdir, when given, adds the shared git dir's own files and every
-# worktree admin dir's commondir, gitdir and config.worktree. Known limits (decision DEC-102): a path the
+# worktree admin dir's commondir, gitdir and config.worktree. Known limits (decision DEC-104): a path the
 # command builds at run time ($(...), a variable set elsewhere, brace expansion, an escaped or encoded name),
 # a word that only contains a protected directory (grep -r over $HOME), and a `cd` the text does not show. One
 # form is caught on purpose: a command substitution that asks git for the git dir.
