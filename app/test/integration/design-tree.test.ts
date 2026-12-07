@@ -40,7 +40,7 @@ test('--parts on the real tree: the parts of W2, W3, W4 and W5 so far and no fil
   const result = run(['--parts'], PATHS);
   assert.equal(result.code, 0);
   const parsed = JSON.parse(result.lines[0] ?? '{}');
-  assert.deepEqual((parsed.parts as { name: string }[]).map((part) => part.name).sort(), ['Button', 'Card', 'Fold', 'Graph', 'Link', 'NoticeCard', 'Notices', 'Pill', 'ProblemLine', 'ProjectSwitch', 'RootCard', 'RouterChip', 'Section', 'Splitter', 'StatusPill', 'TextBox', 'Tile']);
+  assert.deepEqual((parsed.parts as { name: string }[]).map((part) => part.name).sort(), ['Button', 'Card', 'Fold', 'Graph', 'Link', 'NoticeCard', 'Notices', 'Pill', 'ProblemLine', 'ProjectSwitch', 'RootCard', 'RouterChip', 'Section', 'Splitter', 'StatusPill', 'TerminalTabs', 'TextBox', 'Tile']);
   assert.deepEqual(parsed.waived, []);
 });
 

@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W7",
     "design-doc": "2026-12-07-board-terminals-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "the bottom pane: one tab per open terminal (a shell, an Attach, a run), the room the shown one draws in, New terminal, Pin and Fold",
   "tier": {
     "tier": "T3",

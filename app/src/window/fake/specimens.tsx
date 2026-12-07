@@ -8,7 +8,8 @@ import { LIVE_STATUSES } from '../../shared/live.ts';
 import type { AnswerArgs, Delivery } from '../../shared/router.ts';
 import type { TileData } from '../graph.ts';
 import type { NoticeEntry } from '../notices.ts';
-import { Button, Card, Fold, Graph, Link, NoticeCard, Notices, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox, Tile } from '../ui/index.ts';
+import type { Tab } from '../terminals.ts';
+import { Button, Card, Fold, Graph, Link, NoticeCard, Notices, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TerminalTabs, TextBox, Tile } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -203,6 +204,59 @@ const notices = (alerts: readonly NoticeEntry[], extra: { shown?: number; readin
     off={extra.off ?? false}
   />
 );
+
+// E-APPBUILD.W7: the bottom pane's three kinds of terminal, oldest first.
+const TERMINAL_TABS: readonly Tab[] = [
+  { tab: 501, kind: 'run', label: 'Sign off E-SANDTRIM.W2', mark: 'Running', opened: '2026-12-07T09:09:00+07:00' },
+  { tab: 601, kind: 'shell', label: 'Shell keel', mark: null, opened: '2026-12-07T09:10:00+07:00' },
+  { tab: 602, kind: 'attach', label: 'Attach Keel-SAND-trim', mark: 'Ended', opened: '2026-12-07T09:11:00+07:00' },
+];
+type TerminalTabsProps = Parameters<typeof TerminalTabs>[0];
+const terminalTabs = (change: Partial<TerminalTabsProps> = {}) => {
+  const p: TerminalTabsProps = {
+    tabs: TERMINAL_TABS,
+    shown: 501,
+    onShow: noop,
+    onClose: noop,
+    onStop: noop,
+    onNew: noop,
+    folded: false,
+    onFold: noop,
+    pinned: false,
+    onPin: noop,
+    height: 225,
+    onStage: noop,
+    covered: false,
+    drawn: true,
+    problem: null,
+    busy: false,
+    off: false,
+    ...change,
+  };
+  return (
+    <div className="flex w-full flex-col overflow-hidden">
+      <TerminalTabs
+        tabs={p.tabs}
+        shown={p.shown}
+        onShow={p.onShow}
+        onClose={p.onClose}
+        onStop={p.onStop}
+        onNew={p.onNew}
+        folded={p.folded}
+        onFold={p.onFold}
+        pinned={p.pinned}
+        onPin={p.onPin}
+        height={p.height}
+        onStage={p.onStage}
+        covered={p.covered}
+        drawn={p.drawn}
+        problem={p.problem}
+        busy={p.busy}
+        off={p.off}
+      />
+    </div>
+  );
+};
 
 export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.freeze({
   Pill: [
@@ -447,5 +501,24 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'reading', draw: () => notices([], { reading: true }), span: 4 },
     { state: 'link refused', draw: () => notices(noticeList(3), { note: 'Not done: fake: the browser mode opens no link.' }), span: 4 },
     { state: 'long value wraps', draw: () => notices([...noticeList(1).map((a) => ({ ...a, headline: LONG, lines: [LONG], links: [LONG] })), ...noticeList(1).map((a) => ({ ...a, headline: LONG }))]), span: 4 },
+  ],
+  // 'problem' first: it renders every member of the part's @madeof (tabs with a Button and a Pill, and a ProblemLine).
+  TerminalTabs: [
+    { state: 'problem', draw: () => terminalTabs({ problem: 'Not done: a run\'s tab closes with its run.' }), span: 2 },
+    { state: 'tabs', draw: () => terminalTabs(), span: 2 },
+    { state: 'no terminal', draw: () => terminalTabs({ tabs: [], shown: null, folded: true }), span: 2 },
+    { state: 'shown tab', draw: () => terminalTabs({ shown: 601 }), span: 2 },
+    { state: 'running with Stop', draw: () => terminalTabs({ shown: 501 }), span: 2 },
+    { state: 'ended', draw: () => terminalTabs({ shown: 602 }), span: 2 },
+    { state: 'folded', draw: () => terminalTabs({ folded: true }), span: 2 },
+    { state: 'pinned', draw: () => terminalTabs({ pinned: true }), span: 2 },
+    { state: 'covered', draw: () => terminalTabs({ covered: true }), span: 2 },
+    { state: 'browser mode', draw: () => terminalTabs({ drawn: false, shown: 601 }), span: 2 },
+    { state: 'off', draw: () => terminalTabs({ off: true }), span: 2 },
+    {
+      state: 'long value wraps',
+      draw: () => terminalTabs({ tabs: [...TERMINAL_TABS, { tab: 603, kind: 'attach', label: `Attach ${LONG}`, mark: null, opened: '2026-12-07T09:12:00+07:00' }] }),
+      span: 2,
+    },
   ],
 });
