@@ -16,10 +16,12 @@ import { Liar } from '../design-fixtures/Liar.tsx';
 import { Button } from '../../src/window/ui/Button.tsx';
 import { Card as CardPart } from '../../src/window/ui/Card.tsx';
 import { Link } from '../../src/window/ui/Link.tsx';
+import { NoticeCard } from '../../src/window/ui/NoticeCard.tsx';
 import { Pill } from '../../src/window/ui/Pill.tsx';
 import { ProblemLine } from '../../src/window/ui/ProblemLine.tsx';
 import { Section } from '../../src/window/ui/Section.tsx';
 import { StatusPill } from '../../src/window/ui/StatusPill.tsx';
+import { TextBox } from '../../src/window/ui/TextBox.tsx';
 import { Tile } from '../../src/window/ui/Tile.tsx';
 import { madeofMissing, SPECIMENS } from '../support/specimens.tsx';
 
@@ -60,6 +62,14 @@ vi.mock('../../src/window/ui/Button.tsx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/window/ui/Button.tsx')>();
   return { ...actual, Button: vi.fn(actual.Button) };
 });
+vi.mock('../../src/window/ui/TextBox.tsx', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/window/ui/TextBox.tsx')>();
+  return { ...actual, TextBox: vi.fn(actual.TextBox) };
+});
+vi.mock('../../src/window/ui/NoticeCard.tsx', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/window/ui/NoticeCard.tsx')>();
+  return { ...actual, NoticeCard: vi.fn(actual.NoticeCard) };
+});
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..', '..');
@@ -90,9 +100,9 @@ test('SPECIMENS names exactly the contracted parts of the real ui folder', () =>
 
 test('every real part renders each part its @madeof names, and a leaf names none', () => {
   const parts = readParts(path.join(REPO, 'app', 'src', 'window', 'ui'));
-  const spies = { Pill: vi.mocked(Pill), Link: vi.mocked(Link), Tile: vi.mocked(Tile), Button: vi.mocked(Button), Card: vi.mocked(CardPart), ProblemLine: vi.mocked(ProblemLine), Section: vi.mocked(Section), StatusPill: vi.mocked(StatusPill) };
+  const spies = { Pill: vi.mocked(Pill), Link: vi.mocked(Link), Tile: vi.mocked(Tile), Button: vi.mocked(Button), Card: vi.mocked(CardPart), ProblemLine: vi.mocked(ProblemLine), Section: vi.mocked(Section), StatusPill: vi.mocked(StatusPill), TextBox: vi.mocked(TextBox), NoticeCard: vi.mocked(NoticeCard) };
   const made = parts.entries.filter((part) => part.madeof.length > 0).map((part) => part.name);
-  expect(made.sort()).toEqual(['Fold', 'Graph', 'ProjectSwitch', 'RootCard', 'RouterChip', 'StatusPill', 'Tile']);
+  expect(made.sort()).toEqual(['Fold', 'Graph', 'NoticeCard', 'Notices', 'ProjectSwitch', 'RootCard', 'RouterChip', 'StatusPill', 'Tile']);
   for (const part of parts.entries) {
     vi.clearAllMocks();
     const draw = SPECIMENS[part.name];

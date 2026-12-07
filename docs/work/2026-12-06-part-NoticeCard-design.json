@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W5",
     "design-doc": "2026-12-06-board-notices-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "one alert in the right pane, from the router's log or its store, with everything it has and nothing cut, answered on the card when it asks",
   "tier": {
     "tier": "T2",

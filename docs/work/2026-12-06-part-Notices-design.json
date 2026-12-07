@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W5",
     "design-doc": "2026-12-06-board-notices-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "the right pane's list: every alert the router told, from its log and its store, newest first, 20 at a time with Show more",
   "tier": {
     "tier": "T3",
