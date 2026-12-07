@@ -1536,7 +1536,7 @@ fn the_contract_page_examples_pass_the_script_and_its_lists_are_item_v2s() {
     ] {
         assert!(floor.contains(piece), "app/src/main/live/floor.ts no longer has {piece:?}: the page's floor drifted");
     }
-    assert!(local.contains(r#"href="app-contract.html#screen""#), "docs/local-app.html's screen 2 does not link the Items screen");
+    assert!(local.contains(r#"href="app-contract.html#screen""#), "docs/local-app.html does not link the Items screen section of the contract");
 }
 
 /// The keel-router skill's commands.md: every example item (a block marked `<!-- app-mode-example -->`) is put by the real
