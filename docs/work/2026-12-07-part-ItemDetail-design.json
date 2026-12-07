@@ -1,247 +1,252 @@
 {
-  "kind": "part-design",
-  "name": "ItemDetail",
-  "for": {
-    "wu": "E-APPBUILD.W6",
-    "design-doc": "2026-12-07-board-popup-design.json"
+ "kind": "part-design",
+ "name": "ItemDetail",
+ "for": {
+  "wu": "E-APPBUILD.W6",
+  "design-doc": "2026-12-07-board-popup-design.json"
+ },
+ "status": "built",
+ "summary": "one item in full inside the popup, in the owner's order: what to do, its links, what it is, who works on it, then its history and related items folded",
+ "tier": {
+  "tier": "T3",
+  "why": "a panel the Board composes inside the popup: it orders an item's sections and its steps, and owns no one Keel mapping (status, care and problem words stay with StatusPill, ActionRow and ProblemLine)"
+ },
+ "drivers": [
+  {
+   "need": "DEC-101: the popup's sections in the owner's order are actions, links, what it is, who works on it, then history and related items folded",
+   "consequence": "after one identity line (status, badges, Waits on you), the sections run Actions, Links, What it is, Who works on it, then History and Related items, each folded"
   },
-  "status": "built",
-  "summary": "one item in full inside the popup, in the owner's order: what to do, its links, what it is, who works on it, then its history and related items folded",
-  "tier": {
-    "tier": "T3",
-    "why": "a panel the Board composes inside the popup: it orders an item's sections and its steps, and owns no one Keel mapping (status, care and problem words stay with StatusPill, ActionRow and ProblemLine)"
+  {
+   "need": "flows F7, F8 and F9 (docs/local-app.html): sign off, the waiver steps, accept a waiver, merge, push and a rule commit run from the app by today's path; F6: Code changes of a work unit",
+   "consequence": "an action that needs more than a press has a step under the row: a rule commit's message box, a waived or failed review's waiver steps with Code changes, a command's line to read; its own Button runs it"
   },
-  "drivers": [
-    {
-      "need": "DEC-101: the popup's sections in the owner's order are actions, links, what it is, who works on it, then history and related items folded",
-      "consequence": "after one identity line (status, badges, Waits on you), the sections run Actions, Links, What it is, Who works on it, then History and Related items, each folded"
-    },
-    {
-      "need": "flows F7, F8 and F9 (docs/local-app.html): sign off, the waiver steps, accept a waiver, merge, push and a rule commit run from the app by today's path; F6: Code changes of a work unit",
-      "consequence": "an action that needs more than a press has a step under the row: a rule commit's message box, a waived or failed review's waiver steps with Code changes, a command's line to read; its own Button runs it"
-    },
-    {
-      "need": "flow F10 (DEC-90): an alert of the store that asks is answered by today's path; the popup of that item holds the same answer",
-      "consequence": "an answer action's step is the prompt, a Button per choice, the box and Send when typed, and the delivery line, as NoticeCard draws it"
-    },
-    {
-      "need": "the epic's W6 expected: an item gone from the store shows as gone",
-      "consequence": "a gone item keeps its popup: 'Gone at <time>' in the identity line, 'No actions: the item is gone.' in Actions, its history and related items still there"
-    },
-    {
-      "need": "A41 and never-cut-silently: nothing of the item is cut",
-      "consequence": "every description line, link label, line to type, history entry and related item wraps; History says when the store cut its timeline"
-    },
-    {
-      "need": "a button's run shows in the button itself, a spinner and its time (the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan); its full output is the bottom tabs (W7)",
-      "consequence": "no run line in the popup: ActionRow and each step's Button show running and ended"
-    }
-  ],
-  "behaviour": [
-    {
-      "rule": "the identity line: the StatusPill (compact), each badge and Waits on you as compact Pills, and for a gone item a compact 'Gone at <time>' mark; the kind and the name are the popup's title, not repeated",
-      "why": "what state it is in before what to do; the title already names it"
-    },
-    {
-      "rule": "Actions: the ActionRow of the actions that run on a press (lead on); then one step per action that needs more, each a Section labelled by the action's label; then the last request's answer when it named this item; No actions when there is none",
-      "why": "the owner's order; a step holds its own box and button so nothing runs before its input is typed"
-    },
-    {
-      "rule": "a rule commit's step: a TextBox 'Commit message', empty at first, and a Button with the action's words, off until the box holds text",
-      "why": "today's Commit… path (R5): the message is the owner's, never filled"
-    },
-    {
-      "rule": "a sign-off whose review is not a PASS (the act names a unit): its step reads the review and the gate in words, offers Code changes, then the waiver steps in today's words: 'Why the review is waived' and Show the waiver…, 'The code keel showed' and Confirm the waiver…; when the review was waived by the review itself, the code box and Accept the waiver…; then Sign off…",
-      "why": "today's screen-3 path (run.waive, run.waive-confirm, run.accept, run.sign), moved into the popup; the app never reads keel's code itself"
-    },
-    {
-      "rule": "a command (normal or needs review): its step reads '<label>: <line>, in <folder>', 'up to N minutes' when it has a limit, and for needs review 'Review first.' with the router's why and the app's raised reason; its Button sends the line it shows; while the router catches up the Button is off and 'Commands wait while the router catches up.' says why",
-      "why": "today's Run path: the line hashed is the line shown; the floor's reason is in words"
-    },
-    {
-      "rule": "an answer's step is NoticeCard's answer: the prompt, a small Button per choice (none solid), the box and Send when typed, and the delivery line with Copy when not sent to a router outside the app",
-      "why": "one answer look in the window (W5)"
-    },
-    {
-      "rule": "opened at an action (from a tile's button): that action's step takes the focus, its first box or its button",
-      "why": "the press on the tile already said what the owner wants to do"
-    },
-    {
-      "rule": "Links: one Link per link, in the item's order, or No links",
-      "why": "a press sends live.link (a gone item's: history.link), as on a tile"
-    },
-    {
-      "rule": "What it is: every description line, Depends on with names, its epic's name for a part, Checks – (item/v2 has no checks), and the row's ProblemLine when it cannot be read",
-      "why": "the tile's facts, in full, in the popup"
-    },
-    {
-      "rule": "Who works on it: one line per worker tied to it (its name and state word), or No worker",
-      "why": "today's worker rows (workerRows, tiedTo); Attach comes with the terminal tabs, W7 (open question 5)"
-    },
-    {
-      "rule": "History (n), folded: each timeline entry, oldest first, as its time, who, what, and its lines; 'Reading the history…' before the first answer; a ProblemLine when it cannot be read; a line when the store cut it; 'Nothing yet.' when empty",
-      "why": "history.item's timeline, read only; folded so the actions stay on top"
-    },
-    {
-      "rule": "Related items (n), folded: each as how it relates (epic, part, depends on, needed by), its name as a Link that opens its popup, its status word, and Gone when it left; 'Nothing related.' when empty",
-      "why": "history.item's related list; one press moves to a related item"
-    },
-    {
-      "rule": "off (a build mismatch): every Button, TextBox and Link off; the folds still open",
-      "why": "UC-APP-12: a window of another build runs nothing, reading still works"
-    },
-    {
-      "rule": "a step's own Button shows a run as ActionRow does: a spinner and ' - <time>' while it runs, the end in words after it",
-      "why": "the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan: one look for a running action wherever its button is"
-    }
-  ],
-  "states": [
-    {
-      "state": "epic",
-      "shown-by": "title 'Epic · <name>'; Related items lists its parts"
-    },
-    {
-      "state": "work unit",
-      "shown-by": "title 'Work unit · <name>'; What it is names its epic"
-    },
-    {
-      "state": "step",
-      "shown-by": "title 'Step · <name>'"
-    },
-    {
-      "state": "alert",
-      "shown-by": "title 'Alert · <name>' or 'Question · <name>'; a question's step holds its answer"
-    },
-    {
-      "state": "gone item",
-      "shown-by": "'Gone at <time>' in the identity line; 'No actions: the item is gone.'; links through history.link; history and related items still there"
-    },
-    {
-      "state": "with worker",
-      "shown-by": "one line per worker: its name and state word"
-    },
-    {
-      "state": "no worker",
-      "shown-by": "'No worker'"
-    },
-    {
-      "state": "with a problem",
-      "shown-by": "title 'Item · <id>'; the row's ProblemLine in What it is; no actions"
-    },
-    {
-      "state": "waiver steps",
-      "shown-by": "the sign-off's step: the review and gate in words, Code changes, the two boxes and their buttons, Sign off…"
-    },
-    {
-      "state": "running",
-      "shown-by": "the running action's button '⟳ Sign off… - 30 s', its time counting; the item's other buttons off"
-    },
-    {
-      "state": "ran",
-      "shown-by": "the button at rest and 'Ended after 2 min 5 s: exit 0.' after it, or a ProblemLine for a failed run"
-    },
-    {
-      "state": "history reading",
-      "shown-by": "'Reading the history…' inside History"
-    },
-    {
-      "state": "history not read",
-      "shown-by": "a ProblemLine inside History with why"
-    },
-    {
-      "state": "off",
-      "shown-by": "every control dimmed and out of the Tab order; the folds still open"
-    },
-    {
-      "state": "long value wraps",
-      "shown-by": "a long name, description line, link label, line to type, history line and related name wrap; the body scrolls"
-    }
-  ],
-  "forks": [
-    {
-      "choice": "the identity line before Actions",
-      "rejected": "the status only under What it is",
-      "why": "the owner reads To sign or Building before he presses; the mockup's header does the same"
-    },
-    {
-      "choice": "an action that needs input is a step with its own button, not a button in the row",
-      "rejected": "the row's button reads the box under it",
-      "why": "a button that runs what a box elsewhere holds is easy to press empty; today's screens draw the box beside its button"
-    },
-    {
-      "choice": "history and related items from history.item, read only",
-      "rejected": "no history until a History design; the mockup's sample history",
-      "why": "the request exists and reads the store's record; the popup only reads it; the History screen stays dropped"
-    },
-    {
-      "choice": "a related item's name opens its popup",
-      "rejected": "plain text (the mockup)",
-      "why": "the owner moves from a work unit to its epic or a dependency in one press, and the keyboard reaches it"
-    },
-    {
-      "choice": "no Attach in W6",
-      "rejected": "Attach now, opening today's separate terminal window",
-      "why": "Attach becomes a bottom tab in W7 (flow F14); one change of path, not two (open question 5)"
-    }
-  ],
-  "props": [
-    {
-      "name": "detail",
-      "why": "the item as the window's detail logic (detail.ts) made it: kind, name, status, badges, waits, gone, description, dependencies, epic, workers, links, problem, the row's action entries and steps, the run lines"
-    },
-    {
-      "name": "history",
-      "why": "history.item's timeline and related items, or reading, or why not; the Board asks it"
-    },
-    {
-      "name": "unit",
-      "why": "unit.get's review and gate for a sign-off whose review is not a PASS, or null; the Board asks it"
-    },
-    {
-      "name": "delivery",
-      "why": "the item's answer delivery (useAction marks), or null"
-    },
-    {
-      "name": "note",
-      "why": "the last request's answer in words when it named this item, else empty"
-    },
-    {
-      "name": "at",
-      "why": "the action whose step takes the focus when the popup opens from a tile's button, or null"
-    },
-    {
-      "name": "onAct",
-      "why": "a press: an action, a choice or text, a waiver step, Sign off, Code changes or Copy; the Board turns it into its request (acts.ts)"
-    },
-    {
-      "name": "onOpenLink",
-      "why": "a link pressed, with its index; the Board sends live.link, or history.link for a gone item"
-    },
-    {
-      "name": "onOpenItem",
-      "why": "a related item's name pressed; the Board opens its popup"
-    },
-    {
-      "name": "off",
-      "why": "a build mismatch turns every control off"
-    }
-  ],
-  "contract": "/** ItemDetail — one item in full inside the popup, in the owner's order: what to do, its links, what it is, who works on it, then its history and related items folded. @tier T3 — a panel the Board composes inside the popup: it orders an item's sections and steps, and owns no one Keel mapping @use the popup's content for one item: an epic, a work unit, a step or an alert of the store @avoid one item drawn in the graph — use Tile · one alert in the right pane — use NoticeCard · an item's buttons alone — use ActionRow @states epic · work unit · step · alert · gone item · with worker · no worker · with a problem · waiver steps · running · ran · history reading · history not read · off · long value wraps @madeof Section · Fold · StatusPill · Pill · ActionRow · Button · TextBox · Link · ProblemLine */",
-  "use": [
-    "the popup's content for one item: an epic, a work unit, a step or an alert of the store"
-  ],
-  "avoid": [
-    {
-      "where": "one item drawn in the graph",
-      "instead": "Tile"
-    },
-    {
-      "where": "one alert in the right pane",
-      "instead": "NoticeCard"
-    },
-    {
-      "where": "an item's buttons alone",
-      "instead": "ActionRow"
-    }
-  ]
+  {
+   "need": "flow F10 (DEC-90): an alert of the store that asks is answered by today's path; the popup of that item holds the same answer",
+   "consequence": "an answer action's step is the prompt, a Button per choice, the box and Send when typed, and the delivery line, as NoticeCard draws it"
+  },
+  {
+   "need": "the epic's W6 expected: an item gone from the store shows as gone",
+   "consequence": "a gone item keeps its popup: 'Gone at <time>' in the identity line, 'No actions: the item is gone.' in Actions, its history and related items still there"
+  },
+  {
+   "need": "A41 and never-cut-silently: nothing of the item is cut",
+   "consequence": "every description line, link label, line to type, history entry and related item wraps; History says when the store cut its timeline"
+  },
+  {
+   "need": "a button's run shows in the button itself, a spinner and its time (the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan); its full output is the bottom tabs (W7)",
+   "consequence": "no run line in the popup: ActionRow and each step's Button show running and ended"
+  }
+ ],
+ "behaviour": [
+  {
+   "rule": "the identity line: the StatusPill (compact), each badge and Waits on you as compact Pills, and for a gone item a compact 'Gone at <time>' mark; the kind and the name are the popup's title, not repeated",
+   "why": "what state it is in before what to do; the title already names it"
+  },
+  {
+   "rule": "Actions: the ActionRow of the actions that run on a press (lead on); then one step per action that needs more, each a Section labelled by the action's label; then the last request's answer when it named this item; No actions when there is none",
+   "why": "the owner's order; a step holds its own box and button so nothing runs before its input is typed"
+  },
+  {
+   "rule": "a rule commit's step: a TextBox 'Commit message', empty at first, and a Button with the action's words, off until the box holds text",
+   "why": "today's Commit… path (R5): the message is the owner's, never filled"
+  },
+  {
+   "rule": "a sign-off whose review is not a PASS (the act names a unit): its step reads the review and the gate in words, offers Code changes, then the waiver steps in today's words: 'Why the review is waived' and Show the waiver…, 'The code keel showed' and Confirm the waiver…; when the review was waived by the review itself, the code box and Accept the waiver…; then Sign off…",
+   "why": "today's screen-3 path (run.waive, run.waive-confirm, run.accept, run.sign), moved into the popup; the app never reads keel's code itself"
+  },
+  {
+   "rule": "a command (normal or needs review): its step reads '<label>: <line>, in <folder>', 'up to N minutes' when it has a limit, and for needs review 'Review first.' with the router's why and the app's raised reason; its Button sends the line it shows; while the router catches up the Button is off and 'Commands wait while the router catches up.' says why",
+   "why": "today's Run path: the line hashed is the line shown; the floor's reason is in words"
+  },
+  {
+   "rule": "an answer's step is NoticeCard's answer: the prompt, a small Button per choice (none solid), the box and Send when typed, and the delivery line with Copy when not sent to a router outside the app",
+   "why": "one answer look in the window (W5)"
+  },
+  {
+   "rule": "opened at an action (from a tile's button): that action's step takes the focus, its first box or its button",
+   "why": "the press on the tile already said what the owner wants to do"
+  },
+  {
+   "rule": "Links: one Link per link, in the item's order, or No links",
+   "why": "a press sends live.link (a gone item's: history.link), as on a tile"
+  },
+  {
+   "rule": "What it is: every description line, Depends on with names, its epic's name for a part, Checks – (item/v2 has no checks), and the row's ProblemLine when it cannot be read",
+   "why": "the tile's facts, in full, in the popup"
+  },
+  {
+   "rule": "Who works on it: one line per worker tied to it (its name and state word), or No worker",
+   "why": "today's worker rows (workerRows, tiedTo); Attach comes with the terminal tabs, W7 (open question 5)"
+  },
+  {
+   "rule": "History (n), folded: each timeline entry, oldest first, as its time, who, what, and its lines; 'Reading the history…' before the first answer; a ProblemLine when it cannot be read; a line when the store cut it; 'Nothing yet.' when empty",
+   "why": "history.item's timeline, read only; folded so the actions stay on top"
+  },
+  {
+   "rule": "Related items (n), folded: each as how it relates (epic, part, depends on, needed by), its name as a Link that opens its popup, its status word, and Gone when it left; 'Nothing related.' when empty",
+   "why": "history.item's related list; one press moves to a related item"
+  },
+  {
+   "rule": "off (a build mismatch): every Button, TextBox and Link off; the folds still open",
+   "why": "UC-APP-12: a window of another build runs nothing, reading still works"
+  },
+  {
+   "rule": "a step's own Button shows a run as ActionRow does: a spinner and ' - <time>' while it runs, the end in words after it",
+   "why": "the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan: one look for a running action wherever its button is"
+  }
+ ],
+ "states": [
+  {
+   "state": "epic",
+   "shown-by": "title 'Epic · <name>'; Related items lists its parts"
+  },
+  {
+   "state": "work unit",
+   "shown-by": "title 'Work unit · <name>'; What it is names its epic"
+  },
+  {
+   "state": "step",
+   "shown-by": "title 'Step · <name>'"
+  },
+  {
+   "state": "alert",
+   "shown-by": "title 'Alert · <name>' or 'Question · <name>'; a question's step holds its answer"
+  },
+  {
+   "state": "gone item",
+   "shown-by": "'Gone at <time>' in the identity line; 'No actions: the item is gone.'; links through history.link; history and related items still there"
+  },
+  {
+   "state": "with worker",
+   "shown-by": "one line per worker: its name and state word"
+  },
+  {
+   "state": "no worker",
+   "shown-by": "'No worker'"
+  },
+  {
+   "state": "with a problem",
+   "shown-by": "title 'Item · <id>'; the row's ProblemLine in What it is; no actions"
+  },
+  {
+   "state": "waiver steps",
+   "shown-by": "the sign-off's step: the review and gate in words, Code changes, the two boxes and their buttons, Sign off…"
+  },
+  {
+   "state": "running",
+   "shown-by": "the running action's button '⟳ Sign off… - 30 s', its time counting; the item's other buttons off"
+  },
+  {
+   "state": "ran",
+   "shown-by": "the button at rest and 'Ended after 2 min 5 s: exit 0.' after it, or a ProblemLine for a failed run"
+  },
+  {
+   "state": "history reading",
+   "shown-by": "'Reading the history…' inside History"
+  },
+  {
+   "state": "history not read",
+   "shown-by": "a ProblemLine inside History with why"
+  },
+  {
+   "state": "off",
+   "shown-by": "every control dimmed and out of the Tab order; the folds still open"
+  },
+  {
+   "state": "long value wraps",
+   "shown-by": "a long name, description line, link label, line to type, history line and related name wrap; the body scrolls"
+  }
+ ],
+ "forks": [
+  {
+   "choice": "the identity line before Actions",
+   "rejected": "the status only under What it is",
+   "why": "the owner reads To sign or Building before he presses; the mockup's header does the same",
+   "kept": "ItemDetail @states work unit, epic, step and alert: kind, status and badges above the sections"
+  },
+  {
+   "choice": "an action that needs input is a step with its own button, not a button in the row",
+   "rejected": "the row's button reads the box under it",
+   "why": "a button that runs what a box elsewhere holds is easy to press empty; today's screens draw the box beside its button",
+   "kept": "ItemDetail @states waiver steps: each step holds its own ActionRow"
+  },
+  {
+   "choice": "history and related items from history.item, read only",
+   "rejected": "no history until a History design; the mockup's sample history",
+   "why": "the request exists and reads the store's record; the popup only reads it; the History screen stays dropped",
+   "kept": "ItemDetail @states history reading and history not read; @madeof Fold"
+  },
+  {
+   "choice": "a related item's name opens its popup",
+   "rejected": "plain text (the mockup)",
+   "why": "the owner moves from a work unit to its epic or a dependency in one press, and the keyboard reaches it",
+   "kept": "ItemDetail @use a related item's name; Board.tsx sends live.link and history.link"
+  },
+  {
+   "choice": "no Attach in W6",
+   "rejected": "Attach now, opening today's separate terminal window",
+   "why": "Attach becomes a bottom tab in W7 (flow F14); one change of path, not two (open question 5)",
+   "kept": "DEC-101; handed to W7's bottom tab (flow F14): ItemDetail @use holds the item's content only"
+  }
+ ],
+ "props": [
+  {
+   "name": "detail",
+   "why": "the item as the window's detail logic (detail.ts) made it: kind, name, status, badges, waits, gone, description, dependencies, epic, workers, links, problem, the row's action entries and steps, the run lines"
+  },
+  {
+   "name": "history",
+   "why": "history.item's timeline and related items, or reading, or why not; the Board asks it"
+  },
+  {
+   "name": "unit",
+   "why": "unit.get's review and gate for a sign-off whose review is not a PASS, or null; the Board asks it"
+  },
+  {
+   "name": "delivery",
+   "why": "the item's answer delivery (useAction marks), or null"
+  },
+  {
+   "name": "note",
+   "why": "the last request's answer in words when it named this item, else empty"
+  },
+  {
+   "name": "at",
+   "why": "the action whose step takes the focus when the popup opens from a tile's button, or null"
+  },
+  {
+   "name": "onAct",
+   "why": "a press: an action, a choice or text, a waiver step, Sign off, Code changes or Copy; the Board turns it into its request (acts.ts)"
+  },
+  {
+   "name": "onOpenLink",
+   "why": "a link pressed, with its index; the Board sends live.link, or history.link for a gone item"
+  },
+  {
+   "name": "onOpenItem",
+   "why": "a related item's name pressed; the Board opens its popup"
+  },
+  {
+   "name": "off",
+   "why": "a build mismatch turns every control off"
+  }
+ ],
+ "contract": "/** ItemDetail — one item in full inside the popup, in the owner's order: what to do, its links, what it is, who works on it, then its history and related items folded. @tier T3 — a panel the Board composes inside the popup: it orders an item's sections and steps, and owns no one Keel mapping @use the popup's content for one item: an epic, a work unit, a step or an alert of the store @avoid one item drawn in the graph — use Tile · one alert in the right pane — use NoticeCard · an item's buttons alone — use ActionRow @states epic · work unit · step · alert · gone item · with worker · no worker · with a problem · waiver steps · running · ran · history reading · history not read · off · long value wraps @madeof Section · Fold · StatusPill · Pill · ActionRow · Button · TextBox · Link · ProblemLine */",
+ "use": [
+  "the popup's content for one item: an epic, a work unit, a step or an alert of the store"
+ ],
+ "avoid": [
+  {
+   "where": "one item drawn in the graph",
+   "instead": "Tile"
+  },
+  {
+   "where": "one alert in the right pane",
+   "instead": "NoticeCard"
+  },
+  {
+   "where": "an item's buttons alone",
+   "instead": "ActionRow"
+  }
+ ]
 }

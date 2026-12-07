@@ -1,656 +1,662 @@
 {
-  "kind": "screen-design",
-  "screen": "Board",
-  "for": {
-    "wu": "E-APPBUILD.W6",
-    "use-cases": [
-      "UC-APP-2",
-      "UC-APP-3",
-      "UC-APP-4",
-      "UC-APP-5"
-    ]
-  },
-  "status": "ready",
-  "given": [
-    {
-      "input": "waiting.get: live.rows (item, n, at, problem, acts after the app's floor with raised and unit, waits)",
-      "answer": "used",
-      "how": "the opened item's row is ItemDetail's content: identity line, actions and steps, links, what it is; its acts give each button's care (ActionRow) and a sign-off's unit (the waiver steps)"
-    },
-    {
-      "input": "a press on a tile in the graph (Graph's onPick)",
-      "answer": "used",
-      "how": "picks the tile and opens its popup; a drag from 4 px still only moves it (W4)"
-    },
-    {
-      "input": "a press on a root card in the left pane (RootCard's onPick)",
-      "answer": "used",
-      "how": "picks the root item and draws its graph, as in W3; the root's popup opens from its tile (open question 1)"
-    },
-    {
-      "input": "a press on an alert card in the right pane (NoticeCard's onPick)",
-      "answer": "used",
-      "how": "marks it read (W5) and opens the popup of the item it names: a store alert is that item, a log alert its wu when the store holds it; a log alert with no such item opens nothing (open question 3)"
-    },
-    {
-      "input": "a press on a button on a tile or an alert card (ActionRow's onPress)",
-      "answer": "used",
-      "how": "an action that needs nothing typed and nothing more to read runs by today's path; any other opens the popup at its step (open question 2)"
-    },
-    {
-      "input": "waiting.get: focus (a press on the macOS alert names a router item, flow F4)",
-      "answer": "used",
-      "how": "picks its root card and tile (W4) and opens its popup"
-    },
-    {
-      "input": "live.act (an item and an action id; a choice, a text or a commit message; a command's line hash)",
-      "answer": "used",
-      "how": "every press on an item's action, from the row or a step, sent by useAction; the main part reads every other value from the store and git, applies the floor and shows its confirm"
-    },
-    {
-      "input": "unit.get (a git work unit: its review, its gate, its tip) for a sign-off act that names a unit",
-      "answer": "used",
-      "how": "asked while that item's popup is open (useUnit); its review and gate in words head the waiver step"
-    },
-    {
-      "input": "run.sign, run.waive, run.waive-confirm, run.accept (the git item, the reason and the code the owner typed)",
-      "answer": "used",
-      "how": "the waiver step's buttons, in today's words and order (flow F7); each shows Keel's confirm in the main part"
-    },
-    {
-      "input": "unit.changes (the git work unit)",
-      "answer": "used",
-      "how": "Code changes in the waiver step (flow F6): read the code before waiving"
-    },
-    {
-      "input": "run.merge, run.push, run.commit",
-      "answer": "unused",
-      "how": "a store item reaches a merge, a push and a rule commit through its own predefined actions by live.act (flows F8, F9); the run.* requests named git items of the old Waits list, and only the waiver step keeps them"
-    },
-    {
-      "input": "run.get and run.changed (the runs: item, action, state, code, started, ended, note)",
-      "answer": "used",
-      "how": "useRuns: the per-item lock, and the running action's button with a spinner and its time counting each second, then its end in words after it (ActionRow), on a tile, a card and the popup; the run's output is the bottom tabs, W7"
-    },
-    {
-      "input": "history.item (the store's record of an item: timeline, related, created, left, links)",
-      "answer": "used",
-      "how": "asked while the popup is open (useHistoryItem) and again on waiting.changed: History and Related items, folded, and the gone state's time"
-    },
-    {
-      "input": "history.link (a gone item's link by its place)",
-      "answer": "used",
-      "how": "a link pressed in the popup of a gone item"
-    },
-    {
-      "input": "live.link (an item's link by its place)",
-      "answer": "used",
-      "how": "a link pressed in the popup, as on a tile and a card (flow F5)"
-    },
-    {
-      "input": "item.open, item.changed and item.mark (a git item of the old Waits list)",
-      "answer": "unused",
-      "how": "a store item's docs and diffs are its links (live.link opens a doc at its tip and a branch's diff); Mark sent was the old hand-off list's, which the router no longer writes"
-    },
-    {
-      "input": "the answer delivery marks (useAction marks) and live.copy",
-      "answer": "used",
-      "how": "a question item's popup draws the same answer and delivery line as its card (flow F10)"
-    },
-    {
-      "input": "the worker rows (workerRows, tiedTo)",
-      "answer": "used",
-      "how": "Who works on it: one line per worker, its name and state word"
-    },
-    {
-      "input": "workers.attach",
-      "answer": "unused",
-      "how": "Attach becomes a bottom tab in W7 (flow F14, open question 5)"
-    },
-    {
-      "input": "the router catching up (live.catchingUp)",
-      "answer": "used",
-      "how": "a command's button waits, with 'Commands wait while the router catches up.'"
-    },
-    {
-      "input": "the build mismatch (UC-APP-12)",
-      "answer": "used",
-      "how": "the popup still opens and closes; every button, box and link in it off, as the rest of the window"
-    }
-  ],
-  "not-given": "none",
-  "elements": [
-    {
-      "what": "popup",
-      "part": "proposed:Popup",
-      "fit": "one thing shown in full over the window: an item's detail",
-      "states": [
-        "open",
-        "closed",
-        "Escape closes",
-        "press outside closes",
-        "focus kept inside",
-        "focus returned",
-        "long value scrolls"
-      ]
-    },
-    {
-      "what": "close",
-      "part": "Button",
-      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
-      "states": [
-        "icon only",
-        "focused",
-        "off"
-      ]
-    },
-    {
-      "what": "item detail",
-      "part": "proposed:ItemDetail",
-      "fit": "the popup's content for one item: an epic, a work unit, a step or an alert of the store",
-      "states": [
-        "epic",
-        "work unit",
-        "step",
-        "alert",
-        "gone item",
-        "with worker",
-        "no worker",
-        "with a problem",
-        "waiver steps",
-        "running",
-        "ran",
-        "history reading",
-        "history not read",
-        "off",
-        "long value wraps"
-      ]
-    },
-    {
-      "what": "section",
-      "part": "Section",
-      "fit": "a group in a card or a popup: identity, checks, a name, a list",
-      "states": [
-        "with label"
-      ]
-    },
-    {
-      "what": "identity marks",
-      "part": "Pill",
-      "fit": "a short label in a card, a row or a popup: a badge, a count, a state word",
-      "states": [
-        "compact",
-        "warn",
-        "outline",
-        "long value wraps"
-      ]
-    },
-    {
-      "what": "status mark",
-      "part": "StatusPill",
-      "fit": "an item's status in a card, a row or a popup",
-      "states": [
-        "to sign",
-        "building",
-        "merged",
-        "unknown"
-      ]
-    },
-    {
-      "what": "action row",
-      "part": "proposed:ActionRow",
-      "fit": "the buttons of one item: on a tile, on an alert card, in the popup",
-      "states": [
-        "no action",
-        "one action",
-        "many actions",
-        "care: none",
-        "care: types the line",
-        "care: asks first",
-        "opens the popup",
-        "lead",
-        "running",
-        "off",
-        "long value wraps"
-      ]
-    },
-    {
-      "what": "step box",
-      "part": "TextBox",
-      "fit": "words the owner types: an answer, a message to the router, a search",
-      "states": [
-        "empty",
-        "filled",
-        "focused",
-        "off"
-      ]
-    },
-    {
-      "what": "step button",
-      "part": "Button",
-      "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
-      "states": [
-        "rest",
-        "small",
-        "busy",
-        "off"
-      ]
-    },
-    {
-      "what": "item link",
-      "part": "Link",
-      "fit": "a link inside a line of text: a doc, a url, a path",
-      "states": [
-        "rest",
-        "focused",
-        "long value wraps"
-      ]
-    },
-    {
-      "what": "related item",
-      "part": "Link",
-      "fit": "a link inside a line of text: a doc, a url, a path",
-      "states": [
-        "rest",
-        "focused",
-        "long value wraps"
-      ]
-    },
-    {
-      "what": "history fold",
-      "part": "Fold",
-      "fit": "a region the owner folds away: the notices frame, the terminal frame",
-      "states": [
-        "open",
-        "folded"
-      ]
-    },
-    {
-      "what": "related fold",
-      "part": "Fold",
-      "fit": "a region the owner folds away: the notices frame, the terminal frame",
-      "states": [
-        "open",
-        "folded"
-      ]
-    },
-    {
-      "what": "problem",
-      "part": "ProblemLine",
-      "fit": "under an item or in an area when something failed: a gate, a conflict, a read, a run",
-      "states": [
-        "read error",
-        "run failed",
-        "long value wraps"
-      ]
-    },
-    {
-      "what": "tile",
-      "part": "Tile",
-      "fit": "one item drawn in the graph: everything it has, nothing cut",
-      "states": [
-        "picked",
-        "with actions",
-        "off"
-      ]
-    },
-    {
-      "what": "alert card",
-      "part": "NoticeCard",
-      "fit": "one alert in the right pane, from the log or the store, answered on the card when it asks",
-      "states": [
-        "alert from the store",
-        "picked",
-        "off"
-      ]
-    }
-  ],
-  "states": [
-    {
-      "state": "empty",
-      "shown-by": "an item with no action, link, description, worker, history or related item: 'No actions', 'No links', 'No worker', 'Nothing yet.' and 'Nothing related.' in their sections"
-    },
-    {
-      "state": "busy",
-      "shown-by": "'Reading the history…' until history.item answers; a running action's button reads '⟳ Sign off… - 30 s', its time counting; a request waiting reads 'Waiting for Keel to answer …' under the actions"
-    },
-    {
-      "state": "error",
-      "shown-by": "a refused or failed press, a run that failed and a history that cannot be read are each a ProblemLine in their section; an unreadable row is the popup of 'Item · <id>' with its ProblemLine"
-    },
-    {
-      "state": "long value",
-      "shown-by": "a long name wraps in the title; long lines, labels, lines to type and history entries wrap; the body scrolls inside the popup (long-values scenario)"
-    },
-    {
-      "state": "open from a tile",
-      "shown-by": "the popup over the dimmed Board, the tile picked behind it; the focus on the popup's title"
-    },
-    {
-      "state": "open at an action",
-      "shown-by": "a tile's 'Commit…' pressed: the popup open with the commit message box focused"
-    },
-    {
-      "state": "closed",
-      "shown-by": "after Escape, Close or a press outside: no popup, the focus on the tile, card or alert card that opened it"
-    },
-    {
-      "state": "gone while open",
-      "shown-by": "the item leaves the store with its popup open: the popup stays, now 'Gone at <time>' and 'No actions: the item is gone.'"
-    },
-    {
-      "state": "waiver steps",
-      "shown-by": "a work unit to sign whose review is not a PASS: its sign-off step with the review and gate, Code changes, the two boxes and their buttons, then Sign off…"
-    },
-    {
-      "state": "off",
-      "shown-by": "a build mismatch: the popup opens and closes, every control in it off"
-    }
-  ],
-  "overflow": [
-    {
-      "zone": "the popup's body",
-      "scrolls": "yes",
-      "cap": "none: as tall as most of the window, then it scrolls; the head stays"
-    },
-    {
-      "zone": "History",
-      "scrolls": "no",
-      "cap": "history.item's own cap; a cut timeline says so in a line"
-    },
-    {
-      "zone": "Related items",
-      "scrolls": "no",
-      "cap": "history.item's own cap; a cut list says so in a line"
-    },
-    {
-      "zone": "an action row on a tile or card",
-      "scrolls": "no",
-      "cap": "none: every action, the row wraps"
-    }
-  ],
-  "keys": [
-    {
-      "action": "popup",
-      "keys": "Escape closes (not while a box is composing); Tab and Shift-Tab stay inside it; a press outside closes"
-    },
-    {
-      "action": "close",
-      "keys": "Return or Space on Close"
-    },
-    {
-      "action": "item detail",
-      "keys": "Tab through its buttons, boxes, links and folds in reading order"
-    },
-    {
-      "action": "action row",
-      "keys": "Tab to a button; Return or Space presses it"
-    },
-    {
-      "action": "step box",
-      "keys": "type; Return presses its step's button (not while composing)"
-    },
-    {
-      "action": "step button",
-      "keys": "Return or Space"
-    },
-    {
-      "action": "item link",
-      "keys": "Tab to it; Return or Space opens it"
-    },
-    {
-      "action": "related item",
-      "keys": "Tab to it; Return or Space opens its popup"
-    },
-    {
-      "action": "history fold",
-      "keys": "Return or Space on its bar"
-    },
-    {
-      "action": "related fold",
-      "keys": "Return or Space on its bar"
-    },
-    {
-      "action": "tile",
-      "keys": "Tab to it; Return or Space opens its popup; the arrow keys still move it"
-    },
-    {
-      "action": "alert card",
-      "keys": "Tab to it; Return or Space marks it read and opens the popup of its item"
-    }
-  ],
-  "words": [
-    {
-      "word": "item",
-      "in-table": "yes"
-    },
-    {
-      "word": "epic",
-      "in-table": "yes"
-    },
-    {
-      "word": "work unit",
-      "in-table": "yes"
-    },
-    {
-      "word": "worker",
-      "in-table": "yes"
-    },
-    {
-      "word": "sign off",
-      "in-table": "yes"
-    },
-    {
-      "word": "merge",
-      "in-table": "yes"
-    },
-    {
-      "word": "commit",
-      "in-table": "yes"
-    },
-    {
-      "word": "waiver",
-      "in-table": "yes"
-    },
-    {
-      "word": "run",
-      "in-table": "yes"
-    },
-    {
-      "word": "history",
-      "in-table": "yes"
-    },
-    {
-      "word": "answer",
-      "in-table": "yes"
-    },
-    {
-      "word": "No links",
-      "in-table": "yes"
-    },
-    {
-      "word": "No actions",
-      "in-table": "yes"
-    },
-    {
-      "word": "No worker",
-      "in-table": "yes"
-    },
-    {
-      "word": "Depends on",
-      "in-table": "yes"
-    },
-    {
-      "word": "Checks",
-      "in-table": "yes"
-    },
-    {
-      "word": "types the line",
-      "in-table": "yes"
-    },
-    {
-      "word": "asks first",
-      "in-table": "yes"
-    },
-    {
-      "word": "Close",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Actions",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Links",
-      "in-table": "proposed"
-    },
-    {
-      "word": "What it is",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Who works on it",
-      "in-table": "proposed"
-    },
-    {
-      "word": "History",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Related items",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Nothing yet",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Nothing related",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Gone",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Code changes",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Commit message",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Show the waiver",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Confirm the waiver",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Accept the waiver",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Review first",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Ended after",
-      "in-table": "proposed"
-    },
-    {
-      "word": "Stopped after",
-      "in-table": "proposed"
-    }
-  ],
-  "colours": [
-    {
-      "colour": "set",
-      "meaning": "information: an item's info status and badges, through StatusPill and Pill"
-    },
-    {
-      "colour": "found",
-      "meaning": "good: an item's good status and badges, through StatusPill and Pill"
-    },
-    {
-      "colour": "missing",
-      "meaning": "bad: an item's bad status and badges, through StatusPill and Pill"
-    },
-    {
-      "colour": "warn",
-      "meaning": "warn: Waits on you and an item's warn status, through Pill and StatusPill"
-    },
-    {
-      "colour": "problem",
-      "meaning": "a problem as words: a refused press, a failed run, an unreadable row or history, through ProblemLine"
-    }
-  ],
-  "rules": {
-    "closed-tokens": "the popup's width, most height and dim layer are tokens in tailwind.config.js and styles.css (the dim layer a new chrome colour with no state meaning); no size in a class off the list; the spinner's turn is one declared animation token, held still under reduced motion",
-    "colour-plus-words": "every status, badge, Waits on you and Gone is a word on its mark; a care is a word after its button; a problem is words in the problem colour",
-    "one-meaning-per-colour": "the popup draws no state colour itself: fills only through StatusPill and Pill, the problem colour only through ProblemLine; the dim layer is chrome",
-    "keyboard-parity": "Escape, Close and Tab inside the box; every button, box, link and fold in it is a native control in its part; a tile and an alert card open it with Return or Space",
-    "never-cut-silently": "the title and every line wrap; the body scrolls with the head kept; a cut history or related list says so; the long-values scenario draws each",
-    "one-word-per-thing": "a section is named once (Actions, Links, What it is, Who works on it, History, Related items); a store alert's popup title is Alert or Question, as its card; sign off, merge, commit and waiver keep the table's words; an item that left the store is Gone"
-  },
-  "proposals": [
-    "Popup",
-    "ItemDetail",
-    "ActionRow"
-  ],
-  "blocked-on": "none",
-  "decisions": [
-    {
-      "choice": "a tile, an alert card that names an item, and a macOS alert open the popup; a left card only picks",
-      "rejected": "a left card opens the popup too",
-      "why": "the left card chooses which graph the middle draws; a popup on every pick would hide the graph the owner just asked for; the root's own tile opens its popup (open question 1)"
-    },
-    {
-      "choice": "a button on a tile or a card runs at once when it needs nothing typed and nothing more to read; any other opens the popup at its step",
-      "rejected": "every button on a tile opens the popup; every button runs from the tile",
-      "why": "W4's approved question 2 puts runnable buttons on the tile; a commit needs its message, a waived review its steps, a command its line read first (open question 2)"
-    },
-    {
-      "choice": "one action path (acts.ts) for the tile, the card and the popup: the words, the care, run or open, the request",
-      "rejected": "each holder builds its own",
-      "why": "W4 and the module table: built once in W6; a copy drifts"
-    },
-    {
-      "choice": "the waiver steps sit in the sign-off's step inside the popup, in today's words",
-      "rejected": "a second popup; a screen of their own (the deleted screen 3)",
-      "why": "the popup is the item's one place (DEC-101); the steps, their order and their words are today's (flow F7)"
-    },
-    {
-      "choice": "a run shows in its own button: a spinner and the time it has run, then its end in words after the button, until W7's tabs show its output",
-      "rejected": "a run line under the row (the first plan); no run state in W6",
-      "why": "the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan: show it directly in the button with a loading state and its time; after Sign off… the owner must see that it runs and how it ended"
-    },
-    {
-      "choice": "while the popup is open, nothing native may draw over it: W7 hides the bottom tab's run view behind an open popup",
-      "rejected": "leave the run view above the dim layer",
-      "why": "a native view sits above the page; W6 draws no run view, so this is a hand-on to W7"
-    }
-  ],
-  "builds": [
-    "app/src/window/screens/Board.tsx",
-    "app/src/window/ui/Popup.tsx",
-    "app/src/window/ui/ItemDetail.tsx",
-    "app/src/window/ui/ActionRow.tsx",
-    "app/src/window/ui/Tile.tsx",
-    "app/src/window/ui/Graph.tsx",
-    "app/src/window/ui/NoticeCard.tsx",
-    "app/src/window/ui/Notices.tsx",
-    "app/src/window/ui/index.ts",
-    "app/src/window/browser.tsx",
-    "app/src/window/fake/specimens.tsx"
-  ],
-  "review": [
-    {
-      "said": "Plan comment 6b1670469f34851f0dfb4228 (2026-12-07), on 'Sign off…: running since 10:12': this should show directly in the button with a loading state, [<spinner> Sign off… - <30s>]",
-      "moved": "the run line under the row is gone; the running button shows a spinner, its words and ' - <time>' counting up; after the end, the button rests and the end follows it in words (open question 7)",
-      "contract": "ActionRow (part design: behaviour running and ended, states running and ended, prop now, @madeof ProblemLine) and ItemDetail (behaviour, states running and ran)"
-    }
+ "kind": "screen-design",
+ "screen": "Board",
+ "for": {
+  "wu": "E-APPBUILD.W6",
+  "use-cases": [
+   "UC-APP-2",
+   "UC-APP-3",
+   "UC-APP-4",
+   "UC-APP-5"
   ]
+ },
+ "status": "built",
+ "given": [
+  {
+   "input": "waiting.get: live.rows (item, n, at, problem, acts after the app's floor with raised and unit, waits)",
+   "answer": "used",
+   "how": "the opened item's row is ItemDetail's content: identity line, actions and steps, links, what it is; its acts give each button's care (ActionRow) and a sign-off's unit (the waiver steps)"
+  },
+  {
+   "input": "a press on a tile in the graph (Graph's onPick)",
+   "answer": "used",
+   "how": "picks the tile and opens its popup; a drag from 4 px still only moves it (W4)"
+  },
+  {
+   "input": "a press on a root card in the left pane (RootCard's onPick)",
+   "answer": "used",
+   "how": "picks the root item and draws its graph, as in W3; the root's popup opens from its tile (open question 1)"
+  },
+  {
+   "input": "a press on an alert card in the right pane (NoticeCard's onPick)",
+   "answer": "used",
+   "how": "marks it read (W5) and opens the popup of the item it names: a store alert is that item, a log alert its wu when the store holds it; a log alert with no such item opens nothing (open question 3)"
+  },
+  {
+   "input": "a press on a button on a tile or an alert card (ActionRow's onPress)",
+   "answer": "used",
+   "how": "an action that needs nothing typed and nothing more to read runs by today's path; any other opens the popup at its step (open question 2)"
+  },
+  {
+   "input": "waiting.get: focus (a press on the macOS alert names a router item, flow F4)",
+   "answer": "used",
+   "how": "picks its root card and tile (W4) and opens its popup"
+  },
+  {
+   "input": "live.act (an item and an action id; a choice, a text or a commit message; a command's line hash)",
+   "answer": "used",
+   "how": "every press on an item's action, from the row or a step, sent by useAction; the main part reads every other value from the store and git, applies the floor and shows its confirm"
+  },
+  {
+   "input": "unit.get (a git work unit: its review, its gate, its tip) for a sign-off act that names a unit",
+   "answer": "used",
+   "how": "asked while that item's popup is open (useUnit); its review and gate in words head the waiver step"
+  },
+  {
+   "input": "run.sign, run.waive, run.waive-confirm, run.accept (the git item, the reason and the code the owner typed)",
+   "answer": "used",
+   "how": "the waiver step's buttons, in today's words and order (flow F7); each shows Keel's confirm in the main part"
+  },
+  {
+   "input": "unit.changes (the git work unit)",
+   "answer": "used",
+   "how": "Code changes in the waiver step (flow F6): read the code before waiving"
+  },
+  {
+   "input": "run.merge, run.push, run.commit",
+   "answer": "unused",
+   "how": "a store item reaches a merge, a push and a rule commit through its own predefined actions by live.act (flows F8, F9); the run.* requests named git items of the old Waits list, and only the waiver step keeps them"
+  },
+  {
+   "input": "run.get and run.changed (the runs: item, action, state, code, started, ended, note)",
+   "answer": "used",
+   "how": "useRuns: the per-item lock, and the running action's button with a spinner and its time counting each second, then its end in words after it (ActionRow), on a tile, a card and the popup; the run's output is the bottom tabs, W7"
+  },
+  {
+   "input": "history.item (the store's record of an item: timeline, related, created, left, links)",
+   "answer": "used",
+   "how": "asked while the popup is open (useHistoryItem) and again on waiting.changed: History and Related items, folded, and the gone state's time"
+  },
+  {
+   "input": "history.link (a gone item's link by its place)",
+   "answer": "used",
+   "how": "a link pressed in the popup of a gone item"
+  },
+  {
+   "input": "live.link (an item's link by its place)",
+   "answer": "used",
+   "how": "a link pressed in the popup, as on a tile and a card (flow F5)"
+  },
+  {
+   "input": "item.open, item.changed and item.mark (a git item of the old Waits list)",
+   "answer": "unused",
+   "how": "a store item's docs and diffs are its links (live.link opens a doc at its tip and a branch's diff); Mark sent was the old hand-off list's, which the router no longer writes"
+  },
+  {
+   "input": "the answer delivery marks (useAction marks) and live.copy",
+   "answer": "used",
+   "how": "a question item's popup draws the same answer and delivery line as its card (flow F10)"
+  },
+  {
+   "input": "the worker rows (workerRows, tiedTo)",
+   "answer": "used",
+   "how": "Who works on it: one line per worker, its name and state word"
+  },
+  {
+   "input": "workers.attach",
+   "answer": "unused",
+   "how": "Attach becomes a bottom tab in W7 (flow F14, open question 5)"
+  },
+  {
+   "input": "the router catching up (live.catchingUp)",
+   "answer": "used",
+   "how": "a command's button waits, with 'Commands wait while the router catches up.'"
+  },
+  {
+   "input": "the build mismatch (UC-APP-12)",
+   "answer": "used",
+   "how": "the popup still opens and closes; every button, box and link in it off, as the rest of the window"
+  }
+ ],
+ "not-given": "none",
+ "elements": [
+  {
+   "what": "popup",
+   "part": "proposed:Popup",
+   "fit": "one thing shown in full over the window: an item's detail",
+   "states": [
+    "open",
+    "closed",
+    "Escape closes",
+    "press outside closes",
+    "focus kept inside",
+    "focus returned",
+    "long value scrolls"
+   ]
+  },
+  {
+   "what": "close",
+   "part": "Button",
+   "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+   "states": [
+    "icon only",
+    "focused",
+    "off"
+   ]
+  },
+  {
+   "what": "item detail",
+   "part": "proposed:ItemDetail",
+   "fit": "the popup's content for one item: an epic, a work unit, a step or an alert of the store",
+   "states": [
+    "epic",
+    "work unit",
+    "step",
+    "alert",
+    "gone item",
+    "with worker",
+    "no worker",
+    "with a problem",
+    "waiver steps",
+    "running",
+    "ran",
+    "history reading",
+    "history not read",
+    "off",
+    "long value wraps"
+   ]
+  },
+  {
+   "what": "section",
+   "part": "Section",
+   "fit": "a group in a card or a popup: identity, checks, a name, a list",
+   "states": [
+    "with label"
+   ]
+  },
+  {
+   "what": "identity marks",
+   "part": "Pill",
+   "fit": "a short label in a card, a row or a popup: a badge, a count, a state word",
+   "states": [
+    "compact",
+    "warn",
+    "outline",
+    "long value wraps"
+   ]
+  },
+  {
+   "what": "status mark",
+   "part": "StatusPill",
+   "fit": "an item's status in a card, a row or a popup",
+   "states": [
+    "to sign",
+    "building",
+    "merged",
+    "unknown"
+   ]
+  },
+  {
+   "what": "action row",
+   "part": "proposed:ActionRow",
+   "fit": "the buttons of one item: on a tile, on an alert card, in the popup",
+   "states": [
+    "no action",
+    "one action",
+    "many actions",
+    "care: none",
+    "care: types the line",
+    "care: asks first",
+    "opens the popup",
+    "lead",
+    "running",
+    "off",
+    "long value wraps"
+   ]
+  },
+  {
+   "what": "step box",
+   "part": "TextBox",
+   "fit": "words the owner types: an answer, a message to the router, a search",
+   "states": [
+    "empty",
+    "filled",
+    "focused",
+    "off"
+   ]
+  },
+  {
+   "what": "step button",
+   "part": "Button",
+   "fit": "any act the owner presses: a sign-off, a pin, a fold bar, a choice, a close",
+   "states": [
+    "rest",
+    "small",
+    "busy",
+    "off"
+   ]
+  },
+  {
+   "what": "item link",
+   "part": "Link",
+   "fit": "a link inside a line of text: a doc, a url, a path",
+   "states": [
+    "rest",
+    "focused",
+    "long value wraps"
+   ]
+  },
+  {
+   "what": "related item",
+   "part": "Link",
+   "fit": "a link inside a line of text: a doc, a url, a path",
+   "states": [
+    "rest",
+    "focused",
+    "long value wraps"
+   ]
+  },
+  {
+   "what": "history fold",
+   "part": "Fold",
+   "fit": "a region the owner folds away: the notices frame, the terminal frame",
+   "states": [
+    "open",
+    "folded"
+   ]
+  },
+  {
+   "what": "related fold",
+   "part": "Fold",
+   "fit": "a region the owner folds away: the notices frame, the terminal frame",
+   "states": [
+    "open",
+    "folded"
+   ]
+  },
+  {
+   "what": "problem",
+   "part": "ProblemLine",
+   "fit": "under an item or in an area when something failed: a gate, a conflict, a read, a run",
+   "states": [
+    "read error",
+    "run failed",
+    "long value wraps"
+   ]
+  },
+  {
+   "what": "tile",
+   "part": "Tile",
+   "fit": "one item drawn in the graph: everything it has, nothing cut",
+   "states": [
+    "picked",
+    "with actions",
+    "off"
+   ]
+  },
+  {
+   "what": "alert card",
+   "part": "NoticeCard",
+   "fit": "one alert in the right pane, from the log or the store, answered on the card when it asks",
+   "states": [
+    "alert from the store",
+    "picked",
+    "off"
+   ]
+  }
+ ],
+ "states": [
+  {
+   "state": "empty",
+   "shown-by": "an item with no action, link, description, worker, history or related item: 'No actions', 'No links', 'No worker', 'Nothing yet.' and 'Nothing related.' in their sections"
+  },
+  {
+   "state": "busy",
+   "shown-by": "'Reading the history…' until history.item answers; a running action's button reads '⟳ Sign off… - 30 s', its time counting; a request waiting reads 'Waiting for Keel to answer …' under the actions"
+  },
+  {
+   "state": "error",
+   "shown-by": "a refused or failed press, a run that failed and a history that cannot be read are each a ProblemLine in their section; an unreadable row is the popup of 'Item · <id>' with its ProblemLine"
+  },
+  {
+   "state": "long value",
+   "shown-by": "a long name wraps in the title; long lines, labels, lines to type and history entries wrap; the body scrolls inside the popup (long-values scenario)"
+  },
+  {
+   "state": "open from a tile",
+   "shown-by": "the popup over the dimmed Board, the tile picked behind it; the focus on the popup's title"
+  },
+  {
+   "state": "open at an action",
+   "shown-by": "a tile's 'Commit…' pressed: the popup open with the commit message box focused"
+  },
+  {
+   "state": "closed",
+   "shown-by": "after Escape, Close or a press outside: no popup, the focus on the tile, card or alert card that opened it"
+  },
+  {
+   "state": "gone while open",
+   "shown-by": "the item leaves the store with its popup open: the popup stays, now 'Gone at <time>' and 'No actions: the item is gone.'"
+  },
+  {
+   "state": "waiver steps",
+   "shown-by": "a work unit to sign whose review is not a PASS: its sign-off step with the review and gate, Code changes, the two boxes and their buttons, then Sign off…"
+  },
+  {
+   "state": "off",
+   "shown-by": "a build mismatch: the popup opens and closes, every control in it off"
+  }
+ ],
+ "overflow": [
+  {
+   "zone": "the popup's body",
+   "scrolls": "yes",
+   "cap": "none: as tall as most of the window, then it scrolls; the head stays"
+  },
+  {
+   "zone": "History",
+   "scrolls": "no",
+   "cap": "history.item's own cap; a cut timeline says so in a line"
+  },
+  {
+   "zone": "Related items",
+   "scrolls": "no",
+   "cap": "history.item's own cap; a cut list says so in a line"
+  },
+  {
+   "zone": "an action row on a tile or card",
+   "scrolls": "no",
+   "cap": "none: every action, the row wraps"
+  }
+ ],
+ "keys": [
+  {
+   "action": "popup",
+   "keys": "Escape closes (not while a box is composing); Tab and Shift-Tab stay inside it; a press outside closes"
+  },
+  {
+   "action": "close",
+   "keys": "Return or Space on Close"
+  },
+  {
+   "action": "item detail",
+   "keys": "Tab through its buttons, boxes, links and folds in reading order"
+  },
+  {
+   "action": "action row",
+   "keys": "Tab to a button; Return or Space presses it"
+  },
+  {
+   "action": "step box",
+   "keys": "type; Return presses its step's button (not while composing)"
+  },
+  {
+   "action": "step button",
+   "keys": "Return or Space"
+  },
+  {
+   "action": "item link",
+   "keys": "Tab to it; Return or Space opens it"
+  },
+  {
+   "action": "related item",
+   "keys": "Tab to it; Return or Space opens its popup"
+  },
+  {
+   "action": "history fold",
+   "keys": "Return or Space on its bar"
+  },
+  {
+   "action": "related fold",
+   "keys": "Return or Space on its bar"
+  },
+  {
+   "action": "tile",
+   "keys": "Tab to it; Return or Space opens its popup; the arrow keys still move it"
+  },
+  {
+   "action": "alert card",
+   "keys": "Tab to it; Return or Space marks it read and opens the popup of its item"
+  }
+ ],
+ "words": [
+  {
+   "word": "item",
+   "in-table": "yes"
+  },
+  {
+   "word": "epic",
+   "in-table": "yes"
+  },
+  {
+   "word": "work unit",
+   "in-table": "yes"
+  },
+  {
+   "word": "worker",
+   "in-table": "yes"
+  },
+  {
+   "word": "sign off",
+   "in-table": "yes"
+  },
+  {
+   "word": "merge",
+   "in-table": "yes"
+  },
+  {
+   "word": "commit",
+   "in-table": "yes"
+  },
+  {
+   "word": "waiver",
+   "in-table": "yes"
+  },
+  {
+   "word": "run",
+   "in-table": "yes"
+  },
+  {
+   "word": "history",
+   "in-table": "yes"
+  },
+  {
+   "word": "answer",
+   "in-table": "yes"
+  },
+  {
+   "word": "No links",
+   "in-table": "yes"
+  },
+  {
+   "word": "No actions",
+   "in-table": "yes"
+  },
+  {
+   "word": "No worker",
+   "in-table": "yes"
+  },
+  {
+   "word": "Depends on",
+   "in-table": "yes"
+  },
+  {
+   "word": "Checks",
+   "in-table": "yes"
+  },
+  {
+   "word": "types the line",
+   "in-table": "yes"
+  },
+  {
+   "word": "asks first",
+   "in-table": "yes"
+  },
+  {
+   "word": "Close",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Actions",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Links",
+   "in-table": "proposed"
+  },
+  {
+   "word": "What it is",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Who works on it",
+   "in-table": "proposed"
+  },
+  {
+   "word": "History",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Related items",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Nothing yet",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Nothing related",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Gone",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Code changes",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Commit message",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Show the waiver",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Confirm the waiver",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Accept the waiver",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Review first",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Ended after",
+   "in-table": "proposed"
+  },
+  {
+   "word": "Stopped after",
+   "in-table": "proposed"
+  }
+ ],
+ "colours": [
+  {
+   "colour": "set",
+   "meaning": "information: an item's info status and badges, through StatusPill and Pill"
+  },
+  {
+   "colour": "found",
+   "meaning": "good: an item's good status and badges, through StatusPill and Pill"
+  },
+  {
+   "colour": "missing",
+   "meaning": "bad: an item's bad status and badges, through StatusPill and Pill"
+  },
+  {
+   "colour": "warn",
+   "meaning": "warn: Waits on you and an item's warn status, through Pill and StatusPill"
+  },
+  {
+   "colour": "problem",
+   "meaning": "a problem as words: a refused press, a failed run, an unreadable row or history, through ProblemLine"
+  }
+ ],
+ "rules": {
+  "closed-tokens": "the popup's width, most height and dim layer are tokens in tailwind.config.js and styles.css (the dim layer a new chrome colour with no state meaning); no size in a class off the list; the spinner's turn is one declared animation token, held still under reduced motion",
+  "colour-plus-words": "every status, badge, Waits on you and Gone is a word on its mark; a care is a word after its button; a problem is words in the problem colour",
+  "one-meaning-per-colour": "the popup draws no state colour itself: fills only through StatusPill and Pill, the problem colour only through ProblemLine; the dim layer is chrome",
+  "keyboard-parity": "Escape, Close and Tab inside the box; every button, box, link and fold in it is a native control in its part; a tile and an alert card open it with Return or Space",
+  "never-cut-silently": "the title and every line wrap; the body scrolls with the head kept; a cut history or related list says so; the long-values scenario draws each",
+  "one-word-per-thing": "a section is named once (Actions, Links, What it is, Who works on it, History, Related items); a store alert's popup title is Alert or Question, as its card; sign off, merge, commit and waiver keep the table's words; an item that left the store is Gone"
+ },
+ "proposals": [
+  "Popup",
+  "ItemDetail",
+  "ActionRow"
+ ],
+ "blocked-on": "none",
+ "decisions": [
+  {
+   "choice": "a tile, an alert card that names an item, and a macOS alert open the popup; a left card only picks",
+   "rejected": "a left card opens the popup too",
+   "why": "the left card chooses which graph the middle draws; a popup on every pick would hide the graph the owner just asked for; the root's own tile opens its popup (open question 1)",
+   "kept": "DEC-101; Board.tsx: a tile's press, an alert's press and a related item's name open the popup, a left card still only picks"
+  },
+  {
+   "choice": "a button on a tile or a card runs at once when it needs nothing typed and nothing more to read; any other opens the popup at its step",
+   "rejected": "every button on a tile opens the popup; every button runs from the tile",
+   "why": "W4's approved question 2 puts runnable buttons on the tile; a commit needs its message, a waived review its steps, a command its line read first (open question 2)",
+   "kept": "acts.ts opensOf; ActionRow @states running and ended"
+  },
+  {
+   "choice": "one action path (acts.ts) for the tile, the card and the popup: the words, the care, run or open, the request",
+   "rejected": "each holder builds its own",
+   "why": "W4 and the module table: built once in W6; a copy drifts",
+   "kept": "acts.ts wordsOf, opensOf, entriesOf and requestOf, used by Tile, NoticeCard and ItemDetail; ActionRow @use"
+  },
+  {
+   "choice": "the waiver steps sit in the sign-off's step inside the popup, in today's words",
+   "rejected": "a second popup; a screen of their own (the deleted screen 3)",
+   "why": "the popup is the item's one place (DEC-101); the steps, their order and their words are today's (flow F7)",
+   "kept": "ItemDetail @states waiver steps: the sign-off's step draws the review, the gate, Code changes, the boxes and Sign off…"
+  },
+  {
+   "choice": "a run shows in its own button: a spinner and the time it has run, then its end in words after the button, until W7's tabs show its output",
+   "rejected": "a run line under the row (the first plan); no run state in W6",
+   "why": "the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan: show it directly in the button with a loading state and its time; after Sign off… the owner must see that it runs and how it ended",
+   "kept": "ActionRow @states running and ended: the spinner, the time and the end are the row's, the run line is gone"
+  },
+  {
+   "choice": "while the popup is open, nothing native may draw over it: W7 hides the bottom tab's run view behind an open popup",
+   "rejected": "leave the run view above the dim layer",
+   "why": "a native view sits above the page; W6 draws no run view, so this is a hand-on to W7",
+   "kept": "DEC-101, handed to W7: W6 draws no native view, so the popup is the highest thing in the window"
+  }
+ ],
+ "builds": [
+  "app/src/window/screens/Board.tsx",
+  "app/src/window/ui/Popup.tsx",
+  "app/src/window/ui/ItemDetail.tsx",
+  "app/src/window/ui/ActionRow.tsx",
+  "app/src/window/ui/Tile.tsx",
+  "app/src/window/ui/Graph.tsx",
+  "app/src/window/ui/NoticeCard.tsx",
+  "app/src/window/ui/Notices.tsx",
+  "app/src/window/ui/index.ts",
+  "app/src/window/browser.tsx",
+  "app/src/window/fake/specimens.tsx"
+ ],
+ "review": [
+  {
+   "said": "Plan comment 6b1670469f34851f0dfb4228 (2026-12-07), on 'Sign off…: running since 10:12': this should show directly in the button with a loading state, [<spinner> Sign off… - <30s>]",
+   "moved": "the run line under the row is gone; the running button shows a spinner, its words and ' - <time>' counting up; after the end, the button rests and the end follows it in words (open question 7)",
+   "contract": "ActionRow (part design: behaviour running and ended, states running and ended, prop now, @madeof ProblemLine) and ItemDetail (behaviour, states running and ran)"
+  }
+ ]
 }
