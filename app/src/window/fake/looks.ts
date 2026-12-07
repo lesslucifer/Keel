@@ -67,6 +67,17 @@ export const VIEW_LOOKS: Readonly<Record<ViewName | 'own', Look>> = Object.freez
   'focus-item': { text: 'A focus on an item of E-KEELFIX: its card is picked, not the first, and the middle draws its graph with the focused tile picked and in view.', where: 'cards' },
   'notices-many': { text: '25 notices: the right pane draws the 20 newest at once, and Show more under them adds the rest.', where: 'notices' },
   'notices-empty': { text: 'The store and the update log hold nothing: the right pane says No alerts yet.', where: 'notices' },
+  'popup-epic': { text: 'The popup of E-POPUP opens over the dimmed Board: its identity line, Actions (Push main…), Links, What it is, Who works on it, and History and Related items folded.', where: 'middle' },
+  'popup-sign': { text: 'The popup of a work unit to sign whose review passed: Sign off… in the row, the result and code-change links, the worker, and the folds.', where: 'middle' },
+  'popup-failed': { text: 'The popup of a work unit whose review did not pass: its sign-off step reads the review and gate, Code changes, Why the review is waived with Show the waiver…, The code keel showed with Confirm the waiver…, then Sign off….', where: 'middle' },
+  'popup-waived': { text: 'The popup of a work unit the review waived: the code box and Accept the waiver…, then Sign off….', where: 'middle' },
+  'popup-commit': { text: "The popup of a rule commit: its Commit message box, empty, and the button off until text.", where: 'middle' },
+  'popup-line': { text: 'The popup of a needs-review command: its line, folder, up to 30 minutes, Review first. with the why, and its button.', where: 'middle' },
+  'popup-running': { text: "The popup of a running sign-off: the button reads '⟳ Sign off… - <time>', the spinner turns and the time counts each second.", where: 'middle' },
+  'popup-gone': { text: 'The popup of an item that left the store: Gone at 10:40, No actions: the item is gone., its History and Related items still there.', where: 'middle' },
+  'popup-broken': { text: 'The popup of a row the app cannot read: Item · its id, its problem in words, no action.', where: 'middle' },
+  'popup-question': { text: "The popup of a question: its prompt, Yes and No, the Answer box with Send when typed, and the delivery line.", where: 'middle' },
+  'popup-long': { text: 'The popup of a long work unit: its name, description, link and badge wrap; opening History shows the timeline cut line; the body scrolls.', where: 'middle' },
 });
 
 export const SCHEME_LOOKS = Object.freeze({

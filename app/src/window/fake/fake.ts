@@ -13,11 +13,13 @@ import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE, WORKER_NAME_SOURCE } from '../../shared/names.ts';
 import { answerTextOk, answerWhy, liveItem, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE } from '../../shared/live.ts';
-import { CHOSEN, HISTORY_ITEMS, HISTORY_ROWS, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, routerInfoOf, type RouterName, type ScenarioName, type ViewName } from './fixtures.ts';
+import { CHOSEN, HISTORY_ITEMS, HISTORY_ROWS, NEXT_PROJECT, ON_PATH, POPUP_HISTORY, SCENARIOS, VIEWS, fakeUnit, routerInfoOf, type RouterName, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
   /** How the fake waits before each answer; a test passes one that does not. */
   wait?: (ms: number) => Promise<void>;
+  /** The runs the view starts with (the popup's running sign-off); a press replaces them. */
+  runs?: readonly Run[];
   /** The waiting view to answer instead of the scenario's own (browser mode's ?view=). */
   view?: ViewName | null;
   /** The router router.status answers (browser mode's ?router=); not running when none. */
@@ -51,6 +53,28 @@ function slotAccepts(slot: Slot, v: unknown): boolean {
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v) && Object.getPrototypeOf(v) === Object.prototype;
+}
+
+/** A popup item's git unit for unit.get: the store item whose sign-off tip the id names, with the review note at that tip. */
+function unitInStore(view: View, id: string): Replies['unit.get'] {
+  const m = /^(?:result|epic-result)\/([^@]+)@([0-9a-f]{7,12})$/.exec(id);
+  if (m === null) return { found: false, why: 'only a work unit result has a work unit screen' };
+  const wu = m[1] as string;
+  const tips: string[] = [];
+  for (const row of view.live.rows) {
+    for (const act of row.item?.actions ?? []) if (act.level === 'predefined' && act.kind === 'sign-off') tips.push(act.tip);
+  }
+  const tip = tips.find((t) => t.startsWith(m[2] as string));
+  if (tip === undefined) return { found: false, why: 'that work unit is not in the store now' };
+  const branch = `wu/${wu.slice(0, wu.indexOf('.'))}/${wu.toLowerCase().replace('.', '-')}`;
+  const item: Item = { id, kind: 'result', group: 'yours', wu, epic: wu.slice(0, wu.indexOf('.')), title: 'Result to sign', branch, tip: tip.slice(0, 7), since: null, why: 'Its review did not pass.', open: 'page', markable: false, worker: null, line: null, text: [] };
+  const unit = fakeUnit(item);
+  const review = view.git?.reviews?.[tip] ?? null;
+  unit.review = review;
+  if (review?.verdict === 'PASS') {
+    unit.gate = { verdict: 'green', problem: null, checks: [] };
+  }
+  return { found: true, unit };
 }
 
 /** Why the main part would refuse this call, or null. */
@@ -91,7 +115,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
   const sent = new Set(view.items.filter((i) => i.group === 'sent').map((i) => i.id));
 
   // E-APPSIGN.W3: the runs, in memory; a run ends at once with the fake's words and pushes run.changed.
-  const runs: Run[] = [];
+  const runs: Run[] = [...structuredClone(options.runs ?? [])];
   const runListeners = new Set<(payload: unknown) => void>();
   const runChanged = () => {
     for (const cb of [...runListeners]) cb(null);
@@ -152,7 +176,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
       return { rows: structuredClone(found.slice(0, Number(limit))), more: found.length > Number(limit), problem: null };
     },
     'history.item': ({ item }) => {
-      const it = HISTORY_ITEMS[item as string];
+      const it = POPUP_HISTORY[item as string] ?? HISTORY_ITEMS[item as string];
       return it !== undefined ? structuredClone(it) : { found: false, why: `the store holds no item ${String(item)}`, code: String(item), type: '', name: '', status: '', description: [], badges: [], links: [], actions: [], unreadable: null, created: null, left: null, timeline: [], related: [], message: null, cut: false, relatedCut: false, problem: null };
     },
     'history.link': () => notDone('fake: the browser mode opens no link'),
@@ -200,9 +224,11 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     },
     'unit.get': ({ item }) => {
       const i = listed(item as string);
-      if (i === undefined) return { found: false, why: 'that item has left the list or moved on: the list shows it as it is now' };
-      if (i.kind !== 'result') return { found: false, why: 'only a work unit result has a work unit screen' };
-      return { found: true, unit: fakeUnit(i) };
+      if (i !== undefined) {
+        if (i.kind !== 'result') return { found: false, why: 'only a work unit result has a work unit screen' };
+        return { found: true, unit: fakeUnit(i) };
+      }
+      return unitInStore(view, String(item));
     },
     'unit.changes': ({ item }) => {
       const i = listed(item as string);

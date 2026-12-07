@@ -61,12 +61,14 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const [open, setOpen] = useState<OpenItem | null>(null);
   const [now, setNow] = useState(() => new Date());
   const focused = useRef<number | null>(null);
+  const focusedItemNow = useRef<string | null>(null);
 
   const mismatch = state !== null && !sameBuild(windowBuild, state.build);
   const workers = useMemo(() => (view === null ? [] : workerRows(view.router.values, new Date())), [view]);
   const cards = useMemo(() => (view === null || project === undefined ? [] : rootCards(view, workers)), [view, project, workers]);
   const focus = view?.focus ?? null;
   const focusItem = focus !== null && focus.item !== undefined && focus.seq !== focused.current ? focus.item : null;
+  focusedItemNow.current = focusItem;
   const current = pickAfterRead(picked, cards, focusItem);
   useEffect(() => {
     if (focus !== null) focused.current = focus.seq;
@@ -117,7 +119,7 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
     setRead(readMarks(windowStorage(), projectId));
     setShown(PAGE_SIZE);
     setNoticePick(null);
-    setOpen(null);
+    if (focusedItemNow.current === null) setOpen(null);
   }, [projectId]);
   const addresses = useMemo(() => (view === null ? [] : alertsOf(view, read, runs)), [view, read, runs]);
   const deliveries = useMemo(() => {

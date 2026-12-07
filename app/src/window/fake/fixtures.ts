@@ -2,7 +2,8 @@
 // from. Each state has the contract's shapes (test-window/unit/fixtures.test.ts) and paths shaped like
 // a real Mac's. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import type { AppState, GitFacts, HistoryItem, HistoryRow, Item, RouterInfo, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
+import type { AppState, GitFacts, HistoryItem, HistoryRow, Item, RouterInfo, Run, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
+import { itemRunCode, runCode } from '../../shared/run.ts';
 import { WINDOW_BUILD } from '../build.ts';
 import { countsOf, itemId, itemsOf } from '../../shared/items.ts';
 import { buildLive, emptyLive, type Leveller } from '../../shared/live.ts';
@@ -53,7 +54,7 @@ const with_ = (change: (s: AppState) => void): AppState => {
 
 // ---- The waiting view (waiting.get): named views the tests draw from; each scenario carries one. ----
 
-export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty', 'notices-many', 'notices-empty'] as const);
+export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty', 'notices-many', 'notices-empty', 'popup-epic', 'popup-sign', 'popup-failed', 'popup-waived', 'popup-commit', 'popup-line', 'popup-running', 'popup-gone', 'popup-broken', 'popup-question', 'popup-long'] as const);
 export type ViewName = (typeof VIEW_NAMES)[number];
 
 const RUN = 'keel-1c.20261122-083000.4242';
@@ -427,6 +428,154 @@ function noticesStore(count: number): Record<string, unknown> {
   return items;
 }
 
+
+// ---- E-APPBUILD.W6: the popup's states, one view each (?view=popup-...), opened by a focus on their item ----
+
+const POPUP_AT = '2026-12-07T09:00:00+07:00';
+const POPUP_PASS_TIP = '1'.repeat(40);
+const POPUP_FAIL_TIP = '2'.repeat(40);
+const POPUP_WAIVED_TIP = '3'.repeat(40);
+const POPUP_LONG_NAME = 'A work unit whose name is long enough to wrap over several lines inside the popup, never cut and never ending in dots';
+const POPUP_LONG_LINE = `${POPUP_LONG_NAME}. ${POPUP_LONG_NAME}.`;
+
+/** The store the popup views draw: one item for each state the design names (a rule commit, a command, a running sign-off, an unreadable row, a question, a long item). */
+export function popupStore(): Record<string, unknown> {
+  const e = (n: number, item: Record<string, unknown>) => ({ n, at: POPUP_AT, item: { schema: 'item/v2', type: 'notice', description: [], badges: [], links: [], actions: [], 'needs-user': false, ...item } });
+  const sign = (tip: string) => ({ id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: 'wu/E-POPUP/w1-sign', tip });
+  const diff = (branch: string) => [{ label: 'Code changes', kind: 'diff', branch }];
+  return {
+    'e-popup': e(1, {
+      code: 'e-popup',
+      type: 'epic',
+      name: 'E-POPUP: every popup state',
+      status: 'building',
+      badges: [{ text: 'app', tone: 'neutral' }],
+      description: ['One item for each state of the detail popup.'],
+      links: [{ label: 'Epic plan', kind: 'doc', path: 'docs/work/2026-12-07-board-popup-design.json', tip: EPIC_TIP }],
+      actions: [{ id: 'push', label: 'Push main', level: 'predefined', kind: 'push' }],
+    }),
+    'e-popup-w1': e(2, { code: 'e-popup-w1', type: 'wu', parent: 'e-popup', name: 'W1: to sign, the review passed', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_PASS_TIP)], links: diff('wu/E-POPUP/w1-sign') }),
+    'e-popup-w2': e(3, { code: 'e-popup-w2', type: 'wu', parent: 'e-popup', name: 'W2: to sign, the review did not pass', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_FAIL_TIP)], links: diff('wu/E-POPUP/w2-waiver') }),
+    'e-popup-w3': e(4, { code: 'e-popup-w3', type: 'wu', parent: 'e-popup', name: 'W3: to sign, the review waived it', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_WAIVED_TIP)], links: diff('wu/E-POPUP/w3-accept') }),
+    'e-popup-w4': e(5, { code: 'e-popup-w4', type: 'wu', parent: 'e-popup', name: 'W4: a rule commit to type', status: 'building', actions: [{ id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: 'wu/E-POPUP/w4-rule' }] }),
+    'e-popup-w5': e(6, { code: 'e-popup-w5', type: 'wu', parent: 'e-popup', name: 'W5: a command to read first', status: 'building', actions: [{ id: 'test', label: 'Run the window tests', level: 'needs-review', line: 'pnpm -C app test:window', folder: MAIN_FOLDER, why: 'It reads the app once more.', limit: 30 }] }),
+    'e-popup-w6': e(7, { code: 'e-popup-w6', type: 'wu', parent: 'e-popup', name: 'W6: a sign-off running', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_PASS_TIP)] }),
+    'e-popup-bad': e(8, { code: 'e-popup-bad', type: 'wu', parent: 'e-popup', name: 'A row the app cannot read', status: 'planning', badges: [{ text: 'x'.repeat(25), tone: 'info' }] }),
+    'e-popup-q': e(9, {
+      code: 'e-popup-q',
+      type: 'notice',
+      name: 'Merge E-SANDTRIM first?',
+      status: 'waiting',
+      description: ['Both change the same files.', 'W6 and E-SANDTRIM touch the same paths.'],
+      'needs-user': true,
+      actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Merge E-SANDTRIM first this time?', choices: ['Yes', 'No'], typed: true }],
+    }),
+    'e-popup-long': e(10, {
+      code: 'e-popup-long',
+      type: 'wu',
+      parent: 'e-popup',
+      name: POPUP_LONG_NAME,
+      status: 'to-sign',
+      'needs-user': true,
+      description: [POPUP_LONG_LINE, POPUP_LONG_LINE],
+      badges: [{ text: 'a badge with a long text', tone: 'info' }],
+      links: [{ label: 'A link label at the cap, forty ch.', kind: 'diff', branch: 'wu/E-POPUP/long-item' }],
+      actions: [sign(POPUP_PASS_TIP), { id: 'test', label: 'A command whose label is as long as a label may be', level: 'needs-review', line: 'pnpm -C app test:window', folder: MAIN_FOLDER, why: 'It reads the app once more.' }],
+    }),
+  };
+}
+
+/** The popup views' git: the three tips' review notes (PASS, FAIL, WAIVED). */
+function popupGit(base: GitFacts): GitFacts {
+  return {
+    ...base,
+    notes: { ...base.notes, cr: [POPUP_PASS_TIP, POPUP_FAIL_TIP, POPUP_WAIVED_TIP] },
+    reviews: {
+      [POPUP_PASS_TIP]: { verdict: 'PASS', blockers: 0, importants: 0 },
+      [POPUP_FAIL_TIP]: { verdict: 'FAIL', blockers: 2, importants: 1 },
+      [POPUP_WAIVED_TIP]: { verdict: 'WAIVED', blockers: 0, importants: 1 },
+    },
+  };
+}
+
+const popupView = (item: string): View =>
+  viewWith((v) => {
+    v.live = buildLive(popupStore(), null, fixtureFloor);
+    v.git = popupGit(v.git as GitFacts);
+    v.focus = { wu: null, seq: 1, item };
+  });
+
+/** The run the popup-running view shows: a sign-off of e-popup-w6, 30 s in. */
+export const POPUP_RUN: Run = {
+  project: 'p0a1b2c3d',
+  item: itemRunCode('e-popup-w6'),
+  action: runCode('sign', 25),
+  branch: 'wu/E-POPUP/w1-sign',
+  kind: 'sign',
+  line: 'keel mr confirm wu 1111111111111111111111111111111111111111 --as you',
+  folder: '/Users/you/code/keel-w6',
+  startedAt: new Date(Date.now() - 30_000).toISOString(),
+  endedAt: null,
+  state: 'running',
+  code: null,
+  output: '',
+  cut: false,
+  note: '',
+  needsInput: false,
+};
+
+/** The runs each view starts with (browser mode's fake); only the running sign-off has one. */
+export const VIEW_RUNS: Partial<Record<ViewName, Run[]>> = Object.freeze({ 'popup-running': [POPUP_RUN] });
+
+/** The history of the popup's items: a few entries each; the gone one left; the long one a long timeline. */
+const popupTimeline = (pairs: Array<[string, string]>) => pairs.map(([text, who], at) => ({ at: `2026-12-07T08:${String(10 + at).padStart(2, '0')}:00+07:00`, kind: 'note' as const, by: who === '' ? null : who, text, lines: [] }));
+const popupHistory = (code: string, name: string, over: Partial<HistoryItem> = {}): HistoryItem => ({
+  found: true,
+  why: null,
+  code,
+  type: 'wu',
+  name,
+  status: 'to-sign',
+  description: [],
+  badges: [],
+  links: [],
+  actions: [],
+  unreadable: null,
+  created: '2026-12-07T08:00:00+07:00',
+  left: null,
+  timeline: popupTimeline([['Put on the router', ''], ['A worker took it', 'router'], ['The review passed', 'router']]),
+  related: [{ code: 'e-popup', name: 'E-POPUP: every popup state', status: 'building', left: false, how: 'parent' }],
+  message: null,
+  cut: false,
+  relatedCut: false,
+  problem: null,
+  ...over,
+});
+
+export const POPUP_HISTORY: Readonly<Record<string, HistoryItem>> = Object.freeze({
+  'e-popup': popupHistory('e-popup', 'E-POPUP: every popup state', { type: 'epic', status: 'building', related: [] }),
+  'e-popup-w1': popupHistory('e-popup-w1', 'W1: to sign, the review passed'),
+  'e-popup-w2': popupHistory('e-popup-w2', 'W2: to sign, the review did not pass', { timeline: popupTimeline([['Put on the router', ''], ['The review did not pass: 2 blockers', 'router']]) }),
+  'e-popup-w3': popupHistory('e-popup-w3', 'W3: to sign, the review waived it'),
+  'e-popup-w4': popupHistory('e-popup-w4', 'W4: a rule commit to type'),
+  'e-popup-w5': popupHistory('e-popup-w5', 'W5: a command to read first'),
+  'e-popup-w6': popupHistory('e-popup-w6', 'W6: a sign-off running'),
+  'e-popup-q': popupHistory('e-popup-q', 'Merge E-SANDTRIM first?', { type: 'notice', status: 'waiting' }),
+  'e-popup-long': popupHistory('e-popup-long', POPUP_LONG_NAME, {
+    description: [POPUP_LONG_LINE],
+    timeline: popupTimeline(Array.from({ length: 12 }, (_, at) => [`A long history line ${at + 1}: ${POPUP_LONG_LINE}`, at % 2 === 0 ? 'you' : 'router'])),
+    related: [
+      { code: 'e-popup', name: 'E-POPUP: every popup state', status: 'building', left: false, how: 'parent' },
+      { code: 'e-popup-w1', name: 'W1: to sign, the review passed', status: 'to-sign', left: true, how: 'needed by' },
+    ],
+  }),
+  'e-popup-gone': popupHistory('e-popup-gone', 'A work unit that left the store', {
+    status: 'merged',
+    left: '2026-12-07T10:40:00+07:00',
+    timeline: popupTimeline([['Put on the router', ''], ['A worker took it', 'router'], ['Taken off the store', '']]),
+  }),
+});
+
 export const VIEWS: Readonly<Record<ViewName, View>> = Object.freeze({
   live: liveView(),
   'every-kind': everyKindView(),
@@ -471,6 +620,17 @@ export const VIEWS: Readonly<Record<ViewName, View>> = Object.freeze({
     v.live = emptyLive();
     v.alerts = [];
   }),
+  'popup-epic': popupView('e-popup'),
+  'popup-sign': popupView('e-popup-w1'),
+  'popup-failed': popupView('e-popup-w2'),
+  'popup-waived': popupView('e-popup-w3'),
+  'popup-commit': popupView('e-popup-w4'),
+  'popup-line': popupView('e-popup-w5'),
+  'popup-running': popupView('e-popup-w6'),
+  'popup-gone': popupView('e-popup-gone'),
+  'popup-broken': popupView('e-popup-bad'),
+  'popup-question': popupView('e-popup-q'),
+  'popup-long': popupView('e-popup-long'),
 });
 
 /** The view a ?view= value names, or null for the scenario's own. */
