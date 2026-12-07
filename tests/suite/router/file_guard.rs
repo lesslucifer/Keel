@@ -582,6 +582,10 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
         ("d=~/.ssh; cat $d/id_ed25519".to_string(), ".ssh"),
         ("cat ~/.SSH/ID_ED25519".to_string(), ".ssh"),
         ("cat ~/.ss*/id*".to_string(), "can match"),
+        // E-SANDBOXCLEAN.W2: the W1 review's cd-into-glob form, with no literal protected name in the command
+        ("cd ~/.s*; cat id_ed25519".to_string(), ".ssh"),
+        ("pushd ~/.ss?; cat id".to_string(), ".ssh"),
+        ("cd ~; cd .s*; cat id".to_string(), ".ssh"),
         // the router's folder of the main checkout (the 2026-12-06 store), by path and relative
         (format!("sqlite3 {m}/.router/app/store.db .tables"), ".router"),
         ("ls ../main/.router/app".to_string(), ".router"),
@@ -630,6 +634,8 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
         "keel preflight",
         "node shots/run.ts",
         "cd app && node shots/run.ts",
+        "cd src/* && ls",
+        "cd target/deb*",
         "scripts/router-scratch.sh new",
         "sh scripts/router-app.sh status",
         "ls .gitignore",
@@ -865,6 +871,18 @@ fn router_scripts_refuse_a_worker_session_and_a_linked_worktree_over_a_real_fold
         assert_eq!(code, Some(2), "ROUTER_INBOX_DIR={over}: {out}");
         assert!(out.contains("refused"), "{out}");
     }
+    // E-SANDBOXCLEAN.W2 (the W1 review's finding): a temp folder whose path goes through a link that does not resolve
+    // (here to the real project's not-yet-made .router) is refused, not taken for a temp project, and nothing is made
+    let t = tempfile::Builder::new().prefix("w2-dangling-").tempdir_in("/tmp").unwrap();
+    let tb = t.path().canonicalize().unwrap();
+    let link = tb.join("link");
+    std::os::unix::fs::symlink(main.join(".router"), &link).unwrap();
+    let over = link.join("inbox");
+    let (code, out) = router_script(&base, &main, "router-inbox.sh", &["init"], true, &[("ROUTER_INBOX_DIR", over.to_str().unwrap())]);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("refused") && out.contains("does not resolve"), "{out}");
+    assert!(!main.join(".router").exists(), "a run through a dangling link made the router folder");
+
     // the main checkout's own script run from inside a linked worktree (no flag): the working directory is a worktree
     let (code, out) = router_script_from(&base, &wt, &main, "router-app.sh", &["start", "r1"]);
     assert_eq!(code, Some(2), "{out}");
