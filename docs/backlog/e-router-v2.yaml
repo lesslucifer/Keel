@@ -885,6 +885,20 @@ open:
       worker for the cr command), runs them and records what each shows here; a disagreement is fixed by a later WU.
     source: "E-SANDBOXCLEAN epic plan e2e-plan and W2 result deviation 1; the epic close, 2026-12-07."
     taken-by: "the owner with the router, then the next router epic for any fix"
+  - id: R87
+    title: "A worker's Bash can write the guard's own files, keel's link and the owner's settings"
+    status: open
+    problem: >-
+      The Bash path check names keys, tokens, the git dir and every worktree's .router/, but not the files the bound
+      rests on: scripts/router-file-guard.sh, scripts/router-bash-paths.jq and scripts/router-guard.jq in the Keel
+      folder, ~/.keel/bin/keel, and ~/.claude/settings.json. A worker's shell can rewrite any of them; the file tools
+      are bounded, Bash is not (DEC-104's Not closed). It predates E-SANDBOXCLEAN, and all five lie outside every
+      worktree and the protected list.
+    proposal: >-
+      Name those paths in the protected list router-bash-paths.jq reads (from HOME and the Keel folder the guard runs
+      from), with a test that a Bash write to each is denied; decide first whether a worker may reach them at all.
+    source: "E-SANDBOXCLEAN epic review round 1 (fix round), nit 2, 2026-12-07; DEC-104's Not closed."
+    taken-by: "unowned: the next router epic"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
