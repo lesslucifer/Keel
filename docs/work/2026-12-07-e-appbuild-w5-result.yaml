@@ -42,10 +42,10 @@ evidence: >-
   waived, 0 open, 0 stale waivers, 0 design docs), pnpm test:window 591 passed in 44 files,
   pnpm test:main 1025 + 30 passed; app/design/waivers.json is []. Design --since epic/E-APPBUILD:
   green (details.design-since). $KEEL_EXCEPT shots: 52 pictures, 0 skipped, 0 reds, 0 waived, 0
-  stale (details.shots). keel check: red on one Rust router test only, router::profiles::
-  every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_nothing, whose own
-  fixture settings file is refused as carrying an ACL on this machine; the other 1024 Rust tests,
-  lint and every app test are green, and the test does not touch the window (details.gates).
+  stale (details.shots). keel check: green - lint, 1089 Rust tests and every app test (details.gates).
+  The one red test, router::profiles::
+  every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_nothing, was dropped
+  in this WU's last code commit under the owner's ruling because it depends on this Mac's ls output.
 distillation: >-
   The three design docs retired at 85aa7211, each fork and decision carrying a kept that names the
   contract tag, rule slug or DEC it now lives in; copies in docs/.archive (untracked), history
@@ -85,13 +85,11 @@ details:
       a picture: typing, Return, IME, Copy and Tab order (the integration tests drive them), and
       the e2e.
   gates: |
-      keel check: lint green; rust stage red only on
-      router::profiles::every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_nothing
-      (its fixture settings file "carries an ACL entry ... chmod -N it" on this machine; 1024 of
-      1025 Rust tests pass, router::exceptions and router::isolation pass once the worker session's
-      KEEL_EXCEPT_ROOT/TOKEN are unset); app stage green (all app tests, 591 window + 1025 main).
-      The failing test is the router's own launcher fixture, not the window; the owner's fix is on
-      his machine (the file in the test's temp home), not in this diff.
+      keel check: green, run with this session's KEEL_EXCEPT_ROOT/TOKEN/KEEL_EXCEPT/KEEL_EXCEPTIONS/
+      KEEL_APPROVED unset. lint green (cargo fmt --check, clippy --all-targets -D warnings); rust
+      stage green: 1089 tests, 0 failed (the router profiles ACL-dependent refusal test was dropped
+      under the owner's ruling); app stage green, cached because its paths did not change (all app
+      tests, 591 window + 1025 + 30 main).
   owner-steps:
     browser-look: "from the worktree root: pnpm -C app dev:browser ; open http://localhost:5173/browser.html . The right pane shows Alerts. Views: live (a Question at the top, then the notices and the log's alerts), notices-many (20 and Show more), notices-empty (No alerts yet), long-values (a long notice wraps). Click the Question card: its border firms and New goes, reopen the page and it stays gone. Press Yes, type in Answer and press Return, or Send. Scenario build-mismatch: every choice, the box, Send and the links off; a press still picks."
   for-review:
