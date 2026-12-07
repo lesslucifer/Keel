@@ -451,7 +451,7 @@ export function popupStore(): Record<string, unknown> {
       status: 'building',
       badges: [{ text: 'app', tone: 'neutral' }],
       description: ['One item for each state of the detail popup.'],
-      links: [{ label: 'Epic plan', kind: 'doc', path: 'docs/work/2026-12-07-board-popup-design.json', tip: EPIC_TIP }],
+      links: [{ label: 'Epic plan', kind: 'doc', path: 'docs/work/2026-12-07-board-popup-design.html', tip: EPIC_TIP }],
       actions: [{ id: 'push', label: 'Push main', level: 'predefined', kind: 'push' }],
     }),
     'e-popup-w1': e(2, { code: 'e-popup-w1', type: 'wu', parent: 'e-popup', name: 'W1: to sign, the review passed', status: 'to-sign', 'needs-user': true, actions: [sign(POPUP_PASS_TIP, 'wu/E-POPUP/w1-sign')], links: diff('wu/E-POPUP/w1-sign') }),
@@ -480,7 +480,7 @@ export function popupStore(): Record<string, unknown> {
       description: [POPUP_LONG_LINE, POPUP_LONG_LINE],
       badges: [{ text: 'a badge with a long text', tone: 'info' }],
       links: [{ label: 'A link label at the cap, forty ch.', kind: 'diff', branch: 'wu/E-POPUP/long-item' }],
-      actions: [sign(POPUP_PASS_TIP, 'wu/E-POPUP/long-item'), { id: 'test', label: 'A command whose label is as long as a label may be', level: 'needs-review', line: 'pnpm -C app test:window', folder: MAIN_FOLDER, why: 'It reads the app once more.' }],
+      actions: [sign(POPUP_PASS_TIP, 'wu/E-POPUP/long-item'), { id: 'test', label: 'A command label at the forty char cap', level: 'needs-review', line: 'pnpm -C app test:window', folder: MAIN_FOLDER, why: 'It reads the app once more.' }],
     }),
   };
 }

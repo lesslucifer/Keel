@@ -100,7 +100,7 @@ export function Popup({ title, onClose, children }: PopupProps) {
         className="flex max-h-popup w-popup max-w-popup flex-col overflow-hidden rounded-card border border-thick border-edge bg-card"
       >
         <div className="flex items-start gap-sm border-0 border-b border-line p-md">
-          <h2 ref={titleRef} id={id} tabIndex={-1} className="m-0 min-w-0 flex-1 break-words font-serif text-section font-regular text-ink focus-visible:outline focus-visible:outline-primary">
+          <h2 ref={titleRef} id={id} tabIndex={-1} className="m-0 min-w-0 flex-1 break-words font-serif text-section font-regular text-ink focus:outline-none">
             {title}
           </h2>
           <Button label="Close" icon={<CloseMark />} iconOnly onPress={onClose} />

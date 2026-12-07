@@ -125,6 +125,12 @@ test('the views are exactly the ones the fixtures name, and each passes the cont
   for (const name of VIEW_NAMES) expect(viewProblems(VIEWS[name]), name).toEqual([]);
 });
 
+test('every popup view holds only rows the store can read: the one made to fail is the only one with a problem', () => {
+  for (const name of VIEW_NAMES.filter((n) => n.startsWith('popup-'))) {
+    expect(VIEWS[name].live.rows.filter((row) => row.problem !== null).map((row) => row.id), name).toEqual(['e-popup-bad']);
+  }
+});
+
 test('each view says what it shows: live is heard with stages and an alert, no-run has no run, not-heard is silent, after-restart a run with no values, focus a work unit', () => {
   expect(VIEWS.live.router).toMatchObject({ heard: true, run: expect.stringMatching(/\S/) });
   expect(Object.keys(VIEWS.live.router.values).some((k) => k.endsWith('/stage'))).toBe(true);
