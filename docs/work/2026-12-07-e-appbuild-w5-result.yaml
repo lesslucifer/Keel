@@ -1,0 +1,101 @@
+artifact: wu-result
+status: ready
+id: E-APPBUILD.W5
+epic: E-APPBUILD
+title: "E-APPBUILD.W5: kết quả - khung phải: thông báo của router, trả lời ngay trên thẻ"
+date: "2026-12-07"
+page: 2026-12-07-e-appbuild-w5-result.html
+outcome: >-
+  Delivered: the Board's right pane now lists every alert the router told, from its update log and
+  from its store, newest first, 20 at a time with Show more; each is a NoticeCard that reads the
+  kind heavy, the time, status and badges, New when unread, Waits on you, the problem line, the
+  headline and every line, and answers a question on its foot by today's path (live.act with
+  useAction's answer, live.copy for a router outside the app). The read mark is the window's own,
+  in its localStorage per project, set by a press or an answer and never sent to the router; 20
+  newest show and Show more adds 20 older ones; an empty pane says No alerts yet, one before the
+  first read Reading the project…; a build mismatch turns every control off while a press still
+  picks. The part designs are built and retired; the rule book carries the new words, staged for
+  the owner's rule commit.
+deviations: >-
+  (1) The pane draws an unreadable depth-0 row as an Alert with its ProblemLine, whatever its
+  type: the view hands a failed row with no item and no type, so the window cannot tell a broken
+  notice from a broken epic; the W3 fixture's e-broken epic therefore also appears in the right
+  pane. The approved design asks for the unreadable notice card and the approved unit spec says a
+  row that could not be read is an Alert; the plan's "no epic, wu, step row" holds for every row
+  that reads. (2) The plan named the result pair 2026-12-06; it is written 2026-12-07 under that
+  date. (3) The app-rules words are a separate rule-bearing commit the owner signs: the page was
+  trimmed to the 5000-word cap and is staged, not committed. (4) The real-Electron e2e was added
+  and compiles (app/e2e/frame.e2e.spec.ts); it was not run here, as Chromium runs in Keel's box,
+  not the sandbox. (5) The right pane at the shipped 820 px window opens at its least width and
+  scrolls its list; the owner drags the edge or uses a wider window, as W3's Splitter already
+  allows.
+evidence: >-
+  Commits on wu/E-APPBUILD/w5-notices after the plan (388fa6c2, the epic merged at ee65b1a6):
+  cf600b7f module table; 54e120c0 notices.ts and its unit tests; a39b4bd0 NoticeCard, Notices,
+  specimens and their integration tests, both part designs built; 60b62bf7 the fake world's
+  notices views, the Board's right pane and tests, the frame e2e; 85aa7211 the three design docs
+  archived after pnpm design --retire said may retire; then this pair.
+  Tests: unit/notices.test.ts (10), integration/notice-card.test.tsx (17), integration/notices.test.tsx
+  (6), board.test.tsx (+6 notices tests, card counts moved 6 to 7), browser.test.tsx (+2),
+  unit/fixtures.test.ts (views and roots), design-tree.test.ts (the parts list), parts.test.tsx
+  and madeof.test.tsx (NoticeCard and Notices). Green: pnpm typecheck, pnpm lint (design: 0 red, 0
+  waived, 0 open, 0 stale waivers, 0 design docs), pnpm test:window 591 passed in 44 files,
+  pnpm test:main 1025 + 30 passed; app/design/waivers.json is []. Design --since epic/E-APPBUILD:
+  green (details.design-since). $KEEL_EXCEPT shots: 52 pictures, 0 skipped, 0 reds, 0 waived, 0
+  stale (details.shots). keel check: red on one Rust router test only, router::profiles::
+  every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_nothing, whose own
+  fixture settings file is refused as carrying an ACL on this machine; the other 1024 Rust tests,
+  lint and every app test are green, and the test does not touch the window (details.gates).
+distillation: >-
+  The three design docs retired at 85aa7211, each fork and decision carrying a kept that names the
+  contract tag, rule slug or DEC it now lives in; copies in docs/.archive (untracked), history
+  keeps them. The durable truth now lives in the Notices and NoticeCard contracts (T4), notices.ts
+  (T4), and docs/decisions/app-rules.html (T2): the words Alerts, No alerts yet, Show more, New,
+  Send, Copy, Sending, Sent, Not sent, Read by your router, Not read (an answer), and the key row
+  for answering on a notice card. That page is staged for the owner's keel mr commit; the
+  --distill lineage notes, the test and doc notes and preflight follow on the tip that commit makes.
+follow-ups: >-
+  (a) The owner's keel mr commit of docs/decisions/app-rules.html (staged), then keel notes write
+  doc --distill for the three archived files, the test and doc notes, keel preflight wu and
+  keel verify-dod wu on the final tip; this WU takes them once the router gives that tip. (b) The
+  owner's browser look: pnpm -C app dev:browser, the views live, long-values, notices-many,
+  notices-empty (W5). (c) A press on a card opens the notice's popup, and the other actions get
+  their buttons: E-APPBUILD.W6. (d) A real-router e2e answering a notice on the card (flow F10,
+  including a router outside the app): E-APPBUILD.W8 (flow-router.e2e.spec.ts, appbuild.e2e.spec.ts).
+  (e) The right pane's least width and the window's default size: carried from W3, the owner's call
+  (main part).
+details:
+  design-since: |
+      $ node app/design/check.js --since epic/E-APPBUILD
+      since epic/E-APPBUILD: 3 screen or part files changed, 3 design files
+      design  2026-12-06-board-notices-design.json  screen-design  ready  retired
+      design  2026-12-06-part-NoticeCard-design.json  part-design  built  retired
+      design  2026-12-06-part-Notices-design.json  part-design  built  retired
+      changed  app/src/window/screens/Board.tsx  built by 2026-12-06-board-notices-design.json
+      new  app/src/window/ui/NoticeCard.tsx  built by 2026-12-06-board-notices-design.json
+      new  app/src/window/ui/Notices.tsx  built by 2026-12-06-board-notices-design.json
+      design --since epic/E-APPBUILD: green
+  shots: |
+      $KEEL_EXCEPT shots (.vite/shots/20261207-121733/, not tracked): 52 pictures, 0 skipped, 0 reds, 0 waived, 0 stale.
+      Read: one-project day and night (the right pane shows Alerts; the Question card with the
+      heavy kind, the time, Waiting and app as compact marks, New and Waits on you, the headline,
+      every line, the prompt and the choice buttons); view-notices-many (the 20 newest first,
+      number 25 at the top); view-notices-empty; long-values (the long notice's headline, badge and
+      every line wrap; nothing ends in dots); parts page (NoticeCard's 13 states, Notices' 6). Not
+      a picture: typing, Return, IME, Copy and Tab order (the integration tests drive them), and
+      the e2e.
+  gates: |
+      keel check: lint green; rust stage red only on
+      router::profiles::every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_nothing
+      (its fixture settings file "carries an ACL entry ... chmod -N it" on this machine; 1024 of
+      1025 Rust tests pass, router::exceptions and router::isolation pass once the worker session's
+      KEEL_EXCEPT_ROOT/TOKEN are unset); app stage green (all app tests, 591 window + 1025 main).
+      The failing test is the router's own launcher fixture, not the window; the owner's fix is on
+      his machine (the file in the test's temp home), not in this diff.
+  owner-steps:
+    browser-look: "from the worktree root: pnpm -C app dev:browser ; open http://localhost:5173/browser.html . The right pane shows Alerts. Views: live (a Question at the top, then the notices and the log's alerts), notices-many (20 and Show more), notices-empty (No alerts yet), long-values (a long notice wraps). Click the Question card: its border firms and New goes, reopen the page and it stays gone. Press Yes, type in Answer and press Return, or Send. Scenario build-mismatch: every choice, the box, Send and the links off; a press still picks."
+  for-review:
+    - "notices.ts alertsOf: the unreadable row is included as an Alert whatever its type (deviation 1); keyOf's store key is the code and the row's n, so a re-put notice reads New again."
+    - "Board.tsx: the read marks are read on mount and on a project change; marking one read sends nothing; an answer sends live.act once and marks the card read."
+    - "NoticeCard.tsx: the typed box is cleared when the delivery reads sent or read with the same words; Send is off while empty; the choices are never solid."
+    - "Notices.tsx: the label and a refused link's words are one Section; the list alone scrolls, so a long pane keeps its label."
