@@ -756,24 +756,21 @@ open:
     source: "E-APPSIGN close (router carry-over; the close's snapshot of local-app.html); seen again by E-APPWORK.W1 and W2, whose local-app.html edits took no snapshot."
     taken-by: "the owner's next rule-file commit, or the next router epic"
   - id: R74
-    title: "A worker runs the app's e2e through the exception box"
+    title: "The app's e2e has not been run since the exception box was removed"
     status: open
     problem: >-
-      E-WEXCEPT listed app-e2e and closed without it (owner ruling 2026-11-30, option B): four probe runs in the
-      clone never passed it in the keel box. Found and fixed on the way: Electron aborted in -[NSApplication init]
-      without launchservicesd (W2, allowed, risk accepted); Chromium's singleton socket dir sat in the denied
-      per-user temp folder and passed the 104-byte socket limit (W2, MAC_CHROMIUM_TMPDIR under /private/tmp); the
-      /usr/bin/git xcrun shim cached in the per-user temp folder and fell back to xcodebuild (W3, developer dir's git
-      first on PATH, xcrun_db in the run's tmp); git died on the denied ~/.gitconfig and ~/.config (W4, no global or
-      system config, the applist world sealed). Probe 4 (bb20ab24): E-APPSIGN passed in the box; E-APPLIST failed at
-      step 4, app/e2e/applist.e2e.spec.ts:151, "Opened in your browser." not shown; the window read "Not done: keel
-      was not found: choose it in the settings." Likely the W4-sealed world's login-shell PATH lacks keel's folder
-      (inferred, not checked). Unknown: whether steps 5 on pass once keel is found, and whether the Open sink works
-      in the box.
+      E-WEXCEPT listed app-e2e and closed without it (owner ruling 2026-11-30, option B): four probe runs never
+      passed it in the keel box. The box is gone (E-SANDBOXCLEAN.W2 removed scripts/router-except.sh,
+      .keel/worker-exceptions.toml and the request/approve path; DEC-104), so the box's own causes (a denied
+      per-user temp folder, the xcrun shim, the sealed applist world) no longer apply; what stays unseen is a plain
+      run: a worker runs app-e2e as a normal command now, and nobody has run it unboxed. Probe 4 (bb20ab24) last
+      failed at step 4, app/e2e/applist.e2e.spec.ts:151, "Opened in your browser." not shown, the window reading
+      "Not done: keel was not found: choose it in the settings." - likely the sealed world's PATH, inferred, not
+      checked.
     proposal: >-
-      Put keel's folder (or the world's chosen keel) on the sealed applist world's PATH as sign-world does, re-run
-      app-e2e boxed in the probe clone, and fix what remains; then list app-e2e again by the owner's rule commit.
-    source: "E-WEXCEPT probe runs 1-4, 2026-11-30 (~/keel-wexcept-e2e-evidence.txt); owner ruling option B."
+      Run the app's e2e as a normal command from a worker (no box, no exception) and fix whatever fails; then close
+      this row. A failure now is an ordinary test failure, not a box matter.
+    source: "E-WEXCEPT probe runs 1-4, 2026-11-30 (~/keel-wexcept-e2e-evidence.txt); owner ruling option B; E-SANDBOXCLEAN.W2 removed the box (DEC-104), 2026-12-07."
     taken-by: "the next router epic"
 
   - id: R77
@@ -844,18 +841,6 @@ open:
     proposal: "One epic: guard, launcher, app and skills read the names from the policy, with one test tying the four places; a project that renames its branches runs a router."
     source: "E-APPBUNDLE.W4 result, follow-ups; the E-APPBUNDLE close, 2026-12-06; E-APPBUNDLE epic review round 2, finding 2."
     taken-by: "unowned: the next router epic"
-  - id: R83
-    title: "E-SANDBOXCLEAN must bundle scripts/router-bash-paths.jq and take a new DEC number"
-    status: "open: E-SANDBOXCLEAN's sync with main"
-    problem: >-
-      E-SANDBOXCLEAN adds scripts/router-bash-paths.jq, which router-file-guard.sh reads. The Keel folder lists its
-      scripts in src/bundle.rs SCRIPTS, so unless that list gains the file a folder written from main lacks it and the
-      guard fails. E-APPBUNDLE holds DEC-102 and DEC-103 (distribution.html); E-SANDBOXCLEAN minted DEC-102 too.
-    proposal: >-
-      At its sync with main E-SANDBOXCLEAN adds the file to SCRIPTS (with the test that every bundle file is listed
-      once) and renumbers its DEC-102.
-    source: "E-APPBUNDLE.W5 result (review M4, H3); the E-APPBUNDLE close, 2026-12-06."
-    taken-by: "E-SANDBOXCLEAN"
   - id: R84
     title: "`router-worker.sh push` can reach the launcher's bound on a slow link"
     status: open
@@ -883,6 +868,23 @@ open:
       is denied; decide whether a worker may reach the app router at all.
     source: "E-SANDBOXCLEAN.W2 result, follow-up 1 (the app socket and inbox hole), 2026-12-07; the W2 code review's fix round."
     taken-by: "unowned: the next router epic"
+  - id: R86
+    title: "The E-SANDBOXCLEAN real-worker live check has not run"
+    status: "open: the owner with the router; a worker cannot start a worker"
+    problem: >-
+      The epic plan's e2e-plan names a real-claude run on a runtime built from this epic: a real --bg worker started
+      through the launcher runs node shots/run.ts straight, a read of ~/.ssh/known_hosts is refused by the guard with
+      its reason, and a --review worker's keel notes write cr is not blocked by the classifier. E-SANDBOXCLEAN.W2's
+      e2e (tests/suite/sandboxclean_e2e.rs) uses a fake claude and calls the settings' hook directly: it proves the
+      settings the launcher writes and the guard's verdicts, not that Claude Code loads them or how autoMode judges a
+      command. A worker cannot run this check: the launcher is denied to it, a real claude needs the owner's login and
+      a trusted worktree, and ~/.ssh/known_hosts is the owner's real file.
+    proposal: >-
+      The owner, or the router on a launcher built from the epic's binary (cargo build --release; keel bundle write
+      into a temp folder; keel router check; spawn a --role worker whose brief has the three probes, and a --review
+      worker for the cr command), runs them and records what each shows here; a disagreement is fixed by a later WU.
+    source: "E-SANDBOXCLEAN epic plan e2e-plan and W2 result deviation 1; the epic close, 2026-12-07."
+    taken-by: "the owner with the router, then the next router epic for any fix"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
@@ -983,3 +985,6 @@ closed:
   - id: R80
     title: "E-SANDBOXCLEAN: remove the worker's Bash sandbox for good"
     closed: "done by E-SANDBOXCLEAN: W1 reads a worker's Bash text for key, token and git paths (DEC-104); W2 removes the sandbox block, the pnpm home, the exceptions wrapper and the approval path, and rewrites their rules and docs"
+  - id: R83
+    title: "E-SANDBOXCLEAN must bundle scripts/router-bash-paths.jq and take a new DEC number"
+    closed: "done by E-SANDBOXCLEAN: src/bundle.rs SCRIPTS lists router-bash-paths.jq (with the bundle test that every bundle file is listed once), and E-APPBUNDLE's DEC-102/103 stay its own while E-SANDBOXCLEAN's record became DEC-104 at the main merge"
