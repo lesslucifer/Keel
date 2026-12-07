@@ -486,15 +486,20 @@
    ],
    "states": [
     "tabs",
-    "add",
-    "active tab",
-    "run in progress with Stop",
+    "no terminal",
+    "shown tab",
+    "running with Stop",
+    "ended",
     "folded",
     "pinned",
-    "typed line"
+    "covered",
+    "browser mode",
+    "problem",
+    "off",
+    "long value wraps"
    ],
-   "design-doc": "docs/work/<date>-part-TerminalTabs-design.json",
-   "note": "Khung dưới: shell, Attach và run thành tab."
+   "design-doc": "docs/work/2026-12-07-part-TerminalTabs-design.json",
+   "note": "Khung dưới: shell, Attach và run thành tab. W7 chốt: 'add' thành New terminal trong dãy tab; 'typed line' chuyển sang not-built vì dòng chữ được gõ thẳng vào shell (một dòng do trang vẽ là dòng trang có thể gửi, DEC-87); thêm covered (popup của W6) và No terminal open."
   }
  ],
  "not-built": {

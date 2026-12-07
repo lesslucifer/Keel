@@ -6,7 +6,7 @@
 import type { RouterName, ScenarioName, ViewName } from './fixtures.ts';
 
 /** The regions Board.tsx marks with data-look. */
-export const REGIONS = Object.freeze(['left', 'project', 'router', 'cards', 'middle', 'notices'] as const);
+export const REGIONS = Object.freeze(['left', 'project', 'router', 'cards', 'middle', 'notices', 'terminals'] as const);
 export type Region = (typeof REGIONS)[number];
 
 /** Where a region is, in words, for the banner. */
@@ -17,6 +17,7 @@ export const REGION_WORDS: Readonly<Record<Region, string>> = Object.freeze({
   cards: 'the cards in the left pane',
   middle: 'the middle',
   notices: 'the notices in the right pane',
+  terminals: 'the bottom pane',
 });
 
 export interface Look {
@@ -67,6 +68,9 @@ export const VIEW_LOOKS: Readonly<Record<ViewName | 'own', Look>> = Object.freez
   'focus-item': { text: 'A focus on an item of E-KEELFIX: its card is picked, not the first, and the middle draws its graph with the focused tile picked and in view.', where: 'cards' },
   'notices-many': { text: '25 notices: the right pane draws the 20 newest at once, and Show more under them adds the rest.', where: 'notices' },
   'notices-empty': { text: 'The store and the update log hold nothing: the right pane says No alerts yet.', where: 'notices' },
+  terminals: { text: 'The bottom pane holds three tabs in the order they opened: Sign off E-SANDTRIM.W2 marked Running, Shell keel and Attach Keel-SAND-trim; the shown run has Stop…; the room says the app draws it here (browser mode).', where: 'terminals' },
+  'terminals-empty': { text: "The bottom pane says No terminal open. with New terminal; press it and a Shell keel tab opens.", where: 'terminals' },
+  'terminals-long': { text: 'A long worker and item name wrap inside their tabs; the bar grows a line and the room takes what is left; nothing is cut.', where: 'terminals' },
 });
 
 export const SCHEME_LOOKS = Object.freeze({

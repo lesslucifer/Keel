@@ -1,0 +1,188 @@
+artifact: wu-plan
+status: ready
+id: E-APPBUILD.W7
+epic: E-APPBUILD
+title: "E-APPBUILD.W7: the bottom pane - every terminal is a tab"
+date: "2026-12-07"
+page: 2026-12-07-e-appbuild-w7-plan.html
+requirement: >-
+  After W7 the Board's bottom pane holds every terminal the app opens as a
+  tab - a run of a pressed button, a shell (New terminal, a hand-off, a
+  terminal for an item, a run that needs input) and each Attach - in the
+  order they opened, each drawn by its own native view over its own pty
+  inside the pane's room and never by the window's page; one tab shows at a
+  time; Fold hides the room and keeps the bar of tabs; Pin keeps the pane
+  open with no terminal; the main window's bridge carries for this pane only
+  a tab number, a rectangle and today's project, item and worker names,
+  never a command line, a folder or a key; TerminalTabs and the Board's
+  bottom pane are built from design files ready before code; pnpm design is
+  green with 0 waivers and pnpm design --since epic/E-APPBUILD is green; the
+  owner tries every state in browser mode.
+maps-to: >-
+  E-APPBUILD, wu-summaries E-APPBUILD.W7; DEC-101 (the bottom pane);
+  DEC-87 amended (shells and Attach join runs as views of their own inside
+  the main window; the separate terminal window retires); DEC-89 (a typed
+  line is never run); DEC-95 (Attach types its line, never Return); DEC-97
+  steps 2 to 8; owner comment 6b14ea88 (a design file per module). UC-APP-6
+  and UC-APP-11 (shell, Attach and run as bottom tabs). Flows F14, F15, F16
+  of W1's flow list; their e2e specs (flow-attach, flow-run) are W8's.
+expected:
+  - "docs/work holds the screen design doc 2026-12-07-board-terminals-design.json (Board, bottom pane) and the part design 2026-12-07-part-TerminalTabs-design.json, each pnpm design --doc green, committed before code."
+  - "Browser mode, view terminals: the bottom bar shows three tabs in the order they opened - a run (Sign off E-SANDTRIM.W2, Running), a shell (Shell Keel) and an Attach (Attach Keel-SAND-trim); pressing a tab holds it and the room names it; Stop… shows only while the shown tab is a running run."
+  - "In the app: pressing New terminal opens a shell tab in the project's main folder, shown and focused; typing in it reaches only that shell; pressing another tab hides it and shows the other; Cmd-J moves the focus back to the board and in again."
+  - "Attach on a worker opens an Attach tab with claude attach <8 hex> typed and no Return; Attach on the same worker again shows that tab and types nothing; a hand-off or a run that needs input opens a shell tab with its checked line typed, no Return."
+  - "Fold hides every view and keeps the bar with every tab; Show or a tab press opens it; closing the last terminal folds the pane unless Pin is held; Fold and Pin last until the window closes; dragging the pane's top edge resizes the room and the view follows."
+  - "No terminal: 'No terminal open.' and New terminal. A refused act: a ProblemLine in the bar. A long name wraps in its tab. Build mismatch: New terminal, Close and Stop… off, tabs still show."
+  - "No separate terminal window opens any more; the main window's bridge has terminal.get, terminal.dock (replacing run.dock), terminal.close and terminal.focus, each with whole-number or today's name slots only; a request carrying any other key is refused."
+  - "pnpm typecheck, pnpm lint (design: 0 red, 0 waived), pnpm test:window, pnpm test:main, pnpm design --since epic/E-APPBUILD green; app/design/waivers.json still []."
+  - "Browser mode links every state of board-terminals-design.json, day and night; the owner tries it; each of his calls is a review row; at the WU's end the design files are built, then retired."
+test-plan:
+  unit: >-
+    Window, app/test-window/unit/terminals.test.ts for the pure logic in
+    app/src/window/terminals.ts: tabsOf(runs, shells) - one tab per run with
+    view true and per shell or Attach, ordered by opened time, ties by
+    number; labels (Shell and the folder's last name, a second shell in the
+    same folder numbered; Attach and the worker; a run's button word by kind
+    - sign Sign off, merge Merge, push Push, commit Commit, keel run line
+    Run - and its item code); marks Running and Ended; shownAfter(tabs,
+    shown, before) - a new tab is shown, a gone shown tab gives way to its
+    left neighbour, else the first; foldAfter(before, after, pinned, folded)
+    - a new tab unfolds, the last tab gone folds unless pinned; stageRect(box,
+    folded, covered) - whole px, null when folded, covered or empty.
+    Main, app/test/unit/terminal.test.ts and terminals.test.ts (TerminalHost
+    with makeView): open returns its tab; keys from the view's own main frame
+    on the terminal page reach its shell; keys from the main window's
+    contents, from a subframe, from another view or from another page are
+    refused and logged; a typed line is written once after the first output
+    and no carriage return or newline is ever written by the host; close(tab)
+    hangs the shell up with SIGHUP; list() gives tab, kind, label, ended and
+    opened and no folder or line; attach for a worker with an open tab
+    returns that tab and writes nothing. app/test/unit/dock.test.ts: one Dock
+    holds run and shell views; show(tab) shows that view only; height 0
+    hides all; an unknown or destroyed tab is false. app/test/unit/
+    bridge.test.ts: terminal.get, terminal.dock, terminal.close and
+    terminal.focus take whole-number slots only; no terminal.* or run.*
+    request has a slot named line, folder, path, command, keys or text;
+    run.dock is gone. A pure focusSwap(input) for Cmd-J: true for Cmd-J
+    keydown only.
+  integration: >-
+    Main, app/test/integration/handlers.test.ts: terminal.dock with a string,
+    a negative, a fraction or an extra key (line, folder) refused by the
+    dispatcher; terminal.close of an open shell done and its pty hung up;
+    terminal.close of a run's tab not done with why; terminal.focus of a
+    closed tab not done; workers.attach twice on one worker gives one tab
+    and one typed line; terminal.handoff and a run that needs input open a
+    shell tab with the checked line typed and no Return; terminal.get lists
+    them; terminal.changed is pushed on open, end and close. Window, render
+    through ui/index.ts: app/test-window/integration/terminal-tabs.test.tsx
+    (three kinds of tab in order with kind word, name and mark in words;
+    a press calls onShow with the number; Close on shell and Attach, never on
+    a run; Stop… only for the shown running run; Fold calls onFold and folded
+    hides the room; Pin pressed state; No terminal open; browser-mode words;
+    a long name wraps, no ellipsis; off turns New terminal, Close, Stop… off
+    and a tab still presses), app/test-window/integration/terminal.test.tsx
+    (the Board on a stub bridge: one run with a view and terminal.get's shell
+    and Attach draw three tabs; a press sends terminal.focus {tab} and
+    terminal.dock {tab, x, y, width, height} in whole numbers; Fold sends
+    height 0; a popup open sends height 0; a resize re-sends; New terminal
+    sends terminal.project; terminal.changed re-reads; the last tab gone
+    folds unless Pin is held; every request the Board sent is checked
+    against its slot table and none carries a line, a folder or a key).
+    Changed: parts.test.tsx, madeof.test.tsx (TerminalTabs), board.test.tsx
+    (the bottom pane draws TerminalTabs). Commands: pnpm typecheck, pnpm
+    lint, pnpm test:window, pnpm test:main, pnpm design --since
+    epic/E-APPBUILD, pnpm design --retire
+    docs/work/2026-12-07-board-terminals-design.json.
+  e2e: >-
+    app/e2e/frame.e2e.spec.ts adds: the real window on a sealed world shows
+    the bottom pane with 'No terminal open.'; pressing New terminal opens a
+    shell tab and its view sits inside the pane's room (the main window's
+    child view bounds), draws a prompt and echoes a typed echo line
+    (term-screen.ts); a send of the terminal input channel from the main
+    window's page leaves the shell unchanged; no second BrowserWindow
+    exists. The e2e runs through Keel's box (a request to the router, as the
+    shots run). Full flows F14, F15, F16 on the new screen are W8's
+    (flow-attach.e2e.spec.ts, flow-run.e2e.spec.ts); the epic's e2e (a
+    pressed Sign off's run as a bottom tab) is W8's appbuild.e2e.spec.ts.
+details:
+  base: c2c65b1946aaba0935d08c5cddf179f46d40b1e2
+  cheap-or-normal: "normal: a native view for each kind of terminal and the DEC-87 amendment (epic plan)"
+  language: "This page and data file in plain English (the owner's rule of 2026-12-07, which replaces the epic plan's Vietnamese rule); design files, contracts and every word on screen in English."
+  approval-gate: "The router's brief: the owner approves this plan and the two design files in browser mode before code. This turn holds only the plan and the designs."
+  epic-non-goal-note: "The epic plan lists app/src/main and app/src/shared as non-goals, but its own W7 summary and file list change app/src/main/terminal/views.ts and handlers. W7 is the one exception: it changes app/src/main/terminal (host, dock, views), app/src/main/index.ts and handlers.ts, and app/src/shared/contract.ts (four requests, one push, run.dock retired). Nothing else in main or shared moves."
+  bridge:
+    may-carry:
+      - "terminal.get {} -> {terminals: [{tab, kind: shell|attach, label, ended, opened}]}: what the window draws; no folder, no line"
+      - "terminal.dock {tab, x, y, width, height}: whole numbers; the main part clamps the rectangle to the window (clampDock) and shows that one view; height 0 hides every view (replaces run.dock, same slots)"
+      - "terminal.close {tab}: a shell or Attach tab; a run's tab is refused (its Stop… is run.stop, its own view's Close stays as today)"
+      - "terminal.focus {tab}: the main part focuses that view's contents"
+      - "today's requests unchanged: terminal.project {project}, terminal.open {item}, terminal.handoff {project}, terminal.hooks {project}, workers.attach {project, name}, run.stop {project, run}, run.get {}"
+      - "push terminal.changed (no payload), beside run.changed"
+    never-carries:
+      - "a command line, a folder, a path, a branch or a commit from the window (DEC-87, DEC-86): the main part re-reads every value and builds every typed line itself"
+      - "keys or pasted text from the main window: keys reach a shell only from that terminal's own view, its main frame on the terminal page (senderRefusal), as today"
+      - "a shell's output to the main window's page: no last line, no title"
+    proven-by: "unit bridge.test.ts (slot tables), terminal.test.ts and terminals.test.ts (sender checks, no Return), integration handlers.test.ts (dispatcher refusals), terminal.test.tsx (every request the Board sends checked against its slot table), e2e frame.e2e.spec.ts (the main page's terminal input send changes nothing)"
+  main-facts:
+    today-shell: "main/terminal/host.ts TerminalHost: each shell is a BrowserWindow of its own (makeWindow, terminal_preload.cjs, the terminal page); keys accepted only from that window's main frame on the terminal page (senderRefusal); a typed line written once after the shell first speaks, never Return; closing hangs up (SIGHUP)."
+    today-attach: "workers.attach: attachWorker types claude attach <first 8 hex> into a TerminalHost shell in the main checkout (DEC-95)."
+    today-run: "main/terminal/views.ts RunTerminals: each run a WebContentsView child of the main window (makeView in index.ts), input closed; main/terminal/dock.ts Dock shows one run view inside the rectangle run.dock asks for (clampDock, STAGE_MIN_HEIGHT 120), height 0 hides all; a finished run destroys its view; run.get lists runs with view true while running."
+    today-window: "Since W1 nothing in the window sends run.dock, so run views stay hidden and shells open as separate windows; Board draws the bottom pane empty with W3's Splitter (board.ts paneBounds: bottom from DOCK_MIN_PANEL to 80% of the window, opening at 25%)."
+    change: "TerminalHost takes makeView like RunTerminals: a shell is a WebContentsView in the main window on the terminal page and preload, added hidden to the one Dock; its tab is its contents id; it records kind (shell or attach), label, worker, opened and ended; list() and close(tab); attach finds an open tab for the worker first. index.ts wires terminal.changed, the views' before-input-event for Cmd-J (focus the main window's page), and drops the terminal BrowserWindow. TERM_CLOSE stays for a run view's own Close."
+    shared: "contract.ts: RequestName adds terminal.get, terminal.dock, terminal.close, terminal.focus and drops run.dock; slot tables WHOLE_SLOT only; PushEvent adds terminal.changed; a Terminal type {tab, kind, label, ended, opened}. window/dock.ts dockRect retires: the room's rectangle is measured from the page."
+  coordination-w6: "W6 (the popup) and W7 both change Board.tsx. A native view draws above the page, so the popup must cover the room: TerminalTabs takes covered and the Board passes 'popup open'. Whichever WU merges second wires it; until then covered is false."
+  fake: "W7 adds to the fake world: terminal.get with a shell and an Attach, run.get with a running run whose view is open, a view with no terminal, a view with a long worker name, a refused New terminal; the fake answers terminal.dock, terminal.focus, terminal.close as done and terminal.project with a new shell; the banner links each view and says where to look."
+  design-docs:
+    screen: docs/work/2026-12-07-board-terminals-design.json
+    parts:
+      - {name: TerminalTabs, path: docs/work/2026-12-07-part-TerminalTabs-design.json, tier: T3, note: "the module table's only W7 module; uses Button, Pill, ProblemLine; the Board keeps Splitter"}
+    module-table-changes: "After the owner approves, the code's first commit: the module table (json and page) names the part design's real path and TerminalTabs' states (tabs, no terminal, shown tab, running with Stop, ended, folded, pinned, covered, browser mode, problem, off, long value wraps); 'add' becomes New terminal inside tabs; 'typed line' moves to not-built with why (the line is typed into the shell itself)."
+  files:
+    add:
+      - docs/work/2026-12-07-board-terminals-design.json
+      - docs/work/2026-12-07-part-TerminalTabs-design.json
+      - app/src/window/terminals.ts
+      - app/src/window/ui/TerminalTabs.tsx
+      - app/test-window/unit/terminals.test.ts
+      - app/test-window/integration/terminal-tabs.test.tsx
+      - app/test-window/integration/terminal.test.tsx
+      - docs/work/2026-12-07-e-appbuild-w7-result.html
+      - docs/work/2026-12-07-e-appbuild-w7-result.yaml
+    change:
+      - "app/src/main/terminal/host.ts: makeView, tabs, list, close(tab), attach reuse"
+      - "app/src/main/terminal/dock.ts: one Dock for run and shell views"
+      - "app/src/main/terminal/views.ts: run views share the Dock and the tab numbering"
+      - "app/src/main/index.ts: shell views in the main window, terminal.changed, Cmd-J, no terminal BrowserWindow"
+      - "app/src/main/handlers.ts: terminal.get, terminal.dock, terminal.close, terminal.focus; run.dock retired"
+      - "app/src/shared/contract.ts: the four requests, the push, the Terminal type"
+      - "app/src/window/hooks.ts: useTerminals (terminal.get on mount and on terminal.changed); DONE_TEXT for the new requests and the hand-off words that now say tab"
+      - "app/src/window/dock.ts: dockRect retires; DOCK_MIN_PANEL stays for board.ts"
+      - "app/src/window/screens/Board.tsx: the bottom pane draws TerminalTabs; shown, folded, pinned; terminal.dock, terminal.focus, terminal.close, terminal.project, run.stop"
+      - "app/src/window/ui/index.ts: export TerminalTabs"
+      - "app/src/window/fake/specimens.tsx: a specimen per TerminalTabs state"
+      - "app/src/window/fake/fixtures.ts, fake.ts, looks.ts: the terminal views (details.fake)"
+      - "app/src/window/browser.tsx: banner links to the terminal views"
+      - "app/test/unit/terminal.test.ts, terminals.test.ts, dock.test.ts, bridge.test.ts; app/test/integration/handlers.test.ts, terminal.test.ts, workers-attach.test.ts"
+      - "app/test-window/integration/board.test.tsx, parts.test.tsx, madeof.test.tsx, app/test-window/support/specimens.tsx, app/test-window/unit/fixtures.test.ts"
+      - "app/e2e/frame.e2e.spec.ts: the bottom pane and a shell tab"
+      - "docs/work/2026-12-06-e-appbuild-modules.json and its page: design-docs.module-table-changes"
+      - "docs/decisions/app.html (at retire): DEC-87 amended - shells and Attach are views inside the main window, the separate window retired, the bridge's four requests"
+      - "docs/decisions/app-rules.html (at retire, its own commit): words terminal, Shell, No terminal open, New terminal, Ended, Close, Stop…, Pin, Fold, Show, Browser mode; key Cmd-J"
+    not-touched: "app/src/main outside terminal/, index.ts and handlers.ts; app/src/shared outside contract.ts; the terminal page and preload (they already serve a view)"
+  order:
+    - "0. This turn: the plan and the two design files, status ready, pnpm design --doc green; stop for the owner's approval."
+    - "1. The module table (design-docs.module-table-changes)."
+    - "2. Main: contract, Dock, TerminalHost as views, handlers, index.ts; their unit and integration tests."
+    - "3. terminals.ts and terminals.test.ts."
+    - "4. TerminalTabs: .tsx, index, specimens, terminal-tabs.test.tsx."
+    - "5. Fake world and the banner; hooks.ts useTerminals."
+    - "6. Board.tsx; terminal.test.tsx; board.test.tsx; frame.e2e.spec.ts (through Keel's box)."
+    - "7. Look: $KEEL_EXCEPT shots, read the pictures; send the owner pnpm -C app dev:browser and the link list."
+    - "8. The owner's review in the browser: each call a review row; fix the design first, then the code."
+    - "9. Retire: built, kept for every fork and decision, pnpm design --retire, git rm, keel notes write doc --distill; DEC-87's amendment and the app-rules words in their own commits."
+    - "10. pnpm design --since epic/E-APPBUILD pasted into the result; the WU result."
+  open-questions:
+    - "1. Pin? Recommended: keep it; pinned, the pane stays open after its last terminal closes, not pinned it folds then; a new terminal opens it either way. Other: no Pin, as the right pane (W5). Default: the recommendation."
+    - "2. Attach twice on one worker? Recommended: show the open Attach tab, type nothing. Other: a new tab and a new attach line each press. Default: the recommendation."
+    - "3. What does a folded pane show? Recommended: the bar with every tab and Show. Other: the mockup's one line with the shown terminal's last line (puts a shell's words into the window's page). Default: the recommendation."
+    - "4. Where does New terminal open its shell? Recommended: the project's main folder. Other: the picked item's worktree when it has one (terminal.open {item}). Default: the recommendation."

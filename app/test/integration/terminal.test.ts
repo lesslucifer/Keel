@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TerminalHost, type PtyLike, type TermWindowLike } from '../../src/main/terminal/host.ts';
+import { TerminalHost, type PtyLike, type TermViewLike } from '../../src/main/terminal/host.ts';
 import { openClicked, pageRoots } from '../../src/main/terminal/links.ts';
 import { terminalFolder } from '../../src/main/run/run.ts';
 import { TERM_EXIT, TERM_HIGH_WATER, TERM_LOW_WATER, TERM_OUTPUT } from '../../src/shared/terminal.ts';
@@ -47,7 +47,7 @@ class FakePty implements PtyLike {
 
 function world() {
   const ptys: FakePty[] = [];
-  const windows: Array<{ id: number; sent: Array<[string, unknown]>; closed: () => void; destroyed: boolean }> = [];
+  const views: Array<{ id: number; sent: Array<[string, unknown]>; closed: () => void; destroyed: boolean; focused: number }> = [];
   let next = 10;
   const host = new TerminalHost({
     spawn: (file, args, o) => {
@@ -59,22 +59,31 @@ function world() {
     shell: '/bin/zsh',
     env: { PATH: '/usr/bin:/bin', TERM: 'xterm-256color' },
     pages: [PAGE],
-    makeWindow: (_title, closed): TermWindowLike => {
-      const w = { id: next++, sent: [] as Array<[string, unknown]>, closed, destroyed: false };
-      windows.push(w);
-      return { contentsId: w.id, isDestroyed: () => w.destroyed, send: (c, v) => void w.sent.push([c, v]), focus: () => undefined };
+    makeView: (_title, closed): TermViewLike => {
+      const v = { id: next++, sent: [] as Array<[string, unknown]>, closed, destroyed: false, focused: 0 };
+      views.push(v);
+      return {
+        contentsId: v.id,
+        isDestroyed: () => v.destroyed,
+        send: (c, x) => void v.sent.push([c, x]),
+        focus: () => void (v.focused += 1),
+        destroy: () => {
+          v.destroyed = true;
+          v.closed();
+        },
+      };
     },
   });
   const from = (id: number, url = PAGE, parent: unknown = null) => ({ sender: { id }, senderFrame: { url, parent } });
-  return { host, ptys, windows, from };
+  return { host, ptys, views, from };
 }
 
 test('the main window, another window, a subframe or another page never reach a shell; a terminal window reaches its own shell only', async (t) => {
   const dir = tempDir(t, 'term-sender');
   const w = world();
-  assert.deepEqual(await w.host.open(dir), { done: true });
-  assert.deepEqual(await w.host.open(dir), { done: true });
-  const [a, b] = w.windows;
+  assert.deepEqual(await w.host.open(dir), { done: true, tab: 10 });
+  assert.deepEqual(await w.host.open(dir), { done: true, tab: 11 });
+  const [a, b] = w.views;
   assert.ok(a !== undefined && b !== undefined);
   // Before its size, no shell: input goes nowhere.
   assert.equal(w.host.input(w.from(a.id), 'ls\r'), false);
@@ -116,8 +125,8 @@ test("a button's hand-off line is typed once the shell first speaks, with no Ret
   const dir = tempDir(t, 'term-handoff');
   const w = world();
   const line = `keel mr confirm wu 0123456789abcdef0123456789abcdef01234567 --as vuluu --target epic/E-X --report docs/work/x.html`;
-  assert.deepEqual(await w.host.open(dir, line), { done: true });
-  const win = w.windows[0];
+  assert.deepEqual(await w.host.open(dir, line), { done: true, tab: 10 });
+  const win = w.views[0];
   assert.ok(win !== undefined);
   w.host.size(w.from(win.id), { cols: 80, rows: 24 });
   const p = w.ptys[0];
@@ -135,15 +144,15 @@ test("a button's hand-off line is typed once the shell first speaks, with no Ret
     const r = await w.host.open(dir, bad);
     assert.equal(r.done, false, JSON.stringify(bad));
   }
-  assert.equal(w.windows.length, 1);
+  assert.equal(w.views.length, 1);
 });
 
 test("a router item's command is typed and never followed by Return: not after a banner, an rc file's question or a prompt (the owner's ruling of 2026-11-30; round 1, host.ts:252)", async (t) => {
   const dir = tempDir(t, 'term-router-no-return');
   const w = world();
   const line = 'keel check';
-  assert.deepEqual(await w.host.open(dir, line), { done: true });
-  const win = w.windows[0];
+  assert.deepEqual(await w.host.open(dir, line), { done: true, tab: 10 });
+  const win = w.views[0];
   assert.ok(win !== undefined);
   w.host.size(w.from(win.id), { cols: 80, rows: 24 });
   const p = w.ptys[0];
@@ -161,7 +170,35 @@ test("a router item's command is typed and never followed by Return: not after a
   assert.equal(w.host.open.length, 1);
 });
 
-test('a terminal opens only in a real folder; its shell ends with its window, and the window says when the shell ended', async (t) => {
+test('E-APPBUILD.W7: a tab per shell and Attach in the order they opened; Close hangs up and destroys its view; a second Attach shows its tab and types nothing; focus moves into a view', async (t) => {
+  const dir = tempDir(t, 'term-tabs');
+  const w = world();
+  assert.deepEqual(await w.host.open(dir), { done: true, tab: 10 });
+  assert.deepEqual(await w.host.open(dir), { done: true, tab: 11 });
+  assert.deepEqual(await w.host.open(dir, 'claude attach d4b28810', { kind: 'attach', worker: 'e-appwork-w2' }), { done: true, tab: 12 });
+  const list = w.host.list();
+  assert.deepEqual(list.map((x) => [x.tab, x.kind, x.ended]), [[10, 'shell', false], [11, 'shell', false], [12, 'attach', false]]);
+  assert.match(list[0]?.label ?? '', /^Shell keel-app-term-tabs-/);
+  assert.equal(list[1]?.label, `${list[0]?.label as string} 2`, 'a second shell in the same folder is numbered');
+  assert.equal(list[2]?.label, 'Attach e-appwork-w2');
+  // Attach on the same worker again shows that tab and types nothing: no view, no line.
+  assert.deepEqual(await w.host.open(dir, 'claude attach d4b28810', { kind: 'attach', worker: 'e-appwork-w2' }), { done: true, tab: 12, reused: true });
+  assert.equal(w.views.length, 3);
+  // Focus moves into the tab's view; a gone tab has none.
+  assert.equal(w.host.focus(12), true);
+  assert.equal(w.views[2]?.focused, 1);
+  assert.equal(w.host.focus(99), false);
+  // A shell's Close hangs up its shell and destroys its view; the other tabs stay.
+  w.host.size(w.from(10), { cols: 80, rows: 24 });
+  const p = w.ptys[0] as FakePty;
+  assert.deepEqual(w.host.close(10), { done: true });
+  assert.deepEqual(p.killed, ['SIGHUP']);
+  assert.equal(w.views[0]?.destroyed, true);
+  assert.deepEqual(w.host.list().map((x) => x.tab), [11, 12]);
+  assert.deepEqual(w.host.close(99), { done: false, why: 'that terminal is not open' });
+});
+
+test('a terminal opens only in a real folder; its shell ends with its view, and the view says when the shell ended', async (t) => {
   const dir = tempDir(t, 'term-folder');
   const file = path.join(dir, 'f');
   writeFileSync(file, '');
@@ -170,10 +207,10 @@ test('a terminal opens only in a real folder; its shell ends with its window, an
     const r = await w.host.open(bad);
     assert.equal(r.done, false, bad);
   }
-  assert.equal(w.windows.length, 0);
+  assert.equal(w.views.length, 0);
   await w.host.open(dir);
   await w.host.open(dir);
-  const [a, b] = w.windows;
+  const [a, b] = w.views;
   assert.ok(a !== undefined && b !== undefined);
   w.host.size(w.from(a.id), { cols: 80, rows: 24 });
   w.host.size(w.from(b.id), { cols: 80, rows: 24 });
@@ -197,7 +234,7 @@ test("a spawn that throws (no native build) says so in its window and starts not
   const host = new TerminalHost({
     spawn: () => { throw new Error('posix_spawnp failed.'); },
     shell: '/bin/zsh', env: {}, pages: [PAGE],
-    makeWindow: () => ({ contentsId: 5, isDestroyed: () => false, send: (c, v) => void sent.push([c, v]), focus: () => undefined }),
+    makeView: () => ({ contentsId: 5, isDestroyed: () => false, send: (c, v) => void sent.push([c, v]), focus: () => undefined, destroy: () => undefined }),
   });
   await host.open(dir);
   assert.equal(host.size({ sender: { id: 5 }, senderFrame: { url: PAGE, parent: null } }, { cols: 80, rows: 24 }), true);
@@ -305,7 +342,7 @@ test('review round 1 (host.ts:178): a flooding shell is paused while more than t
   const w = world();
   await w.host.open(dir);
   await w.host.open(dir);
-  const [a, b] = w.windows;
+  const [a, b] = w.views;
   assert.ok(a !== undefined && b !== undefined);
   w.host.size(w.from(a.id), { cols: 80, rows: 24 });
   const p = w.ptys[0];
@@ -347,7 +384,7 @@ test("the owner's live check: the host logs each refused send (sender, frame, th
       return p;
     },
     shell: '/bin/zsh', env: {}, pages: [PAGE], log: (l) => lines.push(l),
-    makeWindow: (_t, _c) => ({ contentsId: 7 + ptys.length * 0 + lines.length, isDestroyed: () => false, send: () => undefined, focus: () => undefined }),
+    makeView: () => ({ contentsId: 7, isDestroyed: () => false, send: () => undefined, focus: () => undefined, destroy: () => undefined }),
   });
   await host.open(dir);
   const id = 7 + 0;
@@ -362,8 +399,8 @@ test("the owner's live check: the host logs each refused send (sender, frame, th
   host.pageLoaded(id);
   p.end(0);
   const text = lines.join('\n');
-  assert.match(text, new RegExp(`terminal ${id}: window opened in ${dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
-  assert.match(text, /refused size from contents 1, frame app:\/\/keel\/index\.html: not an open terminal window/);
+  assert.match(text, new RegExp(`terminal ${id}: shell view opened in ${dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+  assert.match(text, /refused size from contents 1, frame app:\/\/keel\/index\.html: not an open terminal view/);
   assert.match(text, /refused size from contents 7, frame http:\/\/localhost:5174\/: other-page \(expected app:\/\/terminal\/index\.html\)/);
   assert.match(text, /first size 80x24; starting \/bin\/zsh -l in/);
   assert.match(text, /the shell started/);

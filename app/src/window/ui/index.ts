@@ -16,3 +16,4 @@ export { Tile } from './Tile.tsx';
 export { Graph } from './Graph.tsx';
 export { NoticeCard } from './NoticeCard.tsx';
 export { Notices } from './Notices.tsx';
+export { TerminalTabs } from './TerminalTabs.tsx';

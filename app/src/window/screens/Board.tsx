@@ -8,16 +8,19 @@
 // the old run dock reserved its stage: an inline style is blocked by the packaged content policy. A project git does
 // not gate (E-APPBUNDLE.W5, its state's warning) says so under its name, with one button that sends terminal.hooks.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { workerRows } from '../../shared/workers.ts';
 import type { RouterButton } from '../../shared/router.ts';
 import type { AnswerArgs, Delivery } from '../../shared/router.ts';
+import type { Answer, Change } from '../../shared/contract.ts';
 import { pickAfterRead, paneBounds, rootCards, type PaneSizes } from '../board.ts';
 import { tilesOf, type Place } from '../graph.ts';
 import { alertsOf, markRead, PAGE_SIZE, readMarks, windowStorage, type NoticeAnswer, type NoticeEntry } from '../notices.ts';
 import { WINDOW_BUILD, sameBuild } from '../build.ts';
-import { deliveryKey, sinceText, useAction, useRouter, useWaiting, useWindowSize, type AppStateView } from '../hooks.ts';
-import { Button, Graph, Notices, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter } from '../ui/index.ts';
+import { foldAfter, focusSwap, shownAfter, tabsOf, type StageBox } from '../terminals.ts';
+import { deliveryKey, sinceText, useAction, useRouter, useRuns, useTerminals, useWaiting, useWindowSize, type AppStateView } from '../hooks.ts';
+import { ask, hasNativeBridge, useBridge } from '../bridge.ts';
+import { Button, Graph, Notices, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, TerminalTabs } from '../ui/index.ts';
 
 const NOTHING_YET = 'Nothing yet: the router has published no epic or work unit.';
 
@@ -48,6 +51,89 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const [shown, setShown] = useState(PAGE_SIZE);
   const [read, setRead] = useState<ReadonlySet<string>>(() => readMarks(windowStorage(), ''));
   const focused = useRef<number | null>(null);
+  // E-APPBUILD.W7: the bottom pane's terminals (a run's, a shell's, an Attach's) and the pane's own state.
+  const bridge = useBridge();
+  const runs = useRuns();
+  const shells = useTerminals();
+  const tabs = useMemo(() => tabsOf(runs, shells), [runs, shells]);
+  const [terminalShown, setTerminalShown] = useState<number | null>(null);
+  const [terminalFolded, setTerminalFolded] = useState(true);
+  const [terminalPinned, setTerminalPinned] = useState(false);
+  const [terminalProblem, setTerminalProblem] = useState<string | null>(null);
+  const [newTerminalBusy, setNewTerminalBusy] = useState(false);
+  const tabIdsBefore = useRef<number[]>([]);
+  const lastStage = useRef('');
+  const shownNow = useRef<number | null>(null);
+  shownNow.current = terminalShown;
+  const foldedNow = useRef(terminalFolded);
+  foldedNow.current = terminalFolded;
+  const tabIds = useMemo(() => tabs.map((t) => t.tab), [tabs]);
+
+  useEffect(() => {
+    const before = tabIdsBefore.current;
+    setTerminalShown((cur) => shownAfter(tabs, cur, before));
+    setTerminalFolded((cur) => foldAfter(before.length, tabs.length, terminalPinned, cur));
+    tabIdsBefore.current = tabIds;
+  }, [tabs, tabIds, terminalPinned]);
+
+  /** What a refused act in the pane says, in words; null when it was done. */
+  const problemOf = (a: Answer<Change>): string | null => {
+    if (!a.ok) return 'refused' in a ? `Keel refused the request (${a.refused}).` : `The request failed: ${a.failed}`;
+    return a.value.done ? null : a.value.why;
+  };
+  const showTerminal = (tab: number) => {
+    setTerminalProblem(null);
+    setTerminalShown(tab);
+    setTerminalFolded(false);
+    void ask(bridge, 'terminal.focus', { tab: String(tab) }).then((a) => setTerminalProblem(problemOf(a)));
+  };
+  const closeTerminal = (tab: number) => {
+    setTerminalProblem(null);
+    void ask(bridge, 'terminal.close', { tab: String(tab) }).then((a) => setTerminalProblem(problemOf(a)));
+  };
+  const newTerminal = () => {
+    if (project === undefined) return;
+    setTerminalProblem(null);
+    setNewTerminalBusy(true);
+    void ask(bridge, 'terminal.project', { project: project.id })
+      .then((a) => setTerminalProblem(problemOf(a)))
+      .finally(() => setNewTerminalBusy(false));
+  };
+  const stopTerminal = () => {
+    if (project === undefined || terminalShown === null) return;
+    setTerminalProblem(null);
+    void ask(bridge, 'run.stop', { project: project.id, run: String(terminalShown) }).then((a) => setTerminalProblem(problemOf(a)));
+  };
+  const foldTerminal = () => setTerminalFolded((cur) => !cur);
+  const pinTerminal = () => setTerminalPinned((cur) => !cur);
+  // The room's rectangle, sent only when it changes: the main part clamps it and shows that one view; height 0 hides all.
+  const sendStage = useCallback(
+    (rect: StageBox | null) => {
+      const tab = shownNow.current;
+      const args =
+        rect === null
+          ? { tab: String(tab ?? 0), x: '0', y: '0', width: '0', height: '0' }
+          : { tab: String(tab ?? 0), x: String(rect.x), y: String(rect.y), width: String(rect.width), height: String(rect.height) };
+      const key = JSON.stringify(args);
+      if (key === lastStage.current) return;
+      lastStage.current = key;
+      void ask(bridge, 'terminal.dock', args);
+    },
+    [bridge],
+  );
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!focusSwap(event) || shownNow.current === null) return;
+      event.preventDefault();
+      // E-APPBUILD.W7 fix round 1: a folded pane shows no terminal to focus; Cmd-J unfolds it first, as a tab's
+      // press does, so the keystrokes never land in a hidden shell.
+      if (foldedNow.current) setTerminalFolded(false);
+      void ask(bridge, 'terminal.focus', { tab: String(shownNow.current) });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [bridge]);
+  const drawnByApp = hasNativeBridge();
 
   const mismatch = state !== null && !sameBuild(windowBuild, state.build);
   const workers = useMemo(() => (view === null ? [] : workerRows(view.router.values, new Date())), [view]);
@@ -242,8 +328,26 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
       <Splitter orientation="horizontal" size={bounds.bottom.size} min={bounds.bottom.min} max={bounds.bottom.max} onResize={resize('bottom')} label="Resize the bottom pane" grows="start" />
       <div className="relative shrink-0">
         <svg aria-hidden="true" width="100%" height={bounds.bottom.size} className="block" />
-        <section aria-label="Bottom pane" className="absolute inset-0 overflow-hidden">
-          <Section />
+        <section aria-label="Bottom pane" data-look="terminals" className="absolute inset-0 overflow-hidden">
+          <TerminalTabs
+            tabs={tabs}
+            shown={terminalShown}
+            onShow={showTerminal}
+            onClose={closeTerminal}
+            onStop={stopTerminal}
+            onNew={newTerminal}
+            folded={terminalFolded}
+            onFold={foldTerminal}
+            pinned={terminalPinned}
+            onPin={pinTerminal}
+            height={bounds.bottom.size}
+            onStage={sendStage}
+            covered={false}
+            drawn={drawnByApp}
+            problem={terminalProblem}
+            busy={newTerminalBusy}
+            off={mismatch}
+          />
         </section>
       </div>
     </div>

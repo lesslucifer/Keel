@@ -7,13 +7,13 @@
 // answers as the main part would (an item listed now, with a page) and opens nothing; item.mark moves an
 // item to Sent and back (the list drawn again by src/shared/items.ts) and pushes waiting.changed. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, HISTORY_ROW_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, INBOX_FILE_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type OwnerMessage, type Replies, type RequestName, type Run, type RunKind, type Slot, type Tool, type View } from '../../shared/contract.ts';
+import { ITEM_ID_SOURCE, PROJECT_ID_SOURCE, PUSH_EVENTS, REQUESTS, SLOT_CAP, TYPED_SLOT_CAP, CODE_SOURCE, HISTORY_ROW_SOURCE, LINK_SLOT_CAP, MESSAGE_SLOT_SOURCE, INBOX_FILE_SOURCE, type AlertOutcome, type Answer, type AppState, type Change, type Item, type OwnerMessage, type Replies, type RequestName, type Run, type RunKind, type Slot, type Terminal, type Tool, type View } from '../../shared/contract.ts';
 import type { KeelBridge } from '../bridge.ts';
 import { itemsOf, countsOf } from '../../shared/items.ts';
 import { typedWhy } from '../../shared/typed.ts';
 import { ACTION_ID_SOURCE, LIVE_ID_SOURCE, WORKER_NAME_SOURCE } from '../../shared/names.ts';
 import { answerTextOk, answerWhy, liveItem, MESSAGE_WHY, NO_ROUTER, NO_ROUTER_MESSAGE } from '../../shared/live.ts';
-import { CHOSEN, HISTORY_ITEMS, HISTORY_ROWS, NEXT_PROJECT, ON_PATH, SCENARIOS, VIEWS, fakeUnit, routerInfoOf, type RouterName, type ScenarioName, type ViewName } from './fixtures.ts';
+import { CHOSEN, HISTORY_ITEMS, HISTORY_ROWS, NEXT_PROJECT, ON_PATH, SCENARIOS, TERMINAL_VIEWS, VIEWS, fakeUnit, routerInfoOf, type RouterName, type ScenarioName, type ViewName } from './fixtures.ts';
 
 export interface FakeOptions {
   /** How the fake waits before each answer; a test passes one that does not. */
@@ -91,11 +91,19 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
   const sent = new Set(view.items.filter((i) => i.group === 'sent').map((i) => i.id));
 
   // E-APPSIGN.W3: the runs, in memory; a run ends at once with the fake's words and pushes run.changed.
-  const runs: Run[] = [];
+  const fixtureRun = options.view === undefined || options.view === null ? undefined : TERMINAL_VIEWS[options.view as 'terminals' | 'terminals-empty' | 'terminals-long'];
+  const runs: Run[] = fixtureRun === undefined ? [] : structuredClone(fixtureRun.runs);
   const runListeners = new Set<(payload: unknown) => void>();
   const runChanged = () => {
     for (const cb of [...runListeners]) cb(null);
   };
+  // E-APPBUILD.W7: the bottom pane's shells and Attach sessions, in memory; New terminal adds one.
+  const terminals: Terminal[] = fixtureRun === undefined ? [] : structuredClone(fixtureRun.terminals);
+  const terminalListeners = new Set<(payload: unknown) => void>();
+  const terminalChanged = () => {
+    for (const cb of [...terminalListeners]) cb(null);
+  };
+  let nextTab = 700;
   const fakeRun = (kind: RunKind, id: string): Change => {
     const i = listed(id);
     if (i === undefined) return notDone('that item has left the list or moved on: the list shows it as it is now');
@@ -110,9 +118,26 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
   const messages: OwnerMessage[] = [];
   type Handlers = { [N in RequestName]: (args: Record<string, string>) => Replies[N] };
   const handlers: Handlers = {
+    // E-APPBUILD.W7: New terminal adds a shell tab; the pane's dock and focus change nothing here (no native view);
+    // Close removes a shell or Attach tab and a run's tab is refused, as the main part refuses it.
+    'terminal.get': () => ({ terminals: structuredClone(terminals) }),
+    'terminal.dock': () => DONE,
+    'terminal.focus': ({ tab }) => (terminals.some((x) => x.tab === Number(tab)) || runs.some((r) => r.view === true && Number(r.id) === Number(tab)) ? DONE : notDone("that tab's view is not open")),
+    'terminal.close': ({ tab }) => {
+      if (runs.some((r) => r.view === true && Number(r.id) === Number(tab))) return notDone("a run's tab closes with its run: Stop… interrupts it, and its own view has Close");
+      const at = terminals.findIndex((x) => x.tab === Number(tab));
+      if (at < 0) return notDone('that terminal is not open');
+      terminals.splice(at, 1);
+      terminalChanged();
+      return DONE;
+    },
     // E-APPSIGN.W4: the browser mode has no terminal and opens no link.
     'terminal.open': () => notDone('fake: the browser mode has no terminal'),
-    'terminal.project': () => notDone('fake: the browser mode has no terminal'),
+    'terminal.project': () => {
+      terminals.push({ tab: nextTab++, kind: 'shell', label: 'Shell keel', ended: false, opened: new Date().toISOString() });
+      terminalChanged();
+      return DONE;
+    },
     'terminal.hooks': () => notDone('fake: the browser mode has no terminal'),
     'terminal.handoff': () => notDone('fake: the browser mode has no terminal'),
     'link.open': () => notDone('fake: the browser mode opens no link'),
@@ -218,8 +243,6 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     'run.push': ({ item }) => fakeRun('push', item as string),
     'run.commit': ({ item }) => fakeRun('commit', item as string),
     'run.stop': () => notDone('nothing runs in this project'),
-    // E-RUNFIX.W5: the browser mode has no native run view; the panel's request changes nothing.
-    'run.dock': () => DONE,
     'run.get': () => ({ runs: structuredClone(runs) }),
     'item.mark': ({ item, sent: mark }) => {
       const i = listed(item as string);
@@ -241,7 +264,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     if (scenario.answers === 'fail' && n !== 'state.get') return { ok: false, failed: 'fixture: the failing scenario fails every change' };
     const value = handlers[n](args);
     if (n === 'item.mark' && (value as Change).done) waitingChanged();
-    else if (n !== 'state.get' && n !== 'alert.test' && n !== 'waiting.get' && n !== 'item.open' && n !== 'item.changed' && n !== 'unit.get' && n !== 'unit.changes' && !n.startsWith('run.') && (value as Change).done) changed();
+    else if (n !== 'state.get' && n !== 'alert.test' && n !== 'waiting.get' && n !== 'item.open' && n !== 'item.changed' && n !== 'unit.get' && n !== 'unit.changes' && !n.startsWith('run.') && !n.startsWith('terminal.') && (value as Change).done) changed();
     return { ok: true, value };
   };
 
@@ -253,7 +276,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     },
     on(event: string, callback: (payload: unknown) => void): () => void {
       if (typeof event !== 'string' || !Object.hasOwn(PUSH_EVENTS, event)) throw new Error(`not a push event: ${String(event)}`);
-      const set = event === 'waiting.changed' ? waitingListeners : event === 'run.changed' ? runListeners : listeners;
+      const set = event === 'waiting.changed' ? waitingListeners : event === 'run.changed' ? runListeners : event === 'terminal.changed' ? terminalListeners : listeners;
       set.add(callback);
       return () => {
         set.delete(callback);

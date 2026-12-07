@@ -159,3 +159,69 @@ test('E-APPBUILD.W5: the right pane draws the store\'s notices under the label A
     w.close();
   }
 });
+
+test('E-APPBUILD.W7: the bottom pane opens a shell tab whose view sits in the room, echoes a typed line, and the main page never reaches it; no second window', async () => {
+  const w = makeWorld('e2e-terminals');
+  try {
+    mkdirSync(w.appDir, { recursive: true });
+    writeFileSync(path.join(w.appDir, PROJECTS_FILE), JSON.stringify({ version: 1, projects: [{ id: 'p0a1b2c3d', path: w.project, name: w.name }] }));
+    const env = w.appEnv(45_000);
+    delete env.ELECTRON_RUN_AS_NODE;
+    delete env.NODE_OPTIONS;
+    const app = await launchApp(env);
+    try {
+      const page = await app.firstWindow();
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
+      const bottom = page.getByRole('region', { name: 'Bottom pane' });
+      await expect(bottom.getByText('No terminal open.')).toBeVisible({ timeout: 30_000 });
+      await bottom.getByRole('button', { name: 'New terminal' }).click();
+      await expect(bottom.getByRole('button', { name: /^Shell / })).toBeVisible({ timeout: 30_000 });
+      const room = await bottom.locator('[data-look="room"]').boundingBox();
+      expect(room).not.toBeNull();
+      // One window, and the shell's own view is a child of it, inside the room the page measured.
+      const views = await app.evaluate(({ BrowserWindow }) => {
+        const wins = BrowserWindow.getAllWindows();
+        type Kid = { getBounds(): { x: number; y: number; width: number; height: number }; webContents: { getURL(): string } };
+        const kids = (wins[0]?.contentView.children ?? []) as unknown as Kid[];
+        return { windows: wins.length, kids: kids.map((v) => ({ bounds: v.getBounds(), url: v.webContents.getURL() })) };
+      });
+      expect(views.windows).toBe(1);
+      expect(views.kids).toHaveLength(1);
+      expect(views.kids[0]?.url).toMatch(/^app:\/\/terminal\//);
+      const b = views.kids[0]?.bounds as { x: number; y: number; width: number; height: number };
+      expect(b.x).toBeGreaterThanOrEqual(Math.floor((room as { x: number }).x) - 1);
+      expect(b.y).toBeGreaterThanOrEqual(Math.floor((room as { y: number }).y) - 1);
+      expect(b.width).toBeLessThanOrEqual(Math.ceil((room as { width: number }).width) + 1);
+      expect(b.height).toBeLessThanOrEqual(Math.ceil((room as { height: number }).height) + 1);
+      const screenText = async (): Promise<string> =>
+        (await app.evaluate(({ BrowserWindow }) => {
+          type Kid = { webContents: { executeJavaScript(script: string): Promise<unknown> } };
+          const view = (BrowserWindow.getAllWindows()[0]?.contentView.children[0] ?? null) as unknown as Kid | null;
+          return view === null ? '' : (view.webContents.executeJavaScript("document.querySelector('.xterm-rows')?.innerText ?? ''") as Promise<string>);
+        })) as string;
+      // The view draws a prompt; a line typed into the view reaches only that shell and echoes.
+      await expect.poll(screenText, { timeout: 30_000 }).toMatch(/[%$#❯>]/);
+      await app.evaluate(({ BrowserWindow }) => {
+        type Wc = { focus(): void; sendInputEvent(event: unknown): void };
+        type Kid = { webContents: Wc };
+        const wc = (BrowserWindow.getAllWindows()[0]?.contentView.children[0] as unknown as Kid | undefined)?.webContents;
+        wc?.focus();
+        for (const ch of 'echo keel-w7-ok') wc?.sendInputEvent({ type: 'char', keyCode: ch });
+        wc?.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
+      });
+      await expect.poll(screenText, { timeout: 30_000 }).toContain('keel-w7-ok');
+      // A send of the terminal input channel from the main window's page is refused: the shell does not see it.
+      await app.evaluate(({ BrowserWindow, ipcMain }) => {
+        const win = BrowserWindow.getAllWindows()[0];
+        if (win === undefined) return;
+        ipcMain.emit('keel:term-in', { sender: win.webContents, senderFrame: win.webContents.mainFrame }, 'echo keel-w7-hacked\r');
+      });
+      await page.waitForTimeout(1000);
+      expect(await screenText()).not.toContain('keel-w7-hacked');
+    } finally {
+      await app.close();
+    }
+  } finally {
+    w.close();
+  }
+});

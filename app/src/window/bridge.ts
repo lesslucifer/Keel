@@ -31,12 +31,15 @@ export interface Args {
   'run.push': { item: string };
   'run.commit': { item: string; message: string };
   'run.stop': { project: string; run?: string };
-  'run.dock': { run: string; x: string; y: string; width: string; height: string };
   'run.get': Record<string, never>;
   'terminal.open': { item: string };
   'terminal.project': { project: string };
   'terminal.hooks': { project: string };
   'terminal.handoff': { project: string };
+  'terminal.get': Record<string, never>;
+  'terminal.dock': { tab: string; x: string; y: string; width: string; height: string };
+  'terminal.close': { tab: string };
+  'terminal.focus': { tab: string };
   'link.open': { link: string };
   'router.status': { project: string };
   'router.start': { project: string };
@@ -72,6 +75,11 @@ export function useBridge(): KeelBridge {
   const exposed = (globalThis as { keel?: KeelBridge }).keel;
   if (exposed === undefined) throw new Error('no bridge: no BridgeProvider was given one and there is no window.keel (the page runs outside Keel)');
   return exposed;
+}
+
+/** Whether this page has the preload's bridge: a native app window, not browser mode (which hands one to BridgeProvider). */
+export function hasNativeBridge(): boolean {
+  return (globalThis as { keel?: KeelBridge }).keel !== undefined;
 }
 
 /** Ask the main part; the answer is its value, a refusal (nothing ran) or a failure. */
