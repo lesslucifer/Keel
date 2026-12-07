@@ -10,7 +10,10 @@
 # place; no other symlink is followed: the guard cannot see the shell's own state). A word is a hit when it is, or
 # lies under, a protected path (compared lowercased: APFS is usually case-insensitive), or when its glob
 # characters (* ? [) could match one. E-SANDBOXCLEAN.W2: a `cd`/`pushd` target is matched as a pattern too, and a
-# later word is matched when its absolute path holds a glob character, so `cd ~/.s*; cat id_ed25519` is a hit.
+# later word is matched when its absolute path holds a glob character, so `cd ~/.s*; cat id_ed25519` is a hit. A glob
+# word is made absolute and folded like a plain one before it is matched (epic review round 1: `../*/.router` from
+# beside a checkout is a hit); a `..` after a wildcard folds the same way, since the parent of every match is one
+# directory.
 # gitdir, when given, adds the shared git dir's own files and every
 # worktree admin dir's commondir, gitdir and config.worktree. Known limits (decision DEC-104): a path the
 # command builds at run time ($(...), a variable set elsewhere, brace expansion, an escaped or encoded name),
@@ -80,7 +83,7 @@ def glob_hits($tok; $p):
 | ($hit0 // $hit1) as $hit
 | ([ $st.glob[] | . as $g1 | (.w | if startswith("/") then . else ($g1.cwd + "/" + .) end) as $abs
      | select($abs | test("[*?\\[]"))
-     | $prot[] | select(glob_hits($abs | ascii_downcase | fold; .path)) | {w: $g1.w, why: .why} ] | first) as $ghit
+     | $prot[] | select(glob_hits($abs | norm("/"); .path)) | {w: $g1.w, why: .why} ] | first) as $ghit
 | ($in.command | test("(\\$\\(|`)[^)`]*--(absolute-)?git(-common)?-dir")) as $subst
 | {paths: $paths,
    deny: (if $hit then "the command names \($hit.w): \($hit.why)"

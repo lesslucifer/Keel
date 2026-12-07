@@ -12,7 +12,7 @@
 #   Read: denied under <home>/.ssh and <home>/.claude/channels, and on the credential files
 #   .git-credentials, .config/git/credentials, .config/gh, .netrc, .cargo/credentials and
 #   .cargo/credentials.toml, and on the .router/keys of every worktree of the project but its own (E-SANDTRIM.W1: no
-#   worker reads the approval key, wherever the router's checkout is).
+#   worker reads the router's keys, wherever the router's checkout is).
 #   Grep, Glob: denied when their path is, lies under, or contains one of those directories.
 #   Bash (E-SANDBOXCLEAN.W1, DEC-104; the Claude Code Bash sandbox is off, DEC-101): denied when the command's
 #   text names a key, token or git-dir path - <home>/.ssh, .claude/channels, the credential files above, the
@@ -26,7 +26,7 @@
 #   Only a session whose agent_type is "router" is judged; any other passes untouched. Its Read, Grep and
 #   Glob are denied on, under or (a search) over <home>/.ssh, .claude/channels, .git-credentials,
 #   .config/git/credentials, .config/gh, .netrc and this checkout's .router/keys: the router now runs git push,
-#   and the credential that push uses, and the approval key, are never its to read. The macOS keychain and a
+#   and the credential that push uses, and the router's keys, are never its to read. The macOS keychain and a
 #   custom credential helper are not files a path check can name: they stay out of scope (a Read cannot query
 #   the keychain; a helper's store is wherever its config says). The router's edits stay with
 #   scripts/router-guard.jq.
@@ -194,7 +194,7 @@ if [ "$kind" = edit ]; then
   fi
   exit 0
 fi
-# E-SANDTRIM.W1: no worker reads the approval key or a credential file; the router reads no key either. The file tools
+# E-SANDTRIM.W1: no worker reads the router's keys or a credential file; the router reads no key either. The file tools
 # keep .router/ itself readable but its keys (a worker reads its brief copy and the router its own state), where the Bash
 # check above refuses the whole folder: a shell's command can write it and a test has no business there (deliberate).
 # The keys live in the project's checkouts, not in the Keel folder this script is in (E-APPBUNDLE.W4): the main
