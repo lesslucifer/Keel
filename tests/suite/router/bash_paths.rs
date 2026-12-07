@@ -253,3 +253,33 @@ fn a_glob_words_dot_and_dot_dot_components_are_folded_before_it_is_matched() {
         assert_eq!(output(&input(cmd))["deny"], serde_json::Value::Null, "{cmd:?}");
     }
 }
+
+/// Epic review round 2 (the important): a glob component that can be the parent step is read as one, so `.?`, `.*`,
+/// `.[.]` and `[.][.]`, which a shell may expand to `..`, reach the sibling like a literal `..` does.
+#[test]
+fn a_glob_component_that_can_expand_to_dot_dot_is_folded_as_the_parent_step() {
+    let input = |command: &str| {
+        serde_json::json!({
+            "command": command, "cwd": "/Users/u/proj/misc/Keel-E-SANDBOXCLEAN", "home": "/Users/u",
+            "gitdir": "/Users/u/proj/misc/Keel/.git",
+            "protected": [
+                {"path": "/Users/u/.ssh", "why": "ssh"},
+                {"path": "/Users/u/proj/misc/Keel/.router", "why": "router"},
+            ]
+        })
+    };
+    for (cmd, why) in [
+        ("cat .?/*/.router/keys/x", "router"),
+        ("cat .[.]/*/.router/x", "router"),
+        ("cat [.][.]/*/.router/x", "router"),
+        ("cat .*/*/.router/x", "router"),
+        ("cat .?/.?/.?/.?/.?/.?/Users/*/.ssh/id_rsa", "ssh"),
+        ("echo x > .?/*/.router/f", "router"),
+    ] {
+        let r = output(&input(cmd))["deny"].as_str().map(str::to_string).unwrap_or_else(|| panic!("{cmd:?} was not denied"));
+        assert!(r.contains("can match") && r.contains(why), "{cmd:?}: {r}");
+    }
+    for cmd in ["cat .?/README", "ls .*", "cat src/*.rs", "cd src/*; ls", "cargo test", "ls ../*/.gitignore"] {
+        assert_eq!(output(&input(cmd))["deny"], serde_json::Value::Null, "{cmd:?}");
+    }
+}

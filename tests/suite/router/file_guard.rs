@@ -589,6 +589,12 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
         ("cat ../*/.router/keys/x".to_string(), ".router"),
         ("printf x > ../*/.router/f".to_string(), ".router"),
         ("cat ../*/../*/.router/x".to_string(), ".router"),
+        // epic review round 2: a component a shell can expand to `..` is read as the parent step
+        ("cat .?/*/.ssh/id".to_string(), ".ssh"),
+        ("cat .[.]/*/.ssh/id".to_string(), ".ssh"),
+        ("cat [.][.]/*/.ssh/id".to_string(), ".ssh"),
+        ("cat .*/*/.ssh/id".to_string(), ".ssh"),
+        ("cat .?/*/.router/x".to_string(), ".router"),
         // the shared git dir
         (format!("cat {m}/.git/config"), "shared git dir"),
         (format!("cp x {m}/.git/hooks/pre-commit"), "shared git dir"),
@@ -637,6 +643,7 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
         "cd src/* && ls",
         "cd target/deb*",
         "cat ../*/.gitignore",
+        "cat .?/README",
         "scripts/router-scratch.sh new",
         "sh scripts/router-app.sh status",
         "ls .gitignore",

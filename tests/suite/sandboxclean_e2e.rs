@@ -150,6 +150,9 @@ fn epic_e2e_a_worker_starts_with_the_box_off_and_the_file_guard_holds_the_paths_
     // epic review round 1: a glob word's .. is folded before the glob is matched
     denied("ls ../*/.router", "pattern");
     denied("cat ../../*/.ssh/id_ed25519", "pattern");
+    // epic review round 2: `.?` expands to `..` in bash and sh, so it is the parent step
+    denied("cat .?/*/.router/x", "pattern");
+    denied("cat .?/.?/*/.ssh/id_ed25519", "pattern");
     denied("printf x > .git/hooks/pre-commit", ".git");
     denied("printf x > .git/config", ".git");
     for cmd in ["cargo test", "node shots/run.ts", "git status"] {
