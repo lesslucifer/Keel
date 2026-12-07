@@ -1168,7 +1168,7 @@ fn merge_sync_and_push_act_only_on_the_exact_signed_tip_and_leave_nothing_half_d
     // main's push verifies each merge's sign-off: a note forged after the merge is refused
     g(&repo, &["notes", "--ref=mr", "add", "-f", "-m", r#"{"signer":"k","tier":"key","sig":"FORGED"}"#, &et]);
     let (c, _, e) = run(&["push", "main"]);
-    assert!(c == 2 && e.contains("no key-backed sign-off"), "{e}");
+    assert!(c == 2 && e.contains("no sign-off the gate accepts"), "{e}");
     g(&repo, &["notes", "--ref=mr", "add", "-f", "-m", r#"{"signer":"k","tier":"key","sig":"S"}"#, &et]);
     // origin must be the pinned URL, with no pushurl and no insteadOf rewrite
     let other = d.join("other.git");
@@ -1305,4 +1305,164 @@ fn push_sends_the_checked_tip_and_a_moved_origin_refuses() {
     let (c, _, e) = run(&[("ARGS", &a), ("MOVE_TARGET", &moved)]);
     assert!(c == 2 && e.contains("moved") && e.contains("nothing merged"), "{e}");
     assert_eq!(g(&repo, &["rev-parse", "epic/E-X"]), moved, "a merge landed on a target that moved after its check");
+}
+
+/// A repo with a local bare origin that holds main, `.keel/config.toml` with `[push]` origin plus `push_extra`
+/// and a check of one stage `stage`, and an epic/E-X one commit ahead whose tree is not HEAD's; `hook`
+/// installs the real keel as the pre-push hook. The launcher runs with a stub claude and keel, a 2 s
+/// ls-remote bound and `KEEL_PROBE` set to `<base>/probe`.
+struct PushFixture {
+    _t: TempDir,
+    d: PathBuf,
+    repo: PathBuf,
+    origin: PathBuf,
+}
+
+impl PushFixture {
+    fn new(stage: &str, push_extra: &str, hook: bool) -> Self {
+        let t = TempDir::new().unwrap();
+        let d = t.path().canonicalize().unwrap();
+        let (repo, origin) = (d.join("r"), d.join("origin.git"));
+        std::fs::create_dir_all(repo.join("scripts")).unwrap();
+        std::fs::copy(root().join("scripts/router-worker.sh"), repo.join("scripts/router-worker.sh")).unwrap();
+        let exe = |p: &Path, body: &str| {
+            std::fs::write(p, body).unwrap();
+            std::fs::set_permissions(p, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+        };
+        exe(&d.join("claude"), "#!/bin/sh\necho '[]'\n");
+        // verify-dod is red on a FORGED note, and --key-signed (the rule before 2026-12-08) on any signer but k
+        exe(
+            &d.join("keel"),
+            "#!/bin/sh\ngit notes --ref=mr show \"$3\" 2>/dev/null | grep -q FORGED && exit 1\ncase \"$*\" in *--key-signed*) git notes --ref=mr show \"$3\" | grep -q '\"signer\":\"k\"' || exit 1;; esac\nexit 0\n",
+        );
+        let f = PushFixture { _t: t, d, repo, origin };
+        f.g(&f.d, &["init", "-q", "-b", "main", f.repo.to_str().unwrap()]);
+        std::fs::create_dir_all(f.repo.join(".keel")).unwrap();
+        std::fs::write(
+            f.repo.join(".keel/config.toml"),
+            format!(
+                "[check]\nlint = \"true\"\n[[check.stage]]\nname = \"slow\"\nrun = '{stage}'\n[branches]\nmain = \"main\"\n[docs]\nroot = \"docs/\"\n[push]\norigin = \"{}\"\n{push_extra}",
+                f.origin.display()
+            ),
+        )
+        .unwrap();
+        f.g(&f.repo, &["add", "-A"]);
+        f.g(&f.repo, &["commit", "-qm", "init"]);
+        f.g(&f.d, &["init", "-q", "--bare", f.origin.to_str().unwrap()]);
+        f.g(&f.repo, &["remote", "add", "origin", f.origin.to_str().unwrap()]);
+        f.g(&f.repo, &["push", "-q", "origin", "main"]);
+        f.g(&f.repo, &["branch", "epic/E-X"]);
+        let next = f.g(&f.repo, &["commit-tree", "-p", "main", "-m", "epic", &f.g(&f.repo, &["write-tree"])]);
+        std::fs::write(f.repo.join("e"), "e\n").unwrap();
+        f.g(&f.repo, &["add", "e"]);
+        let tree = f.g(&f.repo, &["write-tree"]);
+        f.g(&f.repo, &["rm", "-q", "--cached", "e"]);
+        std::fs::remove_file(f.repo.join("e")).unwrap();
+        let epic = f.g(&f.repo, &["commit-tree", "-p", &next, "-m", "epic file", &tree]);
+        f.g(&f.repo, &["update-ref", "refs/heads/epic/E-X", &epic]);
+        if hook {
+            exe(&f.repo.join(".git/hooks/pre-push"), &format!("#!/bin/sh\nexec \"{}\" hook pre-push \"$@\"\n", env!("CARGO_BIN_EXE_keel")));
+        }
+        f
+    }
+
+    fn g(&self, dir: &Path, a: &[&str]) -> String {
+        let o =
+            common::cmd("git").args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.hooksPath=/dev/null"]).args(a).current_dir(dir).output().unwrap();
+        assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8_lossy(&o.stdout).trim().to_string()
+    }
+
+    fn run(&self, a: &[&str]) -> (i32, String, String) {
+        let o = common::cmd("sh")
+            .arg(self.repo.join("scripts/router-worker.sh"))
+            .args(a)
+            .current_dir(&self.repo)
+            .env("ROUTER_CLAUDE", self.d.join("claude"))
+            .env("ROUTER_KEEL", self.d.join("keel"))
+            .env("KEEL_LAUNCHER_BOUND", "2")
+            .env("KEEL_PROBE", self.d.join("probe"))
+            .env("GIT_AUTHOR_NAME", "t")
+            .env("GIT_AUTHOR_EMAIL", "t@t")
+            .env("GIT_COMMITTER_NAME", "t")
+            .env("GIT_COMMITTER_EMAIL", "t@t")
+            .output()
+            .unwrap();
+        (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
+    }
+
+    fn origin_has(&self, b: &str) -> Option<String> {
+        let o = common::cmd("git").args(["rev-parse", "-q", "--verify", &format!("refs/heads/{b}")]).current_dir(&self.origin).output().unwrap();
+        o.status.success().then(|| String::from_utf8_lossy(&o.stdout).trim().to_string())
+    }
+}
+
+/// E-PUSHGATE.W1 d: the push waits as long as `[push] wait_seconds` says, not the 2 s ls-remote bound: a gate
+/// of 4 s ends PUSHED under a 30 s wait.
+#[test]
+fn push_waits_for_its_gate_as_long_as_the_wait_seconds_key_says() {
+    let f = PushFixture::new("sleep 4", "wait_seconds = 30\n", true);
+    let (c, o, e) = f.run(&["push", "epic/E-X"]);
+    assert!(c == 0 && o.starts_with("PUSHED branch=epic/E-X old=none"), "{o}{e}");
+    assert_eq!(f.origin_has("epic/E-X"), Some(f.g(&f.repo, &["rev-parse", "epic/E-X"])));
+}
+
+/// E-PUSHGATE.W1 d: a gate that outlasts the wait is stopped with its whole process group, its scratch
+/// checkout is removed and unregistered, the line says so, and origin is untouched.
+#[test]
+fn a_push_past_its_wait_is_killed_with_its_gate_and_leaves_no_scratch_behind() {
+    let f = PushFixture::new("echo $$ > \"$KEEL_PROBE\"; exec sleep 60", "wait_seconds = 3   # short for the test\n", true);
+    let t = Instant::now();
+    let (c, _, e) = f.run(&["push", "epic/E-X"]);
+    assert!(t.elapsed() < Duration::from_secs(30), "the wait was not the key's 3 s");
+    assert!(c == 2 && e.contains("timed out after 3 s") && e.contains("scratch"), "{e}");
+    let pid = std::fs::read_to_string(f.d.join("probe")).expect("the gate's stage never started").trim().to_string();
+    assert!(!common::cmd("kill").args(["-0", &pid]).status().unwrap().success(), "the gate's stage {pid} outlived the push");
+    let gd = PathBuf::from(f.g(&f.repo, &["rev-parse", "--absolute-git-dir"]));
+    let left: Vec<_> =
+        std::fs::read_dir(&gd).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("keel-push-proof")).collect();
+    assert!(left.is_empty(), "the killed push left {left:?}");
+    assert!(!f.g(&f.repo, &["worktree", "list", "--porcelain"]).contains("keel-push-proof"), "the scratch is still a registered worktree");
+    assert_eq!(f.origin_has("epic/E-X"), None, "a killed push moved origin");
+}
+
+/// E-PUSHGATE.W1 d: a wait_seconds that is not a whole number of seconds is refused before anything runs.
+#[test]
+fn a_push_wait_that_is_not_a_whole_number_of_seconds_is_refused() {
+    for bad in ["wait_seconds = \"300\"\n", "wait_seconds = 2.5\n", "wait_seconds = 0\n"] {
+        let f = PushFixture::new("true", bad, false);
+        let (c, _, e) = f.run(&["push", "epic/E-X"]);
+        assert!(c == 2 && e.contains("wait_seconds"), "{bad}: {e}");
+        assert_eq!(f.origin_has("epic/E-X"), None);
+    }
+}
+
+/// E-PUSHGATE.W1 e (the owner's ruling of 2026-12-08, replacing ruling 1): main is pushed over a merge whose
+/// tip carries any sign-off the gate accepts - a plain username one too, as when the owner merges by hand -
+/// and never over a merge whose tip has no sign-off or one the gate refuses.
+#[test]
+fn push_main_takes_a_plain_signed_merge_and_refuses_an_unsigned_or_refused_one() {
+    let f = PushFixture::new("true", "", false);
+    let r = &f.repo;
+    let epic = f.g(r, &["rev-parse", "epic/E-X"]);
+    f.g(r, &["notes", "--ref=mr", "add", "-m", r#"{"signer":"u","tier":"username","sig":null}"#, &epic]);
+    f.g(r, &["merge", "-q", "--no-ff", "--no-edit", "epic/E-X"]);
+    let (c, o, e) = f.run(&["push", "main"]);
+    assert!(c == 0 && o.starts_with("PUSHED branch=main"), "a plain-signed merge: {o}{e}");
+    assert_eq!(f.origin_has("main"), Some(f.g(r, &["rev-parse", "main"])));
+
+    let pushed = f.g(r, &["rev-parse", "main"]);
+    f.g(r, &["switch", "-q", "-c", "epic/E-Y"]);
+    std::fs::write(r.join("y"), "y\n").unwrap();
+    f.g(r, &["add", "y"]);
+    f.g(r, &["commit", "-qm", "y"]);
+    let y = f.g(r, &["rev-parse", "HEAD"]);
+    f.g(r, &["switch", "-q", "main"]);
+    f.g(r, &["merge", "-q", "--no-ff", "--no-edit", "epic/E-Y"]);
+    let (c, _, e) = f.run(&["push", "main"]);
+    assert!(c == 2 && e.contains("no mr note"), "an unsigned merge: {e}");
+    f.g(r, &["notes", "--ref=mr", "add", "-m", r#"{"signer":"u","tier":"username","sig":"FORGED"}"#, &y]);
+    let (c, _, e) = f.run(&["push", "main"]);
+    assert!(c == 2 && e.contains("no sign-off the gate accepts"), "a sign-off the gate refuses: {e}");
+    assert_eq!(f.origin_has("main"), Some(pushed), "main reached origin over an ungated merge");
 }
