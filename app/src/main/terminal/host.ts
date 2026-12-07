@@ -1,15 +1,14 @@
-// The app's terminal windows (E-APPSIGN.W4; the owner's ruling of 2026-11-29, decisions 7 and 8): each a
-// window of its own holding one shell - the owner's login shell on his login PATH - in a folder the main
-// part checked (an item's worktree from git worktree list, or the project's main folder). The pseudo-
-// terminal is held here, behind an injected spawn (the real one is node-pty, terminal/pty.ts; keel check
-// installs nothing native, so its tests inject one). Only a terminal window's main frame on the terminal
-// page may send keystrokes, a size or a link, and only to its own shell: the main window, which draws
-// workers' text, is never one of them. A button's hand-off line is typed into the shell, never followed
+// The app's terminal shells (E-APPSIGN.W4; E-APPBUILD.W7: each a view of its own inside the main window) - the
+// owner's login shell on his login PATH in a folder the main part checked (an item's worktree from git worktree
+// list, or the project's main folder). The pseudo-terminal is held here, behind an injected spawn (the real one is
+// node-pty, terminal/pty.ts; keel check installs nothing native, so its tests inject one). Only a terminal view's
+// main frame on the terminal page may send keystrokes, a size or a link, and only to its own shell: the main
+// window, which draws workers' text, is never one of them. A button's line is typed into the shell, never followed
 // by Return: it runs only when the owner presses it. Nothing here reads what the shell says.
 
 import { stat, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import type { Change } from '../../shared/contract.ts';
+import type { Change, Terminal } from '../../shared/contract.ts';
 import { TERM_COLS, TERM_EXIT, TERM_HIGH_WATER, TERM_INPUT_CAP, TERM_LOW_WATER, TERM_OUTPUT, TERM_ROWS } from '../../shared/terminal.ts';
 import { senderRefusal, type EventLike } from '../bridge.ts';
 import { childEnv } from '../env.ts';
@@ -30,13 +29,21 @@ export interface PtyLike {
 
 export type SpawnPty = (file: string, args: readonly string[], options: { cwd: string; env: Record<string, string>; cols: number; rows: number }) => PtyLike;
 
-/** A terminal window as the host sees it (Electron's BrowserWindow behind it). */
-export interface TermWindowLike {
+/** A terminal view as the host sees it (Electron's WebContentsView behind it). */
+export interface TermViewLike {
   readonly contentsId: number;
   isDestroyed(): boolean;
   send(channel: string, value: unknown): void;
   focus(): void;
+  /** Remove it from the window and destroy it (Close, or quitting). */
+  destroy(): void;
 }
+
+/** What kind of terminal a tab is: a shell the owner types in, or an Attach to a worker's claude session. */
+export type TermKind = 'shell' | 'attach';
+
+/** What `open` says: done with the tab, or why not. */
+export type OpenAnswer = Change & { tab?: number; reused?: boolean };
 
 export interface HostParts {
   spawn: SpawnPty;
@@ -44,10 +51,12 @@ export interface HostParts {
   shell: string;
   /** The shell's environment: his login PATH in it (shellEnv). */
   env: Record<string, string>;
-  /** A new terminal window, loading the terminal page; `closed` is called when it closes. */
-  makeWindow(title: string, closed: () => void): TermWindowLike;
-  /** The page(s) a terminal window may send from. */
+  /** A new view inside the main window, loading the terminal page; `closed` is called when it goes away. */
+  makeView(title: string, closed: () => void): TermViewLike;
+  /** The page(s) a terminal view may send from. */
   pages: readonly string[];
+  /** The view's terminal changed (opened, ended or closed): the window reads its tabs again. */
+  changed?: () => void;
   /** The unpackaged run's trace (log.ts): refused sends, shell starts and their outcome. */
   log?: Log;
 }
@@ -58,11 +67,17 @@ export const TYPED_LINE_CAP = 8000;
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 interface Session {
-  win: TermWindowLike;
+  view: TermViewLike;
+  kind: TermKind;
+  /** Attach and the worker, or Shell and the folder's last name (a second shell there numbered). */
+  label: string;
+  /** The worker an Attach is for, so a second Attach shows its tab and types nothing. */
+  worker: string | null;
   folder: string;
   typed: string | null;
   pty: PtyLike | null;
   ended: boolean;
+  opened: Date;
   /** Output sent to the page and not yet acknowledged as drawn. */
   unacked: number;
   paused: boolean;
@@ -103,6 +118,12 @@ function inBounds(n: unknown, b: { min: number; max: number }): n is number {
   return typeof n === 'number' && Number.isInteger(n) && n >= b.min && n <= b.max;
 }
 
+export interface OpenOptions {
+  kind?: TermKind;
+  /** The worker an Attach is for. */
+  worker?: string;
+}
+
 export class TerminalHost {
   private readonly parts: HostParts & { env: Record<string, string> };
   private readonly sessions = new Map<number, Session>();
@@ -116,37 +137,68 @@ export class TerminalHost {
     this.parts.env = env;
   }
 
-  /** How many terminal windows are open. */
+  /** How many terminal views are open. */
   count(): number {
     return this.sessions.size;
   }
 
+  /** The open shells and Attach sessions, in the order they opened. */
+  list(): Terminal[] {
+    return [...this.sessions.values()]
+      .sort((a, b) => a.opened.getTime() - b.opened.getTime() || a.view.contentsId - b.view.contentsId)
+      .map((s) => ({ tab: s.view.contentsId, kind: s.kind, label: s.label, ended: s.ended, opened: s.opened.toISOString() }));
+  }
+
+  /** The label a shell gets in its folder: Shell and the folder's last name, a second shell there numbered. */
+  private shellLabel(folder: string): string {
+    const base = `Shell ${path.basename(folder) || folder}`;
+    const same = [...this.sessions.values()].filter((s) => s.kind === 'shell' && s.folder === folder).length;
+    return same === 0 ? base : `${base} ${String(same + 1)}`;
+  }
+
   /**
-   * Open a terminal window in `folder` (checked here again). `typed`: a button's checked line, typed into
-   * the shell once it first speaks, never followed by Return (a router item's command too, E-APPLIVE.W3 and
-   * the owner's ruling of 2026-11-30): it runs when he presses Return. The shell starts on the page's first size.
+   * Open a terminal view in `folder` (checked here again). `typed`: a button's checked line, typed into the shell
+   * once it first speaks, never followed by Return (a router item's command too, E-APPLIVE.W3 and the owner's
+   * ruling of 2026-11-30): it runs when he presses Return. The shell starts on the page's first size. An Attach
+   * for a worker that already has a tab shows that tab and types nothing.
    */
-  async open(folder: string, typed: string | null = null): Promise<Change> {
+  async open(folder: string, typed: string | null = null, opts: OpenOptions = {}): Promise<OpenAnswer> {
+    const kind: TermKind = opts.kind ?? 'shell';
+    const worker = kind === 'attach' ? opts.worker ?? null : null;
+    if (worker !== null) {
+      const had = [...this.sessions.values()].find((s) => s.kind === 'attach' && s.worker === worker);
+      if (had !== undefined) {
+        this.log(`terminal ${had.view.contentsId}: ${worker} already has an Attach tab; showing it and typing nothing`);
+        return { done: true, tab: had.view.contentsId, reused: true };
+      }
+    }
     const why = await folderRefusal(folder);
     if (why !== null) return { done: false, why };
     if (typed !== null && (typed === '' || typed.length > TYPED_LINE_CAP || CONTROL.test(typed))) return { done: false, why: 'that line cannot be typed into a terminal (empty, too long, or a control character in it)' };
+    const label = kind === 'attach' ? `Attach${worker === null ? '' : ` ${worker}`}` : this.shellLabel(folder);
     let id = -1;
-    const win = this.parts.makeWindow(`Terminal — ${folder}`, () => this.closed(id));
-    id = win.contentsId;
-    this.sessions.set(id, { win, folder, typed, pty: null, ended: false, unacked: 0, paused: false });
-    this.log(`terminal ${id}: window opened in ${folder}${typed === null ? '' : ', a line to type'}; the shell starts on the page's first size`);
-    return { done: true };
+    let view: TermViewLike;
+    try {
+      view = this.parts.makeView(`Terminal — ${folder}`, () => this.closed(id));
+    } catch (e) {
+      return { done: false, why: `a terminal view could not be made: ${(e as Error).message}` };
+    }
+    id = view.contentsId;
+    this.sessions.set(id, { view, kind, label, worker, folder, typed, pty: null, ended: false, opened: new Date(), unacked: 0, paused: false });
+    this.log(`terminal ${id}: ${kind} view opened in ${folder}${typed === null ? '' : ', a line to type'}; the shell starts on the page's first size`);
+    this.parts.changed?.();
+    return { done: true, tab: id };
   }
 
-  /** The session `event` may act on: a terminal window's own main frame on the terminal page; else null. */
+  /** The session `event` may act on: a terminal view's own main frame on the terminal page; else null. */
   private sessionOf(event: EventLike, what: string): Session | null {
     const s = this.sessions.get(event.sender.id);
     const frame = event.senderFrame === null || event.senderFrame === undefined ? 'none' : `${String(event.senderFrame.url)}${event.senderFrame.parent === null ? '' : ' (a subframe)'}`;
-    if (s === undefined || s.win.isDestroyed()) {
-      this.log(`terminal: refused ${what} from contents ${event.sender.id}, frame ${frame}: not an open terminal window`);
+    if (s === undefined || s.view.isDestroyed()) {
+      this.log(`terminal: refused ${what} from contents ${event.sender.id}, frame ${frame}: not an open terminal view`);
       return null;
     }
-    const why = senderRefusal(event, { contentsId: s.win.contentsId, pages: this.parts.pages });
+    const why = senderRefusal(event, { contentsId: s.view.contentsId, pages: this.parts.pages });
     if (why !== null) this.log(`terminal: refused ${what} from contents ${event.sender.id}, frame ${frame}: ${why} (expected ${this.parts.pages.join(' or ')})`);
     return why === null ? s : null;
   }
@@ -171,7 +223,7 @@ export class TerminalHost {
     if (typeof value !== 'object' || value === null) return false;
     const { cols, rows } = value as { cols?: unknown; rows?: unknown };
     if (!inBounds(cols, TERM_COLS) || !inBounds(rows, TERM_ROWS)) {
-      this.log(`terminal ${s.win.contentsId}: refused size ${JSON.stringify(value)}`);
+      this.log(`terminal ${s.view.contentsId}: refused size ${JSON.stringify(value)}`);
       return false;
     }
     if (s.pty !== null) {
@@ -195,13 +247,13 @@ export class TerminalHost {
     if (s.paused && s.unacked < TERM_LOW_WATER && s.pty !== null && !s.ended) {
       s.paused = false;
       s.pty.resume();
-      this.log(`terminal ${s.win.contentsId}: resumed the shell`);
+      this.log(`terminal ${s.view.contentsId}: resumed the shell`);
     }
     return true;
   }
 
   /**
-   * The window's page loaded again (a reload, View > Reload): output in flight to the old page is never
+   * The view's page loaded again (a reload, View > Reload): output in flight to the old page is never
    * acknowledged, so the count starts again and a paused shell resumes (fix review's nit, host.ts:213).
    */
   pageLoaded(id: number): void {
@@ -222,18 +274,19 @@ export class TerminalHost {
 
   private startShell(s: Session, cols: number, rows: number): void {
     let pty: PtyLike;
-    this.log(`terminal ${s.win.contentsId}: first size ${cols}x${rows}; starting ${this.parts.shell} -l in ${s.folder}`);
+    this.log(`terminal ${s.view.contentsId}: first size ${cols}x${rows}; starting ${this.parts.shell} -l in ${s.folder}`);
     try {
       pty = this.parts.spawn(this.parts.shell, ['-l'], { cwd: s.folder, env: this.parts.env, cols, rows });
     } catch (e) {
-      this.log(`terminal ${s.win.contentsId}: the shell did not start: ${e instanceof Error ? e.message : String(e)}`);
+      this.log(`terminal ${s.view.contentsId}: the shell did not start: ${e instanceof Error ? e.message : String(e)}`);
       s.ended = true;
       this.send(s, TERM_OUTPUT, `\r\nKeel could not start ${this.parts.shell}: ${e instanceof Error ? e.message : String(e)}\r\n`);
       this.send(s, TERM_EXIT, null);
+      this.parts.changed?.();
       return;
     }
     s.pty = pty;
-    this.log(`terminal ${s.win.contentsId}: the shell started`);
+    this.log(`terminal ${s.view.contentsId}: the shell started`);
     let first = true;
     pty.onData((data) => {
       this.send(s, TERM_OUTPUT, data);
@@ -241,33 +294,54 @@ export class TerminalHost {
       if (!s.paused && s.unacked > TERM_HIGH_WATER) {
         s.paused = true;
         pty.pause();
-        this.log(`terminal ${s.win.contentsId}: paused the shell, ${s.unacked} characters not yet drawn`);
+        this.log(`terminal ${s.view.contentsId}: paused the shell, ${s.unacked} characters not yet drawn`);
       }
       if (first) {
         first = false;
-        this.log(`terminal ${s.win.contentsId}: the shell's first output (${data.length} characters)${s.typed === null ? '' : '; typing the line, no Return'}`);
+        this.log(`terminal ${s.view.contentsId}: the shell's first output (${data.length} characters)${s.typed === null ? '' : '; typing the line, no Return'}`);
         // Typed once the shell first speaks, so its line editor has it. Never Return, a router item's command
         // too (the owner's ruling of 2026-11-30, round 1 host.ts:252): the owner reads it and presses Return.
         if (s.typed !== null && !s.ended) pty.write(s.typed);
       }
     });
     pty.onExit((code) => {
-      this.log(`terminal ${s.win.contentsId}: the shell ended, exit ${String(code)}`);
+      this.log(`terminal ${s.view.contentsId}: the shell ended, exit ${String(code)}`);
       s.ended = true;
       this.send(s, TERM_EXIT, typeof code === 'number' ? code : null);
+      this.parts.changed?.();
     });
   }
 
   private send(s: Session, channel: string, value: unknown): void {
-    if (!s.win.isDestroyed()) s.win.send(channel, value);
+    if (!s.view.isDestroyed()) s.view.send(channel, value);
   }
 
-  /** A terminal window closed: its shell is hung up. */
-  closed(id: number): void {
+  /** A view moved the keyboard focus into its tab's contents; false when it has no live view. */
+  focus(tab: number): boolean {
+    const s = this.sessions.get(tab);
+    if (s === undefined || s.view.isDestroyed()) return false;
+    try {
+      s.view.focus();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** The owner's Close: its shell is hung up and its view destroyed. False when that tab is not open. */
+  close(tab: number): Change {
+    const existed = this.closed(tab);
+    if (!existed) return { done: false, why: 'that terminal is not open' };
+    this.parts.changed?.();
+    return { done: true };
+  }
+
+  /** A terminal view went away: its shell is hung up. True when it was open here. */
+  private closed(id: number): boolean {
     const s = this.sessions.get(id);
-    if (s === undefined) return;
+    if (s === undefined) return false;
     this.sessions.delete(id);
-    this.log(`terminal ${id}: window closed${s.pty !== null && !s.ended ? '; hanging up its shell' : ''}`);
+    this.log(`terminal ${id}: view closed${s.pty !== null && !s.ended ? '; hanging up its shell' : ''}`);
     if (s.pty !== null && !s.ended) {
       try {
         s.pty.kill('SIGHUP');
@@ -275,6 +349,12 @@ export class TerminalHost {
         // Already gone.
       }
     }
+    try {
+      if (!s.view.isDestroyed()) s.view.destroy();
+    } catch {
+      // gone
+    }
+    return true;
   }
 
   /** Quitting: every shell hung up. */

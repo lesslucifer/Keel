@@ -98,7 +98,7 @@ const HISTORY_RANGE_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_R
 const HISTORY_KIND_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_KINDS });
 const HISTORY_LIMIT_SLOT: Slot = Object.freeze({ kind: 'enum', values: HISTORY_LIMITS });
 
-export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.dock' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.hooks' | 'terminal.handoff' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox' | 'history.list' | 'history.item' | 'history.link' | 'workers.attach';
+export type RequestName = 'state.get' | 'projects.add' | 'projects.remove' | 'settings.choose' | 'settings.reset' | 'alert.test' | 'waiting.get' | 'item.open' | 'item.mark' | 'item.changed' | 'unit.get' | 'unit.changes' | 'run.sign' | 'run.waive' | 'run.waive-confirm' | 'run.accept' | 'run.merge' | 'run.push' | 'run.commit' | 'run.stop' | 'run.get' | 'terminal.open' | 'terminal.project' | 'terminal.hooks' | 'terminal.handoff' | 'terminal.get' | 'terminal.dock' | 'terminal.close' | 'terminal.focus' | 'link.open' | 'router.status' | 'router.start' | 'router.stop' | 'router.stop-outside' | 'live.act' | 'live.copy' | 'live.link' | 'router.messages' | 'live.message' | 'live.copy-message' | 'router.inbox' | 'history.list' | 'history.item' | 'history.link' | 'workers.attach';
 
 function frozenTable<V>(entries: Record<string, V>): Readonly<Record<string, V>> {
   return Object.freeze(Object.assign(Object.create(null) as Record<string, V>, entries));
@@ -140,9 +140,6 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'run.commit': frozenTable<Slot>({ item: ITEM_SLOT, message: TYPED_SLOT }),
   // Stop…: asks once, then interrupts the run's terminal as Ctrl-C would (the named run; the project's newest without one).
   'run.stop': frozenTable<Slot>({ project: PROJECT_SLOT, run: OPTIONAL_WHOLE }),
-  // E-RUNFIX.W5: the run panel's one request - the selected run's id and the rectangle its view fills; the main
-  // part clamps the rectangle, shows that run's view and hides the rest, and hides all for height 0.
-  'run.dock': frozenTable<Slot>({ run: WHOLE_SLOT, x: WHOLE_SLOT, y: WHOLE_SLOT, width: WHOLE_SLOT, height: WHOLE_SLOT }),
   // The runs as they stand: each one's line, folder, words so far and state.
   'run.get': frozenTable<Slot>({}),
   // E-APPSIGN.W4, the app's terminal: a window of its own, in the item's folder (git worktree list), the project's
@@ -154,6 +151,15 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'terminal.project': frozenTable<Slot>({ project: PROJECT_SLOT }),
   'terminal.hooks': frozenTable<Slot>({ project: PROJECT_SLOT }),
   'terminal.handoff': frozenTable<Slot>({ project: PROJECT_SLOT }),
+  // E-APPBUILD.W7 (DEC-101, DEC-87 amended): the bottom pane's terminals. terminal.get lists the open shells
+  // and Attach sessions (a tab, its kind, its label, whether it ended and when it opened; never a folder or a
+  // line); terminal.dock shows one tab's view in the room's whole-px rectangle (height 0 hides every view; it
+  // replaces run.dock); terminal.close closes a shell or Attach tab (never a run's); terminal.focus moves the
+  // keyboard focus into that tab's view.
+  'terminal.get': frozenTable<Slot>({}),
+  'terminal.dock': frozenTable<Slot>({ tab: WHOLE_SLOT, x: WHOLE_SLOT, y: WHOLE_SLOT, width: WHOLE_SLOT, height: WHOLE_SLOT }),
+  'terminal.close': frozenTable<Slot>({ tab: WHOLE_SLOT }),
+  'terminal.focus': frozenTable<Slot>({ tab: WHOLE_SLOT }),
   // A link the owner clicked in the app's text: http(s) after a dialog shows its full address, the app's own pages, else nothing.
   'link.open': frozenTable<Slot>({ link: LINK_SLOT }),
   // E-APPLIVE.W2, the app's router (screen 6's Router card): its state (the run file read, the host asked,
@@ -195,7 +201,7 @@ export const REQUESTS: Readonly<Record<RequestName, Readonly<Record<string, Slot
   'workers.attach': frozenTable<Slot>({ project: PROJECT_SLOT, name: WORKER_SLOT }),
 }) as Readonly<Record<RequestName, Readonly<Record<string, Slot>>>>;
 
-export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed';
+export type PushEvent = 'state.changed' | 'waiting.changed' | 'run.changed' | 'terminal.changed';
 
 /** The push events, each with its payload's shape in words. W7 listed state.changed; W5 adds waiting.changed. */
 export const PUSH_EVENTS: Readonly<Record<PushEvent, 'none'>> = frozenTable({
@@ -205,6 +211,8 @@ export const PUSH_EVENTS: Readonly<Record<PushEvent, 'none'>> = frozenTable({
   'waiting.changed': 'none',
   // E-APPSIGN.W3: a run started, said more, or ended: the window calls run.get again.
   'run.changed': 'none',
+  // E-APPBUILD.W7: a shell or Attach tab opened, ended or closed: the window calls terminal.get again.
+  'terminal.changed': 'none',
 }) as Readonly<Record<PushEvent, 'none'>>;
 
 /** What travels on the push channel. */
@@ -531,12 +539,15 @@ export interface Replies {
   'run.push': Change;
   'run.commit': Change;
   'run.stop': Change;
-  'run.dock': Change;
   'run.get': Runs;
   'terminal.open': Change;
   'terminal.project': Change;
   'terminal.hooks': Change;
   'terminal.handoff': Change;
+  'terminal.get': Terminals;
+  'terminal.dock': Change;
+  'terminal.close': Change;
+  'terminal.focus': Change;
   'link.open': Change;
   'router.status': RouterInfo;
   'router.start': Change;
@@ -678,6 +689,29 @@ export interface Run {
 /** run.get's value: the listed project's run (its newest), if any. */
 export interface Runs {
   runs: Run[];
+}
+
+// ---- The bottom pane's terminals (E-APPBUILD.W7) ----
+
+/**
+ * One open terminal of the bottom pane that the main part holds: a shell or an Attach, its own view inside the
+ * main window over its own pty. Its number is the tab's, and its view's contents id; the window never learns a
+ * folder or a line (DEC-87).
+ */
+export interface Terminal {
+  tab: number;
+  kind: 'shell' | 'attach';
+  /** Shell and the folder's last name (a second shell there numbered), or Attach and the worker. */
+  label: string;
+  /** Its program ended: its view keeps its last words until Close. */
+  ended: boolean;
+  /** When it opened (ISO 8601), for the tabs' order. */
+  opened: string;
+}
+
+/** terminal.get's value: the open shells and Attach sessions, in the order they opened. */
+export interface Terminals {
+  terminals: Terminal[];
 }
 
 // ---- Screen 3, one work unit (E-APPSIGN.W2) ----

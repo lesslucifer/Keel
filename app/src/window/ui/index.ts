@@ -19,3 +19,4 @@ export { Notices } from './Notices.tsx';
 export { Popup } from './Popup.tsx';
 export { ActionRow } from './ActionRow.tsx';
 export { ItemDetail } from './ItemDetail.tsx';
+export { TerminalTabs } from './TerminalTabs.tsx';

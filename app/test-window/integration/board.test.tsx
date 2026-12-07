@@ -685,7 +685,7 @@ test('E-APPBUNDLE.W5: a project git does not gate shows "not gated: hooks not in
   expect(within(row).getByText(/keel hooks install typed, and --force added where another tool's hooks are in the way/)).toBeInTheDocument();
   await user.click(within(row).getByRole('button', { name: 'Open the terminal…' }));
   expect(stub.asks.filter((a) => a.name === 'terminal.hooks')).toEqual([{ name: 'terminal.hooks', args: { project: 'p0a1b2c3d' } }]);
-  expect(await within(row).findByText(/^Opened Keel's terminal with keel hooks install typed \(with --force where another tool's hooks are in the way/)).toBeInTheDocument();
+  expect(await within(row).findByText(/^Opened a shell tab with keel hooks install typed \(with --force where another tool's hooks are in the way/)).toBeInTheDocument();
   unmount();
   show(stubFor(gated).bridge);
   await within(pane('Left pane')).findByRole('heading', { name: 'keel' });

@@ -9,7 +9,7 @@
 
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { TOOL_NAMES, type AlertOutcome, type HistoryItem, type HistoryKind, type HistoryList, type HistoryRange, type AppState, type Change, type InboxMark, type Item, type LoginPathState, type MessageAnswer, type OwnerMessage, type PushEvent, type RouterInfo, type RunKind, type Runs, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
+import { TOOL_NAMES, type AlertOutcome, type HistoryItem, type HistoryKind, type HistoryList, type HistoryRange, type AppState, type Change, type InboxMark, type Item, type LoginPathState, type MessageAnswer, type OwnerMessage, type PushEvent, type RouterInfo, type RunKind, type Runs, type Terminals, type Tool, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { Handlers } from './bridge.ts';
 import { loadSettings, chooseTool, resetTool } from './settings.ts';
 import { loadProjects, saveProject, removeProject, fullWhy, MAX_PROJECTS } from './projects.ts';
@@ -70,10 +70,16 @@ export interface Parts {
   run(kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }): Promise<Change>;
   /** W3: Stop… the run's terminal after one confirm (the named run, else the project's newest). */
   stop(project: string, run?: string): Promise<Change>;
-  /** E-RUNFIX.W5: show the run's view in the panel's clamped rectangle (height 0 folds it); false when it is not open. */
-  dock(run: number, rect: { x: number; y: number; width: number; height: number }): Promise<Change> | Change;
   /** W3: the runs as they stand. */
   runs(): Runs;
+  /** E-APPBUILD.W7: the bottom pane's open shells and Attach sessions (terminal.get). */
+  terminals(): Terminals;
+  /** W7: show one tab's view in the pane's whole-px rectangle; height 0 hides every view. */
+  terminalDock(tab: number, rect: { x: number; y: number; width: number; height: number }): Change | Promise<Change>;
+  /** W7: Close on a shell or Attach tab; a run's tab is refused. */
+  terminalClose(tab: number): Change | Promise<Change>;
+  /** W7: move the keyboard focus into that tab's view. */
+  terminalFocus(tab: number): Change | Promise<Change>;
   /** E-APPSIGN.W4: open the app's terminal window in the item's folder (an item `view` lists). */
   terminal(item: Item, view: View): Promise<Change>;
   /** W4: open the app's terminal window in the listed project's main folder. */
@@ -368,10 +374,14 @@ export function makeHandlers(parts: Parts): Handlers {
     'run.push': (args) => runOn('push', args),
     'run.commit': (args) => runOn('commit', args),
     'run.stop': (args) => dialogs(() => parts.stop(args.project as string, args.run)),
-    // E-RUNFIX.W5: the panel's one request; the five whole slots become the run's id and its rectangle.
-    'run.dock': (args) => parts.dock(Number(args.run), { x: Number(args.x), y: Number(args.y), width: Number(args.width), height: Number(args.height) }),
     // Not queued: the runs are held in memory.
     'run.get': () => parts.runs(),
+
+    // E-APPBUILD.W7, the bottom pane's terminals: the tabs in memory, the dock's one view, a close and a focus.
+    'terminal.get': () => parts.terminals(),
+    'terminal.dock': (args) => parts.terminalDock(Number(args.tab), { x: Number(args.x), y: Number(args.y), width: Number(args.width), height: Number(args.height) }),
+    'terminal.close': (args) => parts.terminalClose(Number(args.tab)),
+    'terminal.focus': (args) => parts.terminalFocus(Number(args.tab)),
 
     // E-APPSIGN.W4, the app's terminal and links: the window names an item or a project; the main part finds the folder.
     'terminal.open': async (args): Promise<Change> => {

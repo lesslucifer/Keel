@@ -2,7 +2,7 @@
 // from. Each state has the contract's shapes (test-window/unit/fixtures.test.ts) and paths shaped like
 // a real Mac's. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
-import type { AppState, GitFacts, HistoryItem, HistoryRow, Item, RouterInfo, Run, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
+import type { AppState, GitFacts, HistoryItem, HistoryRow, Item, RouterInfo, Run, Terminal, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
 import { itemRunCode, runCode } from '../../shared/run.ts';
 import { WINDOW_BUILD } from '../build.ts';
 import { countsOf, itemId, itemsOf } from '../../shared/items.ts';
@@ -54,8 +54,43 @@ const with_ = (change: (s: AppState) => void): AppState => {
 
 // ---- The waiting view (waiting.get): named views the tests draw from; each scenario carries one. ----
 
-export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty', 'notices-many', 'notices-empty', 'popup-epic', 'popup-sign', 'popup-failed', 'popup-waived', 'popup-commit', 'popup-line', 'popup-running', 'popup-gone', 'popup-broken', 'popup-question', 'popup-long'] as const);
+export const VIEW_NAMES = Object.freeze(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty', 'notices-many', 'notices-empty', 'popup-epic', 'popup-sign', 'popup-failed', 'popup-waived', 'popup-commit', 'popup-line', 'popup-running', 'popup-gone', 'popup-broken', 'popup-question', 'popup-long', 'terminals', 'terminals-empty', 'terminals-long'] as const);
 export type ViewName = (typeof VIEW_NAMES)[number];
+
+/** E-APPBUILD.W7: the bottom pane's fixture - its shells and Attach sessions (terminal.get) and its runs (run.get). */
+export interface TerminalFixture {
+  terminals: Terminal[];
+  runs: Run[];
+}
+
+const SAND_RUN: Run = {
+  id: '501',
+  project: 'p0a1b2c3d',
+  item: 'E-SANDTRIM.W2',
+  branch: 'wu/E-SANDTRIM/w2-trim',
+  kind: 'sign',
+  line: 'keel mr confirm wu 0f1e2d3c4b5a --as vuluu',
+  folder: '/Users/you/code/keel',
+  startedAt: '2026-12-07T09:09:00+07:00',
+  endedAt: null,
+  state: 'running',
+  code: null,
+  output: 'keel verify-dod…\n',
+  cut: false,
+  note: '',
+  needsInput: false,
+  view: true,
+};
+const SHELL_TAB: Terminal = { tab: 601, kind: 'shell', label: 'Shell keel', ended: false, opened: '2026-12-07T09:10:00+07:00' };
+const ATTACH_TAB: Terminal = { tab: 602, kind: 'attach', label: 'Attach Keel-SAND-trim', ended: false, opened: '2026-12-07T09:11:00+07:00' };
+const LONG_WORKER = 'Keel-SAND-trim-and-the-design-system-and-window-parts-rework-with-a-very-long-name';
+
+/** The three terminal views of the browser mode (?view=): three kinds in order, none, and a long name that wraps. */
+export const TERMINAL_VIEWS: Readonly<Record<'terminals' | 'terminals-empty' | 'terminals-long', TerminalFixture>> = Object.freeze({
+  terminals: { terminals: [SHELL_TAB, ATTACH_TAB], runs: [SAND_RUN] },
+  'terminals-empty': { terminals: [], runs: [] },
+  'terminals-long': { terminals: [SHELL_TAB, { ...ATTACH_TAB, tab: 603, label: `Attach ${LONG_WORKER}` }], runs: [{ ...SAND_RUN, item: LONG_WORKER }] },
+});
 
 const RUN = 'keel-1c.20261122-083000.4242';
 const EPIC_TIP = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
@@ -631,6 +666,10 @@ export const VIEWS: Readonly<Record<ViewName, View>> = Object.freeze({
   'popup-broken': popupView('e-popup-bad'),
   'popup-question': popupView('e-popup-q'),
   'popup-long': popupView('e-popup-long'),
+  // W7: the bottom pane's own fixture; the view is the live one (the tabs come from TERMINAL_VIEWS).
+  terminals: viewWith((v) => v),
+  'terminals-empty': viewWith((v) => v),
+  'terminals-long': viewWith((v) => v),
 });
 
 /** The view a ?view= value names, or null for the scenario's own. */

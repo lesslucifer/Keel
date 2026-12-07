@@ -56,10 +56,10 @@
     <tr><td><code>Popup</code></td><td>T1</td><td>W6</td><td><code>popupShell</code></td><td>open, closed, Escape closes, press outside closes, focus kept inside, focus returned, long value scrolls</td></tr>
     <tr><td><code>ItemDetail</code></td><td>T3</td><td>W6</td><td><code>buildItemDetail</code></td><td>epic, work unit, step, alert, gone item, with worker, no worker, with a problem, waiver steps, running, ran, history reading, history not read, off, long value wraps</td></tr>
     <tr><td><code>NoticeDetail</code></td><td>T3</td><td>W6</td><td>không dựng (W6, câu 3: bấm thẻ mở popup của mục)</td><td>question, notice, link, no link</td></tr>
-    <tr><td><code>TerminalTabs</code></td><td>T3</td><td>W7</td><td><code>renderBottom</code></td><td>tabs, add, active tab, run in progress with Stop, folded, pinned, typed line</td></tr>
+    <tr><td><code>TerminalTabs</code></td><td>T3</td><td>W7</td><td><code>renderBottom</code></td><td>tabs, no terminal, shown tab, running with Stop, ended, folded, pinned, covered, browser mode, problem, off, long value wraps</td></tr>
   </tbody>
 </table>
-<p data-c="modules-note">Mọi hàm trong mockup thuộc đúng một module, trừ 18 hàm không dựng (công tắc ngày đêm, chế độ xem, trang part và trạng thái của mockup; thay bằng browser mode và shots). Bảng đầy đủ, từng hàm và lý do, ở tệp dữ liệu; <code>app/test/integration/modules-table.test.ts</code> giữ bảng khớp với mockup.</p>
+<p data-c="modules-note">Mọi hàm trong mockup thuộc đúng một module, trừ 18 hàm không dựng (công tắc ngày đêm, chế độ xem, trang part và trạng thái của mockup; thay bằng browser mode và shots). W7 chốt: dải typed-line của renderBottom không dựng, vì dòng chữ được gõ thẳng vào shell (DEC-87). Bảng đầy đủ, từng hàm và lý do, ở tệp dữ liệu; <code>app/test/integration/modules-table.test.ts</code> giữ bảng khớp với mockup.</p>
 
 <h2 id="decide">Anh quyết</h2>
 <table data-c="decide">

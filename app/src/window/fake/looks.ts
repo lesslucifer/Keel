@@ -6,7 +6,7 @@
 import type { RouterName, ScenarioName, ViewName } from './fixtures.ts';
 
 /** The regions Board.tsx marks with data-look. */
-export const REGIONS = Object.freeze(['left', 'project', 'router', 'cards', 'middle', 'notices'] as const);
+export const REGIONS = Object.freeze(['left', 'project', 'router', 'cards', 'middle', 'notices', 'terminals'] as const);
 export type Region = (typeof REGIONS)[number];
 
 /** Where a region is, in words, for the banner. */
@@ -17,6 +17,7 @@ export const REGION_WORDS: Readonly<Record<Region, string>> = Object.freeze({
   cards: 'the cards in the left pane',
   middle: 'the middle',
   notices: 'the notices in the right pane',
+  terminals: 'the bottom pane',
 });
 
 export interface Look {
@@ -78,6 +79,9 @@ export const VIEW_LOOKS: Readonly<Record<ViewName | 'own', Look>> = Object.freez
   'popup-broken': { text: 'The popup of a row the app cannot read: Item · its id, its problem in words, no action.', where: 'middle' },
   'popup-question': { text: "The popup of a question: its prompt, Yes and No, the Answer box with Send when typed, and the delivery line.", where: 'middle' },
   'popup-long': { text: 'The popup of a long work unit: its name, description, link and badge wrap; opening History shows the timeline cut line; the body scrolls.', where: 'middle' },
+  terminals: { text: 'The bottom pane holds three tabs in the order they opened: Sign off E-SANDTRIM.W2 marked Running, Shell keel and Attach Keel-SAND-trim; the shown run has Stop…; the room says the app draws it here (browser mode).', where: 'terminals' },
+  'terminals-empty': { text: "The bottom pane says No terminal open. with New terminal; press it and a Shell keel tab opens.", where: 'terminals' },
+  'terminals-long': { text: 'A long worker and item name wrap inside their tabs; the bar grows a line and the room takes what is left; nothing is cut.', where: 'terminals' },
 });
 
 export const SCHEME_LOOKS = Object.freeze({

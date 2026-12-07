@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { APP_PAGE, CSP, csp, pages, withCsp, devServerOf, webPreferences, windowOptions, mayNavigate, openWindow, mayAttachWebview, permissionRequest, permissionCheck, quitWhenAllClosed, onActivate, windowLife } from '../../src/main/window-options.ts';
+import { APP_PAGE, CSP, csp, pages, withCsp, devServerOf, webPreferences, windowOptions, mayNavigate, openWindow, mayAttachWebview, permissionRequest, permissionCheck, quitWhenAllClosed, onActivate, onMainClosed, windowLife } from '../../src/main/window-options.ts';
 
 test('webPreferences pin every security value of Electron\'s checklist', () => {
   assert.deepEqual(webPreferences('/app/.vite/build/preload.cjs'), {
@@ -106,6 +106,26 @@ test('a window whose crashed renderer a reload brought back is shown, never repl
   const early = windowLife();
   early.gone();
   assert.equal(onActivate({ windowOpen: true, ...early.state() }), 'replace');
+});
+
+test('a closed or replaced main window hangs up its terminals, and only the window it still held empties the slot (fix round 1, index.ts:227)', () => {
+  const listeners: Array<() => void> = [];
+  const win = { on: (_event: 'closed', listener: () => void) => void listeners.push(listener) };
+  const calls: string[] = [];
+  let current = true;
+  onMainClosed(win, {
+    current: () => current,
+    clearMain: () => void calls.push('clear'),
+    terminalsGone: () => void calls.push('terminals'),
+  });
+  assert.equal(listeners.length, 1);
+  (listeners[0] as () => void)();
+  assert.deepEqual(calls, ['clear', 'terminals']);
+  // The replace path cleared the slot before destroying the crashed window: its terminals still go.
+  calls.length = 0;
+  current = false;
+  (listeners[0] as () => void)();
+  assert.deepEqual(calls, ['terminals']);
 });
 
 test('Forge\'s dev URL is taken only when not packaged, as the page URL the window reports (with its root slash)', () => {

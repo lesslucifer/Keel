@@ -27,6 +27,8 @@ export interface ButtonProps {
   icon?: ReactNode;
   /** The picture alone: the label stays as the accessible name. Without an icon the label is drawn. */
   iconOnly?: boolean;
+  /** A long label wraps inside the button instead of widening it (a terminal tab's name). */
+  wrap?: boolean;
 }
 
 /** Whole class strings: the box is the same in every state, only the fill and the size change. */
@@ -42,7 +44,7 @@ const SIZE = {
   smallRound: 'h-control w-control px-0 py-0 text-legal',
 } as const;
 
-export function Button({ label, onPress, off = false, busy = false, pressed, expanded, solid = false, small = false, icon, iconOnly = false }: ButtonProps) {
+export function Button({ label, onPress, off = false, busy = false, pressed, expanded, solid = false, small = false, icon, iconOnly = false, wrap = false }: ButtonProps) {
   const fill = solid ? FILL.solid : pressed === true ? FILL.held : FILL.plain;
   // Icon only needs an icon: with none the label is drawn, so the button is never empty.
   const pictureOnly = iconOnly && icon !== undefined && icon !== null;
@@ -55,7 +57,7 @@ export function Button({ label, onPress, off = false, busy = false, pressed, exp
       aria-expanded={expanded}
       aria-busy={busy || undefined}
       onClick={busy ? undefined : onPress}
-      className={`inline-flex max-w-full shrink-0 cursor-pointer items-center justify-center gap-half rounded-pill border font-ui text-left focus-visible:outline focus-visible:outline-primary disabled:opacity-disabled ${busy ? 'opacity-disabled' : ''} ${size} ${fill}`}
+      className={`inline-flex max-w-full ${wrap ? 'min-w-0 break-words whitespace-normal' : 'shrink-0'} cursor-pointer items-center justify-center gap-half rounded-pill border font-ui text-left focus-visible:outline focus-visible:outline-primary disabled:opacity-disabled ${busy ? 'opacity-disabled' : ''} ${size} ${fill}`}
     >
       {icon !== undefined && icon !== null ? (
         <span aria-hidden="true" className="inline-flex shrink-0 items-center">

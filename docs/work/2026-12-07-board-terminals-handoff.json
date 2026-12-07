@@ -1,0 +1,6 @@
+[
+  {
+    "path": "app/src/window/ui/Button.tsx",
+    "why": "E-APPBUILD.W7: a terminal tab's long name wraps inside the Button (a wrap prop), so the pane's bar grows a line instead of cutting it; Button's own design is as W2 built it."
+  }
+]

@@ -120,7 +120,7 @@ function viewProblems(v: View): string[] {
 }
 
 test('the views are exactly the ones the fixtures name, and each passes the contract\'s shapes', () => {
-  expect([...VIEW_NAMES]).toEqual(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty', 'notices-many', 'notices-empty', 'popup-epic', 'popup-sign', 'popup-failed', 'popup-waived', 'popup-commit', 'popup-line', 'popup-running', 'popup-gone', 'popup-broken', 'popup-question', 'popup-long']);
+  expect([...VIEW_NAMES]).toEqual(['live', 'every-kind', 'nothing-waits', 'no-run', 'not-heard', 'after-restart', 'focus', 'items', 'items-catching-up', 'empty-store', 'focus-item', 'graph', 'graph-long', 'graph-empty', 'notices-many', 'notices-empty', 'popup-epic', 'popup-sign', 'popup-failed', 'popup-waived', 'popup-commit', 'popup-line', 'popup-running', 'popup-gone', 'popup-broken', 'popup-question', 'popup-long', 'terminals', 'terminals-empty', 'terminals-long']);
   expect(Object.keys(VIEWS).sort()).toEqual([...VIEW_NAMES].sort());
   for (const name of VIEW_NAMES) expect(viewProblems(VIEWS[name]), name).toEqual([]);
 });
