@@ -646,17 +646,18 @@ pub(crate) fn ref_guard(repo: &Path, cfg: &Config, input: &str) -> Result<i32, S
             old
         };
         let Some(source) = notes::ff_sources(cfg, name) else { continue };
-        let tips = git(repo, &["for-each-ref", "--format=%(objectname)", &source], &[])?;
-        if tips.is_empty() {
-            continue;
-        }
-        let mut args: Vec<&str> = vec!["rev-list"];
-        args.extend(tips.lines());
-        let not_old = format!("^{old}");
-        args.push(&not_old);
-        let on_sources: std::collections::HashSet<String> = git(repo, &args, &[])?.lines().map(String::from).collect();
+        // The move's own first-parent line, then one ref lookup per commit: the cost is the move's size,
+        // never the sources' unmerged history (epic review round 1).
         let line = git(repo, &["rev-list", "--first-parent", &format!("{old}..{new}")], &[])?;
-        if let Some(c) = line.lines().find(|c| on_sources.contains(*c)) {
+        let on_source = |c: &str| git(repo, &["for-each-ref", "--count=1", "--format=%(refname)", "--contains", c, &source], &[]).map(|r| !r.is_empty());
+        let mut found = None;
+        for c in line.lines() {
+            if on_source(c)? {
+                found = Some(c);
+                break;
+            }
+        }
+        if let Some(c) = found {
             eprintln!(
                 "keel: refused - {name} would take {} straight from a {source}* branch, past its merge gate (a fast-forward, reset or branch -f)
   fix -> git merge --no-ff <branch>   (the merge runs the gate)",
