@@ -102,7 +102,6 @@ set -eu
 for v in $(env | sed -n 's/^\(GIT_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "$v"; done
 export LC_ALL=C
 umask 077
-HERE=$(cd "$(dirname "$0")" && pwd -P)
 nl='
 '
 die() { echo "router-app: $*" >&2; exit 2; }
@@ -578,7 +577,7 @@ inbox_wait() {
   case "$HOME/" in */../*|*/./*|*//*) die "HOME must be a plain absolute path: $HOME" ;; esac
   HOME=${HOME%/}
   inbox_uid=$(id -u)
-  common=$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir) || fail "not inside a git checkout: $HERE"
+  common=$(git -C "$PWD" rev-parse --path-format=absolute --git-common-dir) || fail "not inside a git checkout: $PWD"
   root=$(cd "$(dirname "$common")" && pwd -P) || fail "cannot read the main checkout"
   if command -v shasum >/dev/null 2>&1; then key=$(printf '%s' "$root" | shasum -a 256); else key=$(printf '%s' "$root" | sha256sum); fi
   key=$(printf '%s' "$key" | cut -c1-12)
@@ -628,8 +627,8 @@ fi
 
 # The store's place, found from git (from any worktree): the main checkout's .router/app.
 store_place() {
-  common=$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir) \
-    || fail "not inside a git checkout: $HERE"
+  common=$(git -C "$PWD" rev-parse --path-format=absolute --git-common-dir) \
+    || fail "not inside a git checkout: $PWD"
   ROOT=$(dirname "$common")
   APP=$ROOT/.router/app
   DB=$APP/store.db
@@ -724,7 +723,7 @@ open_draft() {
   exec 3< "$DRAFT" || die "cannot open $DRAFT"
   # the open file must be the checked path (GNU stat first; BSD stat refuses -c)
   path_ino=$(stat -c %i "$DRAFT" 2>/dev/null || stat -f %i "$DRAFT") || fail "cannot stat $DRAFT"
-  fd=$(stat -L -c '%i %h %s' /dev/fd/3 2>/dev/null || stat -L -f '%i %l %z' /dev/fd/3) || fail "cannot stat the open draft"
+  fd=$(stat -L -c '%i %h %s' - <&3 2>/dev/null || stat -L -f '%i %l %z' <&3) || fail "cannot stat the open draft"
   [ ! -L "$DRAFT" ] && [ "${fd%% *}" = "$path_ino" ] || die "$DRAFT changed while it was opened; refused"
   rest=${fd#* }
   [ "${rest%% *}" = 1 ] || die "$DRAFT has more than one link; refused"

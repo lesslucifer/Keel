@@ -51,7 +51,7 @@ areas:
           choose one. A data file whose id or page the app cannot use (empty, or a control character), or whose path
           holds a control character, gives no role alone; every other file keeps its own. Mark sent moves a plan or a question under Sent, kept across a restart, until its source
           moves it on. While the router is not heard (15 minutes with no line) its items are hidden and a line says so;
-          a router restart drops its values. The app writes nothing into a project. E-APPLIVE.W3: while the router's
+          a router restart drops its values. The app writes nothing into a project except what Add project's confirmed `keel init` and `keel hooks install` write (UC-APP-13). E-APPLIVE.W3: while the router's
           store holds an item, Items (UC-APP-8) takes Waits on you's place in the top bar; with none (the sync mark
           alone included), Waits on you shows as here. Tests: app/test/unit/items.test.ts;
           app/test/integration/items-flow.test.ts, open.test.ts, doc-roles.test.ts, sent.test.ts, e2e-world.test.ts; the window's
@@ -97,7 +97,7 @@ areas:
           target's committed .keel/mr-allowed (he chooses when it lists several), the report: a work unit's result
           page at the tip as keel doc-roles reads it, an epic's in its folder's docs/.archive (he chooses when there
           are several). It builds the line (keel mr confirm wu|epic <tip> --as <id> [--target <epic>] --report <page>
-          [--waive-review <reason> [--confirm-waiver <code>] | --accept-waiver <code>], or git merge --no-ff --no-edit
+          [--waive-review <reason> [--confirm-waiver <code>] | --accept-waiver [<code>]], or git merge --no-ff --no-edit
           <branch>), shows the folder and the full line in a macOS dialog, checks again after his confirm, and runs it
           with no shell, no timeout and no input, one run per item (different items side by side, even in one folder). keel's or git's words show under the item as
           they arrive, with the time it has run and how it ended; Stop… asks once, then interrupts it as Ctrl-C would,
@@ -391,3 +391,22 @@ areas:
         failure: >-
           A control that acts on a main part of another build; a mismatch that runs anything or sends a message; a
           matching or unknown build that blocks.
+      - id: UC-APP-13
+        title: "Add project sets the clone up: the app runs keel after you confirm, and never replaces another tool's hooks"
+        trigger: >-
+          You add a folder as a project in the app, or add it again after the owner's choice.
+        expected: >-
+          The app asks keel, not itself: no committed policy and the folder is a git repo: a native dialog asks, then
+          `keel init` runs and the project is not added yet; a policy in the tree but uncommitted: the app says to commit
+          it first; a committed policy that pins a newer Keel: the line keel prints (both versions and the upgrade
+          command) is shown and nothing else runs; hooks that are not Keel's: a dialog asks, then `keel hooks install`
+          runs, never with `-f` or `--force`; a refusal is shown word for word, the project is still added, its row
+          reads "not gated: hooks not installed" and a button opens a terminal with `keel hooks install --force` typed
+          and not run (request `terminal.hooks`, taking only a project id). Pressing add twice runs nothing twice. With
+          no usable keel the project is added with a warning and nothing is asked. The keel the app runs is, in order,
+          the path in Settings, the Keel folder's `bin/keel`, `~/.keel/bin/keel`, `PATH`. Tests:
+          `app/test/integration/setup.test.ts`, `handlers.test.ts`, `app/test/unit/projects.test.ts`,
+          `app/test-window/integration/projects.test.tsx`.
+        failure: >-
+          A file written into a project without a confirmation; another tool's hooks replaced; a pinned-newer project
+          that runs init or hooks install; a refusal that hides the project or loses keel's words.

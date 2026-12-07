@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { chmodSync, closeSync, mkdirSync, openSync, readFileSync, rmSync } from 'node:fs';
 import net from 'node:net';
 import { NO_ROUTER } from '../../shared/live.ts';
-import { routerArgs, routerEnv, routerFiles, socketPath } from './args.ts';
+import { routerArgs, routerEnv, routerFiles, socketPath, type KeelParts } from './args.ts';
 import type { HostConfig, StatusReply } from './host.ts';
 import { dropLock, liveRun, pidAlive, psStartAsync, readRunFile, takeLock, type Endpoint, type RunFile, type StartOf } from './run-file.ts';
 
@@ -23,6 +23,8 @@ export interface StartOptions {
   hostEnv?: Record<string, string>;
   listen?: 'unix' | 'tcp';
   name?: string;
+  /** E-APPBUNDLE.W5: the Keel folder the router loads its plugin, settings and persona from, and whose keel leads its PATH. */
+  keel?: KeelParts;
   stopWaitMs?: number;
   killWaitMs?: number;
   outCap?: number;
@@ -91,7 +93,7 @@ export async function startRouter(o: StartOptions): Promise<StartResult> {
     rmSync(files.run, { force: true });
     rmSync(files.exit, { force: true });
     const cfg: HostConfig = {
-      folder: o.folder, checkout: o.checkout, claudePath: o.claudePath, args: routerArgs(o.name), listen,
+      folder: o.folder, checkout: o.checkout, claudePath: o.claudePath, args: routerArgs(o.name, o.keel), listen,
       ...(o.stopWaitMs !== undefined ? { stopWaitMs: o.stopWaitMs } : {}),
       ...(o.killWaitMs !== undefined ? { killWaitMs: o.killWaitMs } : {}),
       ...(o.outCap !== undefined ? { outCap: o.outCap } : {}),
@@ -103,7 +105,7 @@ export async function startRouter(o: StartOptions): Promise<StartResult> {
     try {
       const child = spawn(program, [...pre, JSON.stringify(cfg)], {
         cwd: o.folder,
-        env: { ...routerEnv(o.env), ...(o.hostEnv ?? {}) },
+        env: { ...routerEnv(o.env, o.keel), ...(o.hostEnv ?? {}) },
         detached: true,
         stdio: ['ignore', log, log],
       });

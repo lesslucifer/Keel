@@ -84,19 +84,18 @@ Claude Code 2.1.288: a plan-mode worker changed nothing and reported by
 `SendMessage`; the hold is the model obeying plan mode, the harness's own block
 was not exercised). A spawn option may only narrow the committed mode, and
 nothing else is accepted (never `bypassPermissions`, `dontAsk` or `default`). Grants travel on the launcher's command line only,
-never in the settings the router shares, so they never reach the router. `keel
-init` ships no launcher: a project commits its own and its project-router skill
-names it (`<launcher>` below). `ROOT` = the checkout holding the launcher; its
+never in the settings the router shares, so they never reach the router. The launcher is `keel router worker` (`<launcher>` below), run from the Keel
+folder, so a project commits none. `ROOT` = the router's checkout (git's toplevel of the working directory); its
 `.router/` is git-ignored and durable (`briefs/`, `runs/`, `rulings.md`), unlike
 `/tmp`.
 
-Prerequisites: the router runs in the checkout that holds the launcher (an
-enforced whitelist allows only its relative path) and under a name, which every
+Prerequisites: the router runs in the project's main checkout and calls the
+launcher as `keel router worker` (the Keel folder's script) and under a name, which every
 brief gives as the report's addressee; `claude` where the launcher expects it;
 the target worktree is a registered `git worktree` other than the router's own
 checkout and the main checkout (the launcher refuses both), in a directory
-Claude Code trusts (pitfall 3); the target's branch carries the worker persona
-(`.claude/agents/worker.md`, pitfall 2).
+Claude Code trusts (pitfall 3); the worker's persona and plugin come from the
+Keel folder (`--agents`, `--plugin-dir`), never from the worktree.
 
 - **Brief**: you write it yourself (`Write`) to `<ROOT>/.router/briefs/<name>.md`
   (regular file, no symlink). A brief is dispatch mechanics, like an `Agent`
@@ -241,9 +240,10 @@ path with a real spawn, lessons K5):**
    brief kept outside the worker's worktree is unreadable. The launcher copies
    the brief into `<worktree>/.router-brief.XXXXXX/brief.md` (self-ignoring) and
    names it as `brief=`; keep the router's read-only snapshot as the evidence.
-2. *Persona missing.* `--agent worker` fails in a worktree whose branch does not
-   track the persona file; the launcher refuses such a worktree: merge the base
-   branch that carries it.
+2. *Persona missing.* The worker's persona is the Keel folder's
+   `settings/agents.json`, passed as `--agents`; the launcher refuses to start
+   when the folder has none: run `keel bundle write`, or open the Keel app. The
+   worktree's branch carries no persona file.
 3. *Untrusted worktree.* `claude --bg` in a directory Claude Code has not
    trusted exits with "Workspace not trusted" (`DEAD`). A `git worktree add` of
    a repository whose main checkout is trusted is trusted at once; a new clone
@@ -296,9 +296,9 @@ idle, reaches you without a heartbeat of your own.
 
 On DSH a worker cannot message you: it posts one short report to a file inbox,
 and an armed watcher is the wake. One script, one watcher, no reminder. The
-script is the project's (`<inbox>`; Keel's is `scripts/router-inbox.sh`), named
-by its project-router skill; `keel init` ships none. Where the project ships
-none, a worker's report is its final transcript message alone, read at every
+script is `keel router inbox` (`<inbox>` below; the Keel folder's
+`scripts/router-inbox.sh`). Where it cannot be called (no `keel` on the
+PATH), a worker's report is its final transcript message alone, read at every
 wake, and a turn that ends with live workers says in one line that only the
 owner's next message can wake you. The router runs `<inbox>` bare (the guard's
 shape); a worker runs `sh <inbox> post`.
@@ -345,7 +345,7 @@ shape); a worker runs `sh <inbox> post`.
 ## Watch every staged owner action
 
 Under the router posture you don't run shell loops. Git-visible owner actions
-are watched by the project's committed watch script (`<watch>`; Keel's is
+are watched by the Keel folder's watch script (`<watch>` = `keel router watch`;
 `scripts/router-watch.sh`): read-only, fixed argv, every argument validated
 (none may start with `-`), whitelisted by the guard like the launcher. In the
 same turn you stage the action, run `<watch> <kind> <args…>` from your checkout

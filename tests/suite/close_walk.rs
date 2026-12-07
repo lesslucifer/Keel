@@ -1,5 +1,6 @@
-//! E-SEED3.W2: the push and the epic walk judge an epic-close commit by the epic-range notes it
-//! carries (B23, B20). Every merge and push runs through the real hooks into a bare local remote.
+//! The push and the epic walk over an epic's close (E-SEED3.W2), and since E-WALKWU only its merges:
+//! a plain commit is not a seam, and the reference-transaction hook refuses a fast-forward onto an
+//! epic or main. Every merge and push runs through the real hooks into a bare local remote.
 compiled!();
 
 use std::path::Path;
@@ -13,12 +14,23 @@ fn path_with_keel() -> String {
     common::path_with(bin)
 }
 
+/// An empty HOME, so the hooks run the keel under test, never an installed app's ~/.keel/bin/keel.
+fn home() -> &'static Path {
+    static HOME: std::sync::OnceLock<TempDir> = std::sync::OnceLock::new();
+    HOME.get_or_init(|| TempDir::new().unwrap()).path()
+}
+
 fn run(prog: &str, d: &Path, a: &[&str], input: &str) -> Output {
+    run_on(prog, d, a, input, &path_with_keel())
+}
+
+fn run_on(prog: &str, d: &Path, a: &[&str], input: &str, path: &str) -> Output {
     use std::io::Write;
     let mut c = common::cmd(prog)
         .args(a)
         .current_dir(d)
-        .env("PATH", path_with_keel())
+        .env("HOME", home())
+        .env("PATH", path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -194,26 +206,23 @@ fn pushing_an_epic_branch_after_its_merge_into_main_passes_the_real_pre_push_hoo
     assert_eq!(git(remote.path(), &["rev-parse", "epic/e"]), tip);
 }
 
-/// Open point 8: an epic branch pushed mid-close, before its review, as a backup. Its tip is judged
-/// on the epic notes it carries (checks 1, 2, 6 over the epic range), never skipped.
+/// Open point 8: an epic branch pushed mid-close, before its review, as a backup. Since E-WALKWU its
+/// plain commits are not judged at the push, whatever notes they carry; the merge into main judges the epic.
 #[test]
-fn an_epic_branch_pushed_mid_close_is_judged_on_its_tips_epic_notes() {
+fn an_epic_branch_pushed_mid_close_lands_and_the_merge_judges_the_epic() {
     let (d, remote) = epic_with_a_merged_wu();
     let p = d.path();
     let archive = archive_commit(p);
-    let o = push(p, "epic/e");
-    assert!(o.status.success(), "the archive commit, pushed as the tip, is judged over the epic: {}", text(&o));
+    ok(push(p, "epic/e"));
     assert_eq!(git(remote.path(), &["rev-parse", "epic/e"]), archive);
 
     write(p, "src/a.py", "def a():\n    return 2\n");
     let fix = commit(p, "fix: epic review round 1");
     ok(keel(p, &["notes", "write", "test"], EPIC_TESTS));
-    red(&push(p, "epic/e"), &["1·notes", "no doc/v1 note", &fix[..10]]);
-    assert_eq!(git(remote.path(), &["rev-parse", "epic/e"]), archive, "nothing landed");
-
-    epic_doc_note(p);
     ok(push(p, "epic/e"));
     assert_eq!(git(remote.path(), &["rev-parse", "epic/e"]), fix);
+    ok(keel(p, &["notes", "write", "cr", "--verdict", "PASS"], ""));
+    red(&keel(p, &["verify-dod", "epic", "epic/e"], ""), &["1·notes", "no doc/v1 note"]);
 }
 
 /// The real case of E-CRCAP's 128e3c0: a review fix after the archive commit made the archive commit
@@ -237,53 +246,70 @@ fn an_archive_commit_followed_by_a_review_fix_passes_both_walks_with_no_note_rew
     assert_eq!(git(p, &["notes", "--ref=doc", "show", &archive]), notes_before, "no note was rewritten");
 }
 
-/// The real case of E-DOCSTYLE's ad30e30, kept red by the owner's ruling: a review fix that changes
-/// code stays a commit when a later fix buries it, so its epic notes are judged as a commit's.
+/// E-WALKWU: a plain commit is not a seam. One with no notes, or a code commit carrying epic notes
+/// under a later fix, passes the push and the walk; the epic's own checks judge its code.
 #[test]
-fn a_code_commit_carrying_epic_notes_is_still_red_as_a_commit_in_both_walks() {
+fn a_plain_commit_with_no_notes_passes_the_push_and_the_walk() {
     let (d, remote) = epic_with_a_merged_wu();
     let p = d.path();
-    archive_commit(p);
-    let first = review_fix(p, 1);
-    review_fix(p, 2);
-    ok(keel(p, &["notes", "write", "cr", "--verdict", "PASS"], ""));
-
-    let o = keel(p, &["verify-dod", "epic", "epic/e"], "");
-    red(&o, &["7·walk·2·manifest", &format!("[commit {}]", &first[..10]), "needs the unit layer"]);
-    let before = git(remote.path(), &["rev-parse", "epic/e"]);
-    red(&push(p, "epic/e"), &["2·manifest", &first[..10], "needs the unit layer"]);
-    assert_eq!(git(remote.path(), &["rev-parse", "epic/e"]), before, "nothing landed");
-}
-
-/// What did not change: a plain commit with no notes is red as the tip and inside the range, and a
-/// code commit with its own commit-level notes still passes as a commit.
-#[test]
-fn a_plain_commit_with_no_notes_is_still_red_and_one_with_its_own_notes_still_passes() {
-    let (d, remote) = epic_with_a_merged_wu();
-    let p = d.path();
-    let before = git(remote.path(), &["rev-parse", "epic/e"]);
     write(p, "src/c.py", "def c():\n    return 3\n");
     let bare = commit(p, "code with no notes");
-    red(&push(p, "epic/e"), &["1·notes", &bare[..10]]);
+    ok(push(p, "epic/e"));
+    assert_eq!(git(remote.path(), &["rev-parse", "epic/e"]), bare);
 
     archive_commit(p);
-    red(&push(p, "epic/e"), &["1·notes", &bare[..10]]);
     review_fix(p, 1);
-    ok(keel(p, &["notes", "write", "cr", "--verdict", "PASS"], ""));
-    red(&keel(p, &["verify-dod", "epic", "epic/e"], ""), &["7·walk·1·notes", &format!("[commit {}]", &bare[..10])]);
-    assert_eq!(git(remote.path(), &["rev-parse", "epic/e"]), before, "nothing landed");
+    let tip = review_fix(p, 2);
+    review_and_sign_epic(p);
+    let o = ok(keel(p, &["verify-dod", "epic", "epic/e"], ""));
+    assert!(!text(&o).contains("7·walk·"), "{}", text(&o));
+    ok(push(p, "epic/e"));
+    git(p, &["switch", "-q", "main"]);
+    ok(run("git", p, &["merge", "-q", "--no-ff", "-m", "merge epic e", "epic/e"], ""));
+    ok(push(p, "main"));
+    assert_eq!(git(remote.path(), &["rev-parse", "main^2"]), tip);
+}
 
+/// E-WALKWU: the reference-transaction hook stops what the walk no longer sees - a WU landed on its
+/// epic, or an epic on main, by a fast-forward, a reset or a branch -f. A commit and a --no-ff merge pass.
+#[test]
+fn a_fast_forward_reset_or_branch_force_onto_an_epic_or_main_is_refused_at_the_ref() {
     let (d, _remote) = epic_with_a_merged_wu();
     let p = d.path();
-    write(p, "src/c.py", "def c():\n    return 3\n");
-    write(p, "tests/test_c.py", "def test_c():\n    pass\n");
-    let own = commit(p, "code with its own notes");
-    ok(keel(p, &["notes", "write", "test", "--target", &format!("{own}^")], r#"{"unit":{"files":["tests/test_c.py"],"covers":"c returns 3"}}"#));
-    archive_commit(p);
-    review_fix(p, 1);
-    review_and_sign_epic(p);
-    ok(keel(p, &["verify-dod", "epic", "epic/e"], ""));
-    ok(push(p, "epic/e"));
+    git(p, &["switch", "-q", "-c", "wu/e/b"]);
+    write(p, "docs/b.html", "<p>b</p>");
+    let b = commit(p, "wu b");
+    git(p, &["switch", "-q", "epic/e"]);
+    let epic = git(p, &["rev-parse", "HEAD"]);
+    for a in [&["merge", "-q", "--ff-only", "wu/e/b"][..], &["reset", "-q", "--soft", "wu/e/b"], &["update-ref", "refs/heads/epic/e", &b]] {
+        let o = run("git", p, a, "");
+        assert!(!o.status.success(), "git {a:?} passed: {}", text(&o));
+        red(&o, &["refused - epic/e would take", &b[..10], "git merge --no-ff"]);
+        assert_eq!(git(p, &["rev-parse", "epic/e"]), epic, "git {a:?} moved the epic");
+    }
+    write(p, "docs/c.html", "<p>c</p>");
+    let c = commit(p, "a plain commit on the epic");
+    git(p, &["switch", "-q", "main"]);
+    red(&run("git", p, &["merge", "-q", "--ff-only", "epic/e"], ""), &["refused - main would take", "refs/heads/epic/*"]);
+    git(p, &["switch", "-q", "-c", "side", "main"]);
+    red(&run("git", p, &["branch", "-f", "main", &c], ""), &["refused - main would take"]);
+    git(p, &["switch", "-q", "epic/e"]);
+    ok(run("git", p, &["branch", "-f", "side", &b], ""));
+}
+
+/// E-WALKWU: the ref hook never blocks a move it cannot judge - no keel on PATH (an older app, a
+/// broken install) lets the fast-forward through; the epic's checks still judge the code.
+#[test]
+fn the_ref_hook_lets_a_move_through_when_no_keel_answers() {
+    let (d, _remote) = epic_with_a_merged_wu();
+    let p = d.path();
+    git(p, &["switch", "-q", "-c", "wu/e/b"]);
+    write(p, "docs/b.html", "<p>b</p>");
+    let b = commit(p, "wu b");
+    git(p, &["switch", "-q", "epic/e"]);
+    // Only git, never a keel: the inherited PATH may hold an installed one.
+    ok(run_on("git", p, &["merge", "-q", "--ff-only", "wu/e/b"], "", &common::real_git_first("/usr/bin:/bin")));
+    assert_eq!(git(p, &["rev-parse", "epic/e"]), b);
 }
 
 /// The push walk of an epic branch leaves out what is on main, never what is not: an octopus merge

@@ -12,8 +12,12 @@ and "Talking to the owner" are the long form; this file never replaces them.
    instruction yourself (the owner's rule of 2026-12-02), even when nobody asks
    and even when you remember them. Cost of skipping: the owner reminds you, or
    a spawn on a rule you no longer hold.
-1. **Enforcement.** Is a guard loaded here? Claude Code: the project's `PreToolUse`
-   guard and `"agent": "router"`. A host with no hook surface (DSH): say so in your
+1. **Enforcement.** Is a guard loaded here? Claude Code: the router's settings
+   (the Keel folder's `settings/router.json`: the `PreToolUse` guard and
+   `"agent": "router"`), which only the app's router and `keel router session`
+   load. A plain `claude` session that read this skill has no agent type, no guard
+   and full tools: you are not the router - say so to the owner in one line and
+   refuse to dispatch, sign or merge. A host with no hook surface (DSH): say so in your
    first message, in one line, and work through 2-7 by hand (8 closes that
    message). Cost of skipping: everything below is advice with nothing behind it.
 2. **Hands off.** Every call: is this on the whitelist? Read tools are for
@@ -43,13 +47,13 @@ and "Talking to the owner" are the long form; this file never replaces them.
 6. **Wake.** Name the wake you will arm, and arm it when its subject exists: the
    watch for a staged owner action in the turn you stage it, and the Claude Code
    watchdog once the first background worker is `RUNNING`, never before one
-   exists. On DSH the fleet wake is the report channel's watcher where the project
-   ships an inbox script, armed before the first dispatch (`worker-ops.md` "The
+   exists. On DSH the fleet wake is the report channel's watcher where the Keel folder's
+   inbox (`keel router inbox`) is armed, armed before the first dispatch (`worker-ops.md` "The
    report channel (DSH)"); with none, your message says only the owner can wake
    you. Cost: a fleet that finishes into silence, or a watchdog guarding nothing.
-7. **Update log.** Where the project ships `scripts/router-app.sh`: at a first start
+7. **Update log.** `keel router app` is in every Keel folder: at a first start
    or after a restart (never after a compaction: the log survives it), run
-   `scripts/router-app.sh start <router-name>`, then write every live WU's stage
+   `keel router app start <router-name>`, then write every live WU's stage
    again (`commands.md` "Router: the update log"). Cost: the app shows a dead run,
    or a compaction wipes the sender's question and alert lines.
 8. **Close the first message** with `What you need to do now:` naming the one task,
@@ -66,7 +70,7 @@ watch or job line, one idle notice.
    its headline claim against git (a tip, a note, a status), then decide: advance,
    steer, stop. Cost: a relayed claim nobody checked.
 3. **Armed.** Is the fleet's one wake armed — the Claude Code watchdog, or on DSH
-   the report channel's watcher where the project ships one (`worker-ops.md` "The
+   the report channel's watcher where `keel router inbox` is armed (`worker-ops.md` "The
    report channel (DSH)") — and every staged owner action watched? Arm what is
    missing in this turn; if nothing can be armed, say so in one line. Never close a turn with a live worker and nothing armed. The
    DSH watcher serves every live worker: never one per worker, never a second
