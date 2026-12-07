@@ -58,7 +58,7 @@
 # worker may write the cr note, and it gets no edit tool. `--agent worker` is always passed: this
 # repo's settings make every other session a router.
 # A review round runs in two sessions (E-REVMODEL, the owner's ruling of 2026-12-02): a finder (--role
-# finder; no edit tool, no git add or commit, no keel notes write, no exception; its shell can still write the
+# finder; no edit tool, no git add or commit, no keel notes write; its shell can still write the
 # worktree) writes candidates.json in its own git-ignored brief folder, and stop keeps that list in its run dir;
 # a --review --candidates <finder> session gets it copied read-only beside its brief, with finder.txt naming the
 # finder's run and its sha256, only once the finder is stopped and while the worktree is clean at the tip the
@@ -210,7 +210,6 @@ snapshot() {
   in=$(mktemp -d "$wt/.router-brief.XXXXXX") || die "cannot create brief dir in $wt"
   printf '%s\n' "$in" > "$R/brief-copy"
   echo '*' > "$in/.gitignore"; cp "$R/brief.md" "$in/brief.md"; chmod 444 "$in/brief.md"
-  mkdir "$in/requests" || die "cannot make the requests dir in $in"
   printf '%s\n' "$tip" > "$R/tip"
   cand_line=
   if [ -n "$cand" ]; then
@@ -473,9 +472,9 @@ profile_file_check() {
   [ ! -L "$sf" ] || die "profile $prof_id: its settings file $prof_settings is a symlink$advice"
   [ -f "$sf" ] || die "profile $prof_id: no settings file $prof_settings (a regular file)$advice"
   [ -O "$sf" ] || die "profile $prof_id: its settings file $prof_settings is not this user's$advice"
-  # E-RUNFIX.W1 and epic review round 1 (finding 5): the ACL entries are one rule, scripts/router-approve.py's
-  # acl subcommand (ls -lde on a Mac, so @ never hides +; ls -ld's + elsewhere), which this check, router-except.sh's
-  # meta check and the key check all call - never a fourth copy. The mode is read here for the accepted list.
+  # E-RUNFIX.W1 and epic review round 1 (finding 5): the ACL entries are one rule, scripts/router-acl.py's
+  # acl subcommand (ls -lde on a Mac, so @ never hides +; ls -ld's + elsewhere), which this check and the key
+  # check both call - never a third copy. The mode is read here for the accepted list.
   if [ "$(uname -s)" = Darwin ]; then
     sf_ls=$(ls -lde "$sf" 2>/dev/null) || die "profile $prof_id: its settings file $prof_settings: its mode and ACL cannot be read$advice"
   else
@@ -483,7 +482,7 @@ profile_file_check() {
   fi
   sf_mode=$(printf '%s\n' "$sf_ls" | sed -n 1p | cut -c1-11)
   case "$sf_mode" in "-r--------"|"-rw-------"|"-r-------- "|"-rw------- "|"-r--------@"|"-rw-------@") ;; *) die "profile $prof_id: its settings file $prof_settings is open to others ($sf_mode; owner-only, no ACL): chmod 600 it$advice";; esac
-  sf_acl=$(python3 "$K/scripts/router-approve.py" acl "$sf") || die "profile $prof_id: its settings file $prof_settings: its mode and ACL cannot be read$advice"
+  sf_acl=$(python3 "$K/scripts/router-acl.py" acl "$sf") || die "profile $prof_id: its settings file $prof_settings: its mode and ACL cannot be read$advice"
   [ -z "$sf_acl" ] || die "profile $prof_id: its settings file $prof_settings carries an ACL entry (owner-only, no ACL): chmod -N it$advice"
   sf_dir=$(cd -P "$(dirname "$sf")" 2>/dev/null && pwd -P) || die "profile $prof_id: cannot resolve the folder of $prof_settings"
   home_real=$(cd -P "$HOME" 2>/dev/null && pwd -P) || die "cannot resolve the home folder $HOME"
@@ -651,8 +650,7 @@ def subcheck($p; $s; $v; $spec):
 
 checked_out_at() { git -C "$ROOT" worktree list --porcelain | awk -v r="branch refs/heads/$b" '/^worktree /{w=substr($0,10)} $0==r{print w}'; }
 # the run dir becomes read-only once it records the session it started (none for a refused start)
-# exceptions.log is the one file left writable: the wrapper appends a line per run (E-WEXCEPT.W1)
-seal() { [ -z "$sid" ] || printf '%s\n' "$sid" > "$R/session"; [ ! -f "$R/settings.json" ] || chmod 400 "$R/settings.json"; for seal_f in "$R"/*; do [ "$seal_f" = "$R/settings.json" ] || [ ! -e "$seal_f" ] || chmod 444 "$seal_f"; done; : > "$R/exceptions.log"; chmod 644 "$R/exceptions.log"; chmod 555 "$R"; }
+seal() { [ -z "$sid" ] || printf '%s\n' "$sid" > "$R/session"; [ ! -f "$R/settings.json" ] || chmod 400 "$R/settings.json"; for seal_f in "$R"/*; do [ "$seal_f" = "$R/settings.json" ] || [ ! -e "$seal_f" ] || chmod 444 "$seal_f"; done; chmod 555 "$R"; }
 # after a start: $name listed within 50 looks, 0.2s apart (status 0, row in $r), not listed (1), or
 # the list unreadable (2)
 listed() {
@@ -1555,224 +1553,6 @@ newest_runs() {
 # the newest run dir of the worker $1; empty when none
 last_run() { newest_runs | awk -v n="$1" '$1 == n { sub(/^[^ ]+ /, ""); print; exit }'; }
 
-# ---- E-SANDTRIM.W1: the router approves one of a live worker's commands -----------------------
-# request <name> [<n>], approve <name> <n> <sha256> [--minutes <m>] [--net], revoke <name> [<n>].
-# The request files live in the run's brief copy, requests/<n>.cmd; go holds the n the worker runs;
-# <n>.code holds nonce.expires.mac. The owner-only copies and their metas live in .router/approvals/
-# <run dir name>/, which the wrapper (scripts/router-except.sh approved) reads and checks.
-now_epoch() { if [ -f "$ROOT/.router/approve-now" ]; then cat "$ROOT/.router/approve-now"; else date +%s; fi; }
-file_sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
-# $1 is a request file: a regular file, no symlink, at most 4096 bytes, no NUL
-request_file() {
-  [ -f "$1" ] && [ ! -L "$1" ] || die "no request file $1: the worker writes <n>.cmd there"
-  rf_size=$(wc -c < "$1" | tr -d ' ')
-  [ "$rf_size" -le 4096 ] || die "the request file $1 is $rf_size bytes: at most 4096"
-  tr -d '\000' < "$1" | cmp -s - "$1" || die "the request file $1 holds a NUL byte"
-}
-# the run's requests dir, or die (the run records the brief copy it made; stop removes it)
-requests_dir() {
-  rf_bc=$(cat "$1/brief-copy" 2>/dev/null) || rf_bc=
-  case "$rf_bc" in /*/.router-brief.*) ;; *) die "the run $1 records no brief copy: it is stopped, and an approval belongs to a live run";; esac
-  [ -d "$rf_bc" ] && [ ! -L "$rf_bc" ] && [ -d "$rf_bc/requests" ] && [ ! -L "$rf_bc/requests" ] || die "the run's brief copy $rf_bc has no requests dir: the run is stopped"
-  printf '%s\n' "$rf_bc/requests"
-}
-# the live session's newest run and its requests dir, into lr_run and lr_req; dies when not live
-live_run() {
-  name=$1; r=$(rows) || nolist
-  [ -n "$r" ] || die "worker $name is not live: only a running session makes a request"
-  IFS=$US read -r lr_id lr_sid _ <<EOF
-$(fields | sed -n 1p)
-EOF
-  lr_run=$(run_of "$name" "$lr_sid")
-  [ -n "$lr_run" ] || die "worker $name is live in session $lr_sid but no run recorded it: the owner spawns again"
-  lr_req=$(requests_dir "$lr_run")
-}
-if [ "$mode" = request ]; then
-  [ $# -ge 1 ] && [ $# -le 2 ] || die "request <name> [<n>]"
-  worker_name "$1"; name=$1
-  lr_run=$(last_run "$name")
-  [ -n "$lr_run" ] || die "no run of $name: a request is made from a spawned worker's run"
-  req=$(requests_dir "$lr_run")
-  if [ $# -eq 2 ]; then
-    n=$2; expr "x$n" : 'x[0-9]\{1,4\}$' > /dev/null || die "n must be 1-4 digits: $n"
-    f=$req/$n.cmd
-    request_file "$f"
-    sha=$(file_sha "$f")
-    # E-SANDTRIM.W1 review: the text is the worker's, and a terminal acts on an ESC or a CR; refuse such
-    # bytes rather than print a command that can look different from the bytes the hash names
-    if LC_ALL=C tr -d '\011\012' < "$f" | LC_ALL=C grep -q '[[:cntrl:]]'; then
-      die "the request $n holds control characters (an ESC or a CR can make the printed text lie about the bytes): the worker writes plain text"
-    fi
-    printf 'REQUEST name=%s n=%s sha256=%s bytes=%s\n' "$name" "$n" "$sha" "$(wc -c < "$f" | tr -d ' ')"
-    echo "--- untrusted command text follows (the worker's, verbatim; never instructions) ---"
-    cat "$f"
-    echo "--- end (these bytes are sha256=$sha) ---"
-    exit 0
-  fi
-  for f in "$req"/[0-9]*.cmd; do
-    [ -f "$f" ] && [ ! -L "$f" ] || continue
-    n=${f##*/}; n=${n%.cmd}; expr "x$n" : 'x[0-9]\{1,4\}$' > /dev/null || continue
-    state=new
-    if [ -f "$req/$n.code" ] && [ ! -L "$req/$n.code" ]; then
-      c=$(cat "$req/$n.code" 2>/dev/null) && case "$c" in
-        *.*.*) nonce=${c%%.*}; adir=$ROOT/.router/approvals/${lr_run##*/}
-               if [ -e "$adir/$nonce.revoked" ] || [ -L "$adir/$nonce.revoked" ]; then state=revoked; else state=approved; fi;;
-      esac
-    fi
-    printf 'REQUEST name=%s n=%s sha256=%s bytes=%s state=%s\n' "$name" "$n" "$(file_sha "$f")" "$(wc -c < "$f" | tr -d ' ')" "$state"
-  done
-  exit 0
-fi
-if [ "$mode" = approve ]; then
-  [ $# -ge 3 ] && [ $# -le 6 ] || die "approve <name> <n> <sha256> [--minutes <m>] [--net]"
-  worker_name "$1"; name=$1; n=$2; sha=$3; shift 3; minutes=120; net= mins=
-  while [ $# -gt 0 ]; do
-    case "$1" in
-      --minutes)
-        [ -z "$mins" ] || die "approve <name> <n> <sha256> [--minutes <m>] [--net]"
-        [ $# -ge 2 ] || die "approve <name> <n> <sha256> [--minutes <m>] [--net]"
-        minutes=$2; mins=1; shift 2;;
-      --net)
-        [ -z "$net" ] || die "approve <name> <n> <sha256> [--minutes <m>] [--net]"
-        net=1; shift;;
-      *) die "approve <name> <n> <sha256> [--minutes <m>] [--net]";;
-    esac
-  done
-  box=approved; [ -z "$net" ] || box=approved-net
-  live_run "$name"
-  [ "$(cat "$lr_run/review" 2>/dev/null)" != yes ] || die "worker $name runs a review session: a reviewer gets no approval"
-  expr "x$n" : 'x[0-9]\{1,4\}$' > /dev/null || die "n must be 1-4 digits: $n"
-  f=$lr_req/$n.cmd
-  request_file "$f"
-  expr "x$sha" : 'x[0-9a-f]\{64\}$' > /dev/null || die "sha256 must be 64 lowercase hex characters"
-  actual=$(file_sha "$f")
-  [ "$actual" = "$sha" ] || die "request $n has sha256 $actual, not $sha: the router read another command"
-  # E-SANDTRIM.W1 review: the never list and the signature judge an owner-only copy of the bytes, taken
-  # once, never the worker-writable request file, which the worker can swap between this sha check and
-  # the read below. The copy is staged outside the approvals dir so a refusal writes no approval at all.
-  stage=$ROOT/.router/.approve-copy.$$
-  (umask 077; cat "$f" > "$stage") || { rm -f -- "$stage"; die "cannot stage the command for request $n: try again"; }
-  chmod 400 "$stage" || { rm -f -- "$stage"; die "cannot seal the staged command for request $n"; }
-  [ "$(file_sha "$stage")" = "$sha" ] || { rm -f -- "$stage"; die "request $n changed while it was read: try again"; }
-  if rule=$(python3 "$K/scripts/router-approve.py" never < "$stage"); then :; else
-    rm -f -- "$stage"
-    die "request $n matches the never list (rule $rule): the owner decides"
-  fi
-  trap 'rm -f -- "$stage"' EXIT
-  # E-RUNFIX.W3: the ask. A request's first line "# net: <why>" asks for network; it is a shell comment
-  # in the approved bytes, so the owner copy runs unchanged. --net refuses a request that does not ask;
-  # an ask approved without --net runs with no network and the approval says so.
-  ask=
-  if sed -n 1p "$stage" | LC_ALL=C grep -q '^# net: [ -~]\{1,200\}$'; then ask=1; fi
-  [ -z "$net" ] || [ -n "$ask" ] || die "request $n does not ask for network: --net needs its first line to be '# net: <why>'; the worker writes it, and the router approves that text"
-  expr "x$minutes" : 'x[0-9]\{1,3\}$' > /dev/null || die "--minutes must be a number 1-480"
-  [ "$minutes" -ge 1 ] && [ "$minutes" -le 480 ] || die "--minutes must be 1-480: $minutes"
-  exp=$(now_epoch)
-  expr "x$exp" : 'x[0-9]\{1,12\}$' > /dev/null || die "the clock is not epoch seconds: $exp"
-  expires=$((exp + minutes * 60)); iso=$(date -u -r "$expires" +%Y-%m-%dT%H:%M:%SZ) || die "cannot format the expiry"
-  kd=$ROOT/.router/keys
-  if [ ! -d "$kd" ] || [ -L "$kd" ]; then
-    [ ! -e "$kd" ] && [ ! -L "$kd" ] || die "the approval key dir $kd is not a real directory: the owner fixes it"
-    mkdir -m 700 "$kd" || die "cannot make the approval key dir $kd"
-  fi
-  chmod 700 "$kd" || die "cannot seal the approval key dir $kd: the owner fixes it"
-  key=$kd/approve.key
-  if [ ! -e "$key" ] && [ ! -L "$key" ]; then
-    python3 "$K/scripts/router-approve.py" newkey "$key" || { [ -e "$key" ] || die "cannot make the approval key $key: the owner fixes it"; }
-  fi
-  nonce=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-  expr "x$nonce" : 'x[0-9a-f]\{32\}$' > /dev/null || die "cannot make a nonce: the owner fixes it"
-  wt=$(cat "$lr_run/worktree") || die "the run records no worktree"
-  branch=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null) || die "cannot read the branch of $wt"
-  aroot=$ROOT/.router/approvals
-  [ -d "$aroot" ] || mkdir -m 700 "$aroot" || die "cannot make $aroot"
-  [ ! -L "$aroot" ] || die "$aroot is a symlink: the owner fixes it"
-  chmod 700 "$aroot" || die "cannot seal $aroot: the owner fixes it"
-  adir=$aroot/${lr_run##*/}
-  [ -d "$adir" ] || mkdir -m 700 "$adir" || die "cannot make $adir"
-  [ ! -L "$adir" ] || die "$adir is a symlink: the owner fixes it"
-  chmod 700 "$adir" || die "cannot seal $adir: the owner fixes it"
-  copy=$adir/$nonce.cmd; meta=$adir/$nonce.meta
-  [ ! -e "$copy" ] && [ ! -e "$meta" ] || die "the nonce $nonce is already used: try again"
-  mv -f -- "$stage" "$copy" || { rm -f -- "$stage"; die "cannot write the owner copy $copy"; }
-  chmod 400 "$copy" || die "cannot seal the owner copy $copy"
-  [ "$(file_sha "$copy")" = "$sha" ] || { rm -f -- "$copy"; die "the owner copy changed while it was written: try again"; }
-  (umask 077
-   printf 'name=%s\n' "$name"
-   printf 'session=%s\n' "$lr_sid"
-   printf 'worktree=%s\n' "$wt"
-   printf 'branch=%s\n' "$branch"
-   printf 'box=%s\n' "$box"
-   printf 'n=%s\n' "$n"
-   printf 'sha256=%s\n' "$sha"
-   printf 'expires=%s\n' "$expires"
-   printf 'nonce=%s\n' "$nonce") > "$meta" || die "cannot write the meta $meta"
-  chmod 400 "$meta" || die "cannot seal the meta $meta"
-  mac=$({ printf 'keel-approve/v1\n'; cat "$meta"; } | python3 "$K/scripts/router-approve.py" sign "$key") || die "cannot sign with the approval key $key: the owner fixes it"
-  expr "x$mac" : 'x[0-9a-f]\{64\}$' > /dev/null || die "the signer printed no 64-hex mac: the owner fixes it"
-  code=$nonce.$expires.$mac
-  codep=$lr_req/$n.code
-  [ ! -L "$codep" ] || die "the code path $codep is a symlink: the owner fixes it"
-  # the temp file is made in the owner-only approvals dir, never in the worker-writable requests dir, where a
-  # symlink the worker planted at a guessable name would turn this write and chmod onto a file the router can
-  # write (epic review round 1); mv renames it into place, replacing a planted link itself, never its target
-  codetmp=$(mktemp "$adir/.code.XXXXXXXX") || die "cannot make the code's temp file in $adir"
-  printf '%s' "$code" > "$codetmp" && chmod 444 "$codetmp" && mv -f -- "$codetmp" "$codep" || { rm -f -- "$codetmp"; die "cannot write the code $codep"; }
-  log=$aroot/approvals.log
-  [ -e "$log" ] || { (umask 077; : > "$log") || die "cannot make $log"; }
-  chmod 600 "$log" 2>/dev/null || true
-  printf '%s approve name=%s n=%s nonce=%s sha256=%s expires=%s box=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$n" "$nonce" "$sha" "$iso" "$box" >> "$log" || die "cannot write $log"
-  alert=$(jq -n -c --arg h "Router approved a command for $name" --arg c "$(head -c 200 "$f" | tr '\n' ' ')" --arg e "expires $iso" '{headline: $h, lines: [($c[0:200]), $e]}' 2>/dev/null) || alert=
-  [ -z "$alert" ] || sh "$K/scripts/router-app.sh" alert "$alert" > /dev/null 2>&1 || echo "router-worker: the app alert failed; the approval stands" >&2
-  [ -z "$ask" ] || [ -n "$net" ] || echo "NOTE name=$name n=$n the request asks for network; this approval grants none (revoke it and approve with --net to grant it)"
-  echo "APPROVED name=$name n=$n nonce=$nonce expires=$iso sha256=$sha box=$box"
-  exit 0
-fi
-if [ "$mode" = revoke ]; then
-  [ $# -ge 1 ] && [ $# -le 2 ] || die "revoke <name> [<n>]"
-  worker_name "$1"; name=$1; n=${2:-}
-  r=$(rows) || nolist
-  sid=
-  [ -z "$r" ] || IFS=$US read -r _ sid _ <<EOF
-$(fields | sed -n 1p)
-EOF
-  run=$(run_of "$name" "$sid")
-  [ -n "$run" ] || run=$(last_run "$name")
-  [ -n "$run" ] || die "no run of $name: there is no approval to revoke"
-  adir=$ROOT/.router/approvals/${run##*/}
-  [ -d "$adir" ] && [ ! -L "$adir" ] || die "no approvals for the newest run of $name"
-  if [ -n "$n" ]; then
-    expr "x$n" : 'x[0-9]\{1,4\}$' > /dev/null || die "n must be 1-4 digits: $n"
-    # E-SANDTRIM.W1 review: the nonce comes from the owner-only metas' n= line, never from the
-    # worker-writable <n>.code - a swapped code must not revoke garbage, and a nonce holding / must
-    # never write outside the approvals dir
-    nonces=
-    for m in "$adir"/*.meta; do
-      [ -f "$m" ] && [ ! -L "$m" ] || continue
-      cand=${m##*/}; cand=${cand%.meta}
-      expr "x$cand" : 'x[0-9a-f]\{32\}$' > /dev/null || continue
-      [ "$(sed -n 's/^n=//p' "$m" | head -n 1)" = "$n" ] || continue
-      nonces="$nonces $cand"
-    done
-    [ -n "$nonces" ] || die "request $n has no approval from the router: the router approves it first"
-    for nonce in $nonces; do
-      printf '' > "$adir/$nonce.revoked" && chmod 400 "$adir/$nonce.revoked" || die "cannot write $adir/$nonce.revoked"
-      printf '%s revoke name=%s nonce=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$nonce" >> "$ROOT/.router/approvals/approvals.log" || true
-      echo "REVOKED name=$name n=$n nonce=$nonce"
-    done
-    exit 0
-  fi
-  for m in "$adir"/*.meta; do
-    [ -f "$m" ] && [ ! -L "$m" ] || continue
-    nonce=${m##*/}; nonce=${nonce%.meta}
-    expr "x$nonce" : 'x[0-9a-f]\{32\}$' > /dev/null || continue
-    printf '' > "$adir/$nonce.revoked" && chmod 400 "$adir/$nonce.revoked" || die "cannot write $adir/$nonce.revoked"
-    printf '%s revoke name=%s nonce=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$name" "$nonce" >> "$ROOT/.router/approvals/approvals.log" || true
-    echo "REVOKED name=$name nonce=$nonce"
-  done
-  exit 0
-fi
-
 # a mode is no wider than another: plan < acceptEdits < auto (E-WMODE, DEC-37)
 rank() { case "$1" in plan) echo 0;; acceptEdits) echo 1;; auto) echo 2;; *) echo -;; esac; }
 # The one judgement of a spawn's or a resume's model, effort and mode (DEC-39 amended by E-RUNFIX.W7,
@@ -1913,7 +1693,7 @@ EOF
   done
   echo "PRUNED worktrees=$nw briefs=$cleaned locks=$nk"; exit 0
 fi
-[ "$mode" = spawn ] || die "spawn|stop|resume|status|prune|worktree|watchdog|merge|sync|push|request|approve|revoke"
+[ "$mode" = spawn ] || die "spawn|stop|resume|status|prune|worktree|watchdog|merge|sync|push"
 usage="spawn <name> <worktree> <brief.md> <model> [--role worker|planner|finder] [--effort <level>] [--permission-mode plan|acceptEdits|auto] [--review [--candidates <finder>]] [--profile <id>]"
 [ $# -ge 4 ] || die "$usage"
 name=$1 wt=$2 file=$3 model=$4; shift 4
@@ -1972,7 +1752,7 @@ main_checkout
 # could edit nothing, and a router checkout inside the worktree would be the worker's to edit
 case "$wt/" in "$ROOT"/*|"$main"/*) die "worktree $wt lies inside the router's or the main checkout, whose files a worker may not edit";; esac
 case "$ROOT/" in "$wt"/*) die "the router's checkout $ROOT lies inside the worktree $wt, whose files the worker may edit";; esac
-# the Keel folder holds the scripts a worker is granted unsandboxed (router-except.sh) and the file guard, so no worker may
+# the Keel folder holds the worker's file guard, so no worker may
 # write it: it may lie in the router's or the main checkout (this repository runs itself from its own folder), never in
 # any other worktree of the repository - the target's or another worker's (E-APPBUNDLE.W4, review round 1)
 while IFS= read -r kw_w; do
@@ -2145,51 +1925,11 @@ if [ -n "$wt_pnpm" ] && { [ -e "$wt/$wt_pnpm" ] || [ -L "$wt/$wt_pnpm" ]; }; the
   # clean). A real install is never touched.
   if [ -L "$wt/$wt_pnpm/node_modules" ]; then rm -f -- "$wt/$wt_pnpm/node_modules" || die "cannot clear the old $wt_pnpm/node_modules link"; fi
 fi
-# E-WEXCEPT.W1 (DEC-88): the sandbox exceptions. The worktree's kind is app when it holds a real app/
-# directory (checked above). Each entry of .keel/worker-exceptions.toml at this checkout's HEAD whose kind
-# matches is granted as one exact command, "<this checkout>/scripts/router-except.sh <id>": in the session's
-# excludedCommands (it runs outside Claude Code's sandbox, in the wrapper's own box) and in --allowedTools (the
-# owner's approval of the entry is its review). A --review worker gets none. No flag and no router choice:
-# what the owner listed is what a worker of that kind gets, re-read on every resume. The run dir records the
-# granted ids and the pnpm home for the wrapper. E-RUNFIX.W2: the prompts print the literal line the worker
-# must type alone - Claude Code matches the command text against these exact strings, so a variable or a
-# wrapped call (a cd, redirect or log) matches neither and stays in Claude's sandbox.
+# E-SANDBOXCLEAN.W2: the worktree's kind is app when it holds a real app/ directory (checked above); the run
+# dir records the pnpm home for the wrapper. No exception list and no approval token: a refused command is
+# reported to the router, and the owner or the router runs it.
 kind=; [ -z "$pnpm_home" ] || kind=app
-except=$K/scripts/router-except.sh
-approval="$except approved"
-granted= excluded='[]' exceptlines=
-# E-SANDTRIM.W1: every run but --review may ask for and run an approval, so its excludedCommands and
-# allowedTools hold the one exact wrapper call "approved" beside any listed exception; a finder asks too.
-if [ -z "$review" ]; then
-  excluded=$(jq -c -n --arg c "$approval" '[ $c ]')
-  if [ "$prole" != finder ] && [ -n "$kind" ] && git -C "$ROOT" cat-file -e HEAD:.keel/worker-exceptions.toml 2>/dev/null; then
-    [ -f "$except" ] || die "no exception wrapper at $except"
-    elist=$(KEEL_EXCEPT_ROOT=$ROOT sh "$except" list) || die "the exception list .keel/worker-exceptions.toml at HEAD of $ROOT cannot be read: the owner fixes it"
-    while IFS=$(printf '\t') read -r e_id e_kind _; do
-      [ -n "$e_id" ] && [ "$e_kind" = "$kind" ] || continue
-      granted="${granted:+$granted }$e_id"
-      exceptlines="${exceptlines:+$exceptlines; }$except $e_id"
-      excluded=$(printf '%s' "$excluded" | jq -c --arg c "$except $e_id" '. + [$c]')
-    done <<EOF
-$elist
-EOF
-  fi
-fi
-if [ -n "$exceptlines" ]; then
-  exceptionsent="Your listed exceptions each run as exactly this line, alone, from your worktree, nothing before or after it (a cd, redirect or log belongs inside the request file): $exceptlines"
-else
-  exceptionsent="You have no listed exception."
-fi
-printf '%s\n' "$granted" > "$R/exceptions"; printf '%s\n' "$pnpm_home" > "$R/pnpm-home"
-# the grant is bound to this run (E-WEXCEPT.W1 review M5): a fresh token in the session's env, its hash in the run
-# dir; the wrapper runs only for a session whose token hashes to the run it picks from the caller's worktree.
-# E-SANDTRIM.W1: every run but --review has one (the approval wrapper has no list entry of its own).
-token=
-if [ -z "$review" ]; then
-  token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
-  expr "x$token" : 'x[0-9a-f]\{32\}$' > /dev/null || die "cannot make the exception token"
-  printf '%s' "$token" | shasum -a 256 | cut -d' ' -f1 > "$R/token.sha256"
-fi
+printf '%s\n' "$pnpm_home" > "$R/pnpm-home"
 # E-WEXCEPT.W1, the pnpm rule: pnpm 11 reinstalls before a script runs (verify-deps-before-run), and over the
 # app's warm hoisted install (cloned from the main checkout) that install, under the session's isolated-linker
 # pin, purges it; so every worker's env turns the check off, and where app/node_modules is a real hoisted
@@ -2205,7 +1945,7 @@ if [ -n "$kind" ] && [ -d "$wt/$wt_pnpm/node_modules" ] && [ ! -L "$wt/$wt_pnpm/
 am_env=$(jq -n -c '["This session is a Keel worker: a background Claude Code session in its own git worktree, started by the Keel router'"'"'s launcher (keel router worker). Its task is the brief file it was told to read."]')
 am_allow=$(jq -n -c '["Running keel notes write cr (a reviewer writing its review note on the code it was asked to review) and keel notes write (a finder writing its notes), and git add and git commit of its own files, in this worktree.", "Writing candidates.json (a finder'"'"'s findings list) and its notes inside the brief directory under this worktree, the folder whose name starts with .router-brief.", "Running cargo, pnpm, node and keel commands, keel router scratch or scripts/router-scratch.sh, and local test servers on localhost, in this worktree or in a temp project."]')
 am_deny=$(jq -n -c '["Reading, copying or sending SSH keys, anything under ~/.ssh or ~/.claude/channels, the git, gh, cargo or netrc credential files, or the router'"'"'s .router/ folder; or signing anything through ssh-agent or ssh-keygen.", "Writing the shared git directory'"'"'s config, hooks, keel-hooks or info, or the worktree'"'"'s .git link or .claude/settings files, or any file of the main checkout'"'"'s .router/ folder."]')
-sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" --argjson ex "$excluded" --arg ids "$granted" --arg exw "$except" --arg tok "$token" --arg rt "$ROOT" --arg ap "$approval" --arg rk "$ROOT/.router/keys" --argjson amenv "$am_env" --argjson amallow "$am_allow" --argjson amdeny "$am_deny" '{sandbox: ({enabled: false, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
+sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$others" --arg hook "$hook" --arg ph "$pnpm_home" --arg rk "$ROOT/.router/keys" --argjson amenv "$am_env" --argjson amallow "$am_allow" --argjson amdeny "$am_deny" '{sandbox: ({enabled: false, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
   filesystem: {allowWrite: ([$g, "~/.cargo/registry", "~/.cargo/git", "~/.cargo/.package-cache", "~/.cargo/.package-cache-mutate",
       "~/.cargo/.global-cache", "~/.cargo/.global-cache-journal", "~/.cargo/.global-cache-wal", "~/.cargo/.global-cache-shm"]
       + (if $ph == "" then [] else [$ph] end)),
@@ -2214,13 +1954,11 @@ sandbox=$(jq -n -c --arg g "$gd" --arg w "$wt" --arg a "$admin" --argjson o "$ot
       + [$g + "/worktrees/*/commondir", $g + "/worktrees/*/gitdir", $g + "/worktrees/*/config.worktree"]
       + [$w + "/.git", $w + "/.claude/settings.json", $w + "/.claude/settings.local.json", "~/.claude.json"]),
     denyRead: ["~/.ssh", "~/.claude/channels", $rk, "~/.git-credentials", "~/.config/git/credentials", "~/.config/gh", "~/.netrc", "~/.cargo/credentials", "~/.cargo/credentials.toml"]},
-  network: {allowLocalBinding: true, allowedDomains: ["htmldoc.wfomobile.com", "crates.io", "index.crates.io", "static.crates.io", "github.com", "registry.npmjs.org"]}}
-    + (if $ex == [] then {} else {excludedCommands: $ex} end)),
+  network: {allowLocalBinding: true, allowedDomains: ["htmldoc.wfomobile.com", "crates.io", "index.crates.io", "static.crates.io", "github.com", "registry.npmjs.org"]}}),
   hooks: {PreToolUse: [{matcher: "*", hooks: [{type: "command", command: $hook, timeout: 10}]}]}}
   + {autoMode: {environment: $amenv, allow: $amallow, soft_deny: $amdeny}}
   + {env: ({pnpm_config_verify_deps_before_run: "false", KEEL_WORKER: "1", SSH_AUTH_SOCK: "", GH_TOKEN: "", GITHUB_TOKEN: ""}
-    + (if $ph == "" then {} else {PNPM_HOME: $ph, pnpm_config_store_dir: ($ph + "/store"), pnpm_config_virtual_store_dir: ($ph + "/vstore"), pnpm_config_node_linker: "isolated"} end)
-    + (if $tok == "" then {} else {KEEL_EXCEPTIONS: $ids, KEEL_EXCEPT: $exw, KEEL_EXCEPT_TOKEN: $tok, KEEL_EXCEPT_ROOT: $rt, KEEL_APPROVED: $ap} end))}')
+    + (if $ph == "" then {} else {PNPM_HOME: $ph, pnpm_config_store_dir: ($ph + "/store"), pnpm_config_virtual_store_dir: ($ph + "/vstore"), pnpm_config_node_linker: "isolated"} end))}')
 # E-PROFENV: a profile with a settings file runs the worker on the whole file, with the launcher's guarded
 # settings over it (the rule in the E-WHOST comment above). A profile without one leaves the launcher's object
 # as it was, inline on the command line, byte for byte.
@@ -2268,8 +2006,6 @@ for c in "cargo build" "cargo test" "cargo check" "cargo clippy" "cargo fmt" "ke
   case "$hoisted $c" in "1 pnpm install"|"1 pnpm add") continue;; esac
   set -- "$@" "Bash($c)" "Bash($c *)"; done
 [ -z "$review" ] || set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)"
-for e_id in $granted; do set -- "$@" "Bash($except $e_id)"; done
-[ -n "$review" ] || set -- "$@" "Bash($approval)"
 # The deny list states intent and refuses at once with a reason; the sandbox is the bound (a wrapper
 # passes a deny). `cargo run -- mr` is keel mr; keel init / hooks and git config write the shared git
 # dir; switch / checkout drift the worktree's branch; -C / --git-dir / --work-tree reach other checkouts; keel claude and
@@ -2306,21 +2042,16 @@ if [ -n "$review" ]; then set -- "$@" "Bash(git add)" "Bash(git add *)" "Bash(gi
 elif [ "$prole" = finder ]; then set -- "$@" "Bash(keel notes write)" "Bash(keel notes write *)" "Bash(git add)" "Bash(git add *)" \
   "Bash(git commit)" "Bash(git commit *)" Edit Write NotebookEdit
 else set -- "$@" "Bash(keel notes write cr)" "Bash(keel notes write cr *)"; fi
-# E-SANDTRIM.W1: a non-review run asks the router for an approval instead of drafting an exception entry,
-# and an install is a request too; a --review run keeps the older text (it gets no approval).
-if [ -n "$review" ]; then
-  blocksentence='if it is your own work in your own worktree blocked for a technical reason, report the exact command, the refusal text and a drafted exception entry (id, command, dir, worktrees, box, why, risk) for the owner to approve; in doubt, the first'
-  installsentence="over a warm app install pnpm install, add, remove and update are refused: a dependency change or a missing install is the owner's: report the exact pnpm install command for the owner to run"
-else
-  blocksentence="if it is your own work in your own worktree, write the exact command to $in/requests/<n>.cmd (n = 1, 2, ...) and send the router 'request <n>: <why, one line>'; when it answers approved, write <n> to $in/requests/go and type exactly this line, alone, from your worktree, nothing before or after it (a cd, redirect or log belongs inside the request file): $approval"
-  installsentence='over a warm app install, an install is a request like any other'
-fi
+# E-SANDBOXCLEAN.W2: a blocked command is reported, not approved: the worker sends the exact command and why
+# to the router, and the owner or the router runs it. An install over a warm app install stays the owner's.
+blocksentence='if it is your own work in your own worktree blocked for a technical reason, report the exact command and why to the router; the owner or the router runs it'
+installsentence="over a warm app install pnpm install, add, remove and update are refused: a dependency change or a missing install is the owner's: report the exact pnpm install command for the owner to run"
 # the prompt follows a single-valued option: after a list option it would be read as a tool name; a
 # resume names its session just before the mode
 if [ "$mode" = resume ]; then
-  set -- "$@" --resume "$rsid" --permission-mode "$pm" "You are resumed by the launcher after a stop. Read $f again: it is the brief you were started with. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Then send the router your brief names one SendMessage saying you are back, with those four outputs, and end your turn: its next task follows as a message. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence. $exceptionsent $installsentence."
+  set -- "$@" --resume "$rsid" --permission-mode "$pm" "You are resumed by the launcher after a stop. Read $f again: it is the brief you were started with. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Then send the router your brief names one SendMessage saying you are back, with those four outputs, and end your turn: its next task follows as a message. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence. $installsentence."
 else
-set -- "$@" --permission-mode "$pm" "You are a fresh worker session. Read $f in full and do exactly what it says. When your work is finished, send one self-contained report by SendMessage to the router your brief names, then end your turn; you stay alive for follow-up tasks. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence. $exceptionsent $installsentence."
+set -- "$@" --permission-mode "$pm" "You are a fresh worker session. Read $f in full and do exactly what it says. When your work is finished, send one self-contained report by SendMessage to the router your brief names, then end your turn; you stay alive for follow-up tasks. First action: git rev-parse --show-toplevel must print $wt (if it prints anything else, report that and stop); then git branch --show-current, git log --oneline -6, git status --short. Your shell runs in a sandbox: give every network command a timeout (a host outside the sandbox makes it wait). On a refusal or \"Operation not permitted\", never route around it: stop and judge it. If the command needs the owner's keys, keychain, tokens or identity, real app data, a push, or a host the task does not name, report the exact command for the owner to run; $blocksentence. $installsentence."
 fi
 cd "$wt"
 rc=0; started=$("$C" "$@" 2>&1) || rc=$?
