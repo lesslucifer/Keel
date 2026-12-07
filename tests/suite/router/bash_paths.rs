@@ -4,9 +4,20 @@ compiled!();
 
 use super::*;
 
+/// What the program prints for one input object.
+fn output(input: &serde_json::Value) -> serde_json::Value {
+    let mut c = common::cmd("jq");
+    c.args(["-c", "-f"]).arg(root().join("scripts/router-bash-paths.jq")).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = c.spawn().unwrap();
+    std::io::Write::write_all(child.stdin.as_mut().unwrap(), input.to_string().as_bytes()).unwrap();
+    let o = child.wait_with_output().unwrap();
+    assert!(o.status.success(), "jq failed on {input}: {}", String::from_utf8_lossy(&o.stderr));
+    serde_json::from_slice(&o.stdout).unwrap()
+}
+
 /// What the program prints for `command` run in `cwd`: {paths, deny}. Home is /Users/u, the shared git dir /m/.git.
 fn read(command: &str, cwd: &str) -> serde_json::Value {
-    let input = serde_json::json!({
+    output(&serde_json::json!({
         "command": command, "cwd": cwd, "home": "/Users/u", "gitdir": "/m/.git",
         "protected": [
             {"path": "/Users/u/.ssh", "why": "ssh"},
@@ -14,14 +25,7 @@ fn read(command: &str, cwd: &str) -> serde_json::Value {
             {"path": "/m/.router", "why": "router"},
             {"path": "/w/wt/.git", "why": "wtgit"},
         ]
-    });
-    let mut c = common::cmd("jq");
-    c.args(["-c", "-f"]).arg(root().join("scripts/router-bash-paths.jq")).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = c.spawn().unwrap();
-    std::io::Write::write_all(child.stdin.as_mut().unwrap(), input.to_string().as_bytes()).unwrap();
-    let o = child.wait_with_output().unwrap();
-    assert!(o.status.success(), "jq failed on {command:?}: {}", String::from_utf8_lossy(&o.stderr));
-    serde_json::from_slice(&o.stdout).unwrap()
+    }))
 }
 
 fn denied(command: &str) -> Option<String> {
@@ -215,5 +219,37 @@ fn the_owners_tilde_name_in_any_case_and_posix_classes_are_read() {
     }
     for cmd in ["cat ~/.s[[:digit:]]h/id", "cat ~/.s[[:upper:]]h/id", "cat ~/.s[[:space:]]h/id", "scp host:~/f g"] {
         assert_eq!(denied(cmd), None, "{cmd:?}");
+    }
+}
+
+/// Epic review round 1 (the `..` bypass): a glob word's `.` and `..` components are folded before the glob is
+/// compared, as a plain word's are, so `../*/.router` from a worktree beside the main checkout is a hit, and a
+/// climb above the root lands where the shell lands. A glob that reaches nothing protected still passes.
+#[test]
+fn a_glob_words_dot_and_dot_dot_components_are_folded_before_it_is_matched() {
+    let input = |command: &str| {
+        serde_json::json!({
+            "command": command, "cwd": "/Users/u/proj/misc/Keel-E-SANDBOXCLEAN", "home": "/Users/u",
+            "gitdir": "/Users/u/proj/misc/Keel/.git",
+            "protected": [
+                {"path": "/Users/u/.ssh", "why": "ssh"},
+                {"path": "/Users/u/proj/misc/Keel/.router", "why": "router"},
+            ]
+        })
+    };
+    for (cmd, why) in [
+        ("cat ../*/.router/keys/x", "router"),
+        ("ls ../*/.router", "router"),
+        ("cat ../Keel*/.router/keys/x", "router"),
+        ("cat ../../../../../../Users/*/.ssh/id_rsa", "ssh"),
+        ("cat ./../*/.router/keys/x", "router"),
+        ("cat ../*/../*/.router/keys/x", "router"),
+        ("printf x > ../*/.router/f", "router"),
+    ] {
+        let r = output(&input(cmd))["deny"].as_str().map(str::to_string).unwrap_or_else(|| panic!("{cmd:?} was not denied"));
+        assert!(r.contains("can match") && r.contains(why), "{cmd:?}: {r}");
+    }
+    for cmd in ["cat ../*/.gitignore", "cat ../*/.ssh.old", "cd src/*; ls", "cargo test"] {
+        assert_eq!(output(&input(cmd))["deny"], serde_json::Value::Null, "{cmd:?}");
     }
 }

@@ -583,6 +583,12 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
         // the router's folder of the main checkout (the 2026-12-06 store), by path and relative
         (format!("sqlite3 {m}/.router/app/store.db .tables"), ".router"),
         ("ls ../main/.router/app".to_string(), ".router"),
+        // epic review round 1: a glob word's . and .. are folded before it is matched, so a sibling reached by * is denied
+        ("cat ../*/.ssh/id".to_string(), ".ssh"),
+        ("ls ../*/.ssh".to_string(), ".ssh"),
+        ("cat ../*/.router/keys/x".to_string(), ".router"),
+        ("printf x > ../*/.router/f".to_string(), ".router"),
+        ("cat ../*/../*/.router/x".to_string(), ".router"),
         // the shared git dir
         (format!("cat {m}/.git/config"), "shared git dir"),
         (format!("cp x {m}/.git/hooks/pre-commit"), "shared git dir"),
@@ -630,6 +636,7 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
         "cd app && node shots/run.ts",
         "cd src/* && ls",
         "cd target/deb*",
+        "cat ../*/.gitignore",
         "scripts/router-scratch.sh new",
         "sh scripts/router-app.sh status",
         "ls .gitignore",
