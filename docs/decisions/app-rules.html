@@ -9,14 +9,14 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>Decisions: the design workflow (rule book)</h1>
-      <p>The rules an agent follows to design or change Keel's window, and the tables every screen agrees on.</p>
+      <p>The rules an agent follows to design or change Keel's window, and the tables every screen shares.</p>
       <div class="meta">T2 · decisions · current truth · 2026-12-06 · Keel · carries DEC-97 · the choice: <a href="app.html#dec-97">DEC-97</a> · the look: <a href="app.html#dec-72">DEC-72</a></div>
     </div>
   </header>
   <main>
 
 <h2 id="what">What this is</h2>
-<p data-c="what-sentence">Keel's look is not here: it is <code>tailwind.config.js</code> and <code>styles.css</code> (DEC-72).</p>
+<p data-c="what-sentence">Keel's look lives in <code>tailwind.config.js</code> and <code>styles.css</code> (DEC-72).</p>
 <table data-c="where-facts-live">
   <thead><tr><th>The fact</th><th>Lives in</th></tr></thead>
   <tbody>
@@ -311,7 +311,7 @@
     <tr><td>every other colour (canvas, card, line, edge, ink, ink-secondary, primary, outline, dim)</td><td>chrome: no meaning; dim is the popup's layer</td><td>none; values in <code>tailwind.config.js</code> (DEC-72)</td></tr>
   </tbody>
 </table>
-<p data-c="colours-measured">Measured 2026-12-06: the four fills live in Pill.tsx only, <code>text-problem</code> in ProblemLine.tsx; no waiver.</p>
+<p data-c="colours-measured">Measured 2026-12-07: the four fills live in Pill.tsx only, <code>text-problem</code> in ProblemLine.tsx; no waiver.</p>
 
 <h2 id="words">Words</h2>
 <p data-c="words-how">One row per thing the window names, read from screens and parts. The never column lists only a second word for the same thing; a clash is recorded, left in code. The twelve statuses are the router's, capitalised and bold. Added by W3-W7.</p>
@@ -428,7 +428,7 @@
 </table>
 
 <h2 id="keys">Keys</h2>
-<p data-c="keys-how">One row per pattern in <code>app/src/window</code>; one no screen has yet is not added.</p>
+<p data-c="keys-how">One row per pattern in <code>app/src/window</code>; none unused.</p>
 <table data-c="keys-table">
   <thead><tr><th>Action</th><th>Keys</th><th>Where it is today</th></tr></thead>
   <tbody>
