@@ -36,6 +36,28 @@ const PIN = (
   </svg>
 );
 
+const specRun = (state: Run['state'], over: Partial<Run> = {}): Run => ({
+  project: 'p0a1b2c3d',
+  item: 'e-appbuild-w4',
+  action: 'sign',
+  branch: 'wu/E-APPBUILD/w4-graph',
+  kind: 'sign',
+  line: 'keel mr confirm wu 0f1e2d3c4b5a69788796a5b4c3d2e1f001234567 --as you',
+  folder: '/Users/you/code/keel-w4',
+  startedAt: '2026-12-07T09:30:00+07:00',
+  endedAt: state === 'running' ? null : '2026-12-07T09:32:05+07:00',
+  state,
+  code: state === 'done' ? 0 : state === 'failed' ? 2 : null,
+  output: '',
+  cut: false,
+  note: '',
+  needsInput: false,
+  ...over,
+});
+
+/** An action entry for a specimen, with its state's fields at their rest. */
+const e = (id: string, words: string, care: Care, over: Partial<ActionEntry> = {}): ActionEntry => ({ id, words, care, opens: false, run: null, running: false, off: false, ...over });
+
 const CARD_TEXT = (
   <>
     <p className="m-0 text-body text-ink">E-APPBUILD</p>
@@ -81,15 +103,17 @@ const TILE: TileProps = {
   dependsOn: [{ name: 'W3: the board and its left pane', outside: false }],
   workers: [{ name: 'e-appbuild-w4', word: 'Busy' }],
   links: ['Plan', 'Changes'],
-  actions: [{ label: 'Sign off', care: 'none' }, { label: 'Run the tests', care: 'types the line' }, { label: 'Remove the scratch', care: 'asks first' }],
+  actions: [e('sign', 'Sign off…', 'none'), e('test', 'Run the tests', 'types the line', { opens: true }), e('clean', 'Remove the scratch', 'asks first', { opens: true })],
   problem: null,
   picked: true,
   onPick: noop,
   onOpenLink: noop,
+  onPressAction: noop,
+  now: new Date('2026-12-07T09:32:05+07:00'),
 };
 const tile = (change: Partial<TileProps>) => {
   const p = { ...TILE, ...change };
-  return <Tile kind={p.kind} code={p.code} status={p.status} name={p.name} badges={p.badges} waits={p.waits} description={p.description} dependsOn={p.dependsOn} workers={p.workers} links={p.links} actions={p.actions} problem={p.problem} picked={p.picked} onPick={p.onPick} onOpenLink={p.onOpenLink} off={p.off} />;
+  return <Tile kind={p.kind} code={p.code} status={p.status} name={p.name} badges={p.badges} waits={p.waits} description={p.description} dependsOn={p.dependsOn} workers={p.workers} links={p.links} actions={p.actions} problem={p.problem} picked={p.picked} onPick={p.onPick} onOpenLink={p.onOpenLink} onPressAction={p.onPressAction} now={p.now} off={p.off} />;
 };
 const BARE: Partial<TileProps> = { badges: [], waits: false, description: [], dependsOn: [], workers: [], links: [], actions: [], picked: false };
 
@@ -114,14 +138,14 @@ const gt = (id: string, parent: string | null, change: Partial<TileData>): TileD
   ...change,
 });
 const GRAPH_TILES: TileData[] = [
-  gt('e-demo', null, { name: 'E-DEMO: a small epic', description: ['Three parts, one after another.'], links: ['Epic plan'], actions: [{ label: 'Push main', care: 'none' }] }),
+  gt('e-demo', null, { name: 'E-DEMO: a small epic', description: ['Three parts, one after another.'], links: ['Epic plan'], actions: [e('push', 'Push main…', 'none')] }),
   gt('e-demo-w1', 'e-demo', { name: 'W1: the base', status: 'merged' }),
   gt('e-demo-w2', 'e-demo', { name: 'W2: the middle', deps: ['e-demo-w1'], dependsOn: [{ name: 'W1: the base', outside: false }], workers: [{ name: 'e-demo-w2', word: 'Busy' }], links: ['Changes'] }),
-  gt('e-demo-w3', 'e-demo', { name: 'W3: the end', status: 'to-sign', waits: true, deps: ['e-demo-w2'], dependsOn: [{ name: 'W2: the middle', outside: false }], actions: [{ label: 'Sign off', care: 'none' }, { label: 'Run the tests', care: 'asks first' }] }),
+  gt('e-demo-w3', 'e-demo', { name: 'W3: the end', status: 'to-sign', waits: true, deps: ['e-demo-w2'], dependsOn: [{ name: 'W2: the middle', outside: false }], actions: [e('sign', 'Sign off…', 'none'), e('test', 'Run the tests…', 'asks first', { opens: true })] }),
 ];
 const graph = (change: { tiles?: TileData[]; moved?: Parameters<typeof Graph>[0]['moved']; off?: boolean }) => (
   <div className="w-full overflow-x-auto">
-    <Graph tiles={change.tiles ?? GRAPH_TILES} moved={change.moved ?? {}} onMove={noop} onLayOut={noop} picked="e-demo-w2" onPick={noop} onOpenLink={noop} note="" focus={null} off={change.off ?? false} />
+    <Graph tiles={change.tiles ?? GRAPH_TILES} moved={change.moved ?? {}} onMove={noop} onLayOut={noop} picked="e-demo-w2" onPick={noop} onOpenLink={noop} onPressAction={noop} now={new Date('2026-12-07T09:32:05+07:00')} note="" focus={null} off={change.off ?? false} />
   </div>
 );
 
@@ -164,7 +188,7 @@ const NOTICE: NoticeEntry = {
   badges: [{ text: 'app', tone: 'info' }],
   waits: false,
   links: ['Plan'],
-  actions: [{ label: 'Sign off', care: 'none' }],
+  actions: [e('sign', 'Sign off…', 'none')],
   answer: null,
   problem: null,
   unread: true,
@@ -177,17 +201,14 @@ const QUESTION = {
   badges: [{ text: 'app', tone: 'info' }],
   waits: true,
   links: ['Plan', 'Changes'],
-  actions: [
-    { label: 'Merge later', care: 'types the line' },
-    { label: 'Remove the scratch', care: 'asks first' },
-  ],
+  actions: [e('later', 'Merge later', 'types the line', { opens: true }), e('clean', 'Remove the scratch…', 'asks first', { opens: true })],
   answer: { id: 'answer', prompt: 'Merge E-SANDTRIM first this time?', choices: ['Yes', 'No'], typed: true },
 } satisfies Partial<NoticeEntry>;
 
 const notice = (change: Partial<NoticeEntry> = {}, extra: { delivery?: Delivery | null; picked?: boolean; off?: boolean } = {}) => {
   const p = { ...NOTICE, ...change };
   return (
-    <NoticeCard alert={p} unread={p.unread} delivery={extra.delivery ?? null} onAnswer={noop} onCopy={noop} onOpenLink={noop} picked={extra.picked ?? false} onPick={noop} off={extra.off ?? false} />
+    <NoticeCard alert={p} unread={p.unread} delivery={extra.delivery ?? null} onAnswer={noop} onCopy={noop} onOpenLink={noop} onPressAction={noop} now={new Date('2026-12-07T09:32:05+07:00')} picked={extra.picked ?? false} onPick={noop} off={extra.off ?? false} />
   );
 };
 const noticeList = (count: number): NoticeEntry[] =>
@@ -202,6 +223,8 @@ const notices = (alerts: readonly NoticeEntry[], extra: { shown?: number; readin
     onAnswer={noop}
     onCopy={noop}
     onOpenLink={noop}
+    onPressAction={noop}
+    now={new Date('2026-12-07T09:32:05+07:00')}
     note={extra.note ?? ''}
     picked={extra.picked ?? null}
     onPick={noop}
@@ -476,8 +499,10 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'no actions', draw: () => tile({ ...BARE }), span: 2 },
     { state: 'depends on', draw: () => tile({ ...BARE, dependsOn: [{ name: 'W2: the basic parts', outside: false }, { name: 'W1 of the other epic', outside: true }] }), span: 2 },
     { state: 'with a problem', draw: () => tile({ ...BARE, kind: 'Item', code: 'e-appbuild-w9', status: null, name: 'e-appbuild-w9', problem: 'An item could not be read: e-appbuild-w9: its name is missing' }), span: 2 },
+    { state: 'running', draw: () => tile({ ...BARE, actions: [e('sign', 'Sign off…', 'none', { running: true, run: specRun('running') })] }), span: 2 },
+    { state: 'ended', draw: () => tile({ ...BARE, actions: [e('sign', 'Sign off…', 'none', { run: specRun('done') })] }), span: 2 },
     { state: 'off', draw: () => tile({ off: true }), span: 2 },
-    { state: 'long value wraps', draw: () => tile({ name: LONG, description: [LONG], dependsOn: [{ name: LONG, outside: true }], workers: [{ name: LONG, word: 'Busy' }], links: [LONG], actions: [{ label: LONG, care: 'asks first' }] }), span: 2 },
+    { state: 'long value wraps', draw: () => tile({ name: LONG, description: [LONG], dependsOn: [{ name: LONG, outside: true }], workers: [{ name: LONG, word: 'Busy' }], links: [LONG], actions: [e('long', LONG, 'asks first', { opens: true })] }), span: 2 },
   ],
   // Dragging is not a box: a drag needs a pointer held; the integration test drives it.
   Graph: [
@@ -557,6 +582,8 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'not sent', draw: () => notice(QUESTION, { delivery: { state: 'not-sent', answer: 'Yes', args: NOTICE_ARGS, why: 'The router is not running: start it to answer.', line: null } }), span: 2 },
     { state: 'with a problem', draw: () => notice({ item: null, code: 'n-broken', key: 'store:n-broken:6', n: 6, headline: '', lines: [], status: null, badges: [], links: [], actions: [], problem: 'An item could not be read: n-broken: its name is missing' }), span: 2 },
     { state: 'picked', draw: () => notice({}, { picked: true }), span: 2 },
+    { state: 'running', draw: () => notice({ ...QUESTION, actions: [e('sync', 'Sync…', 'none', { running: true, run: specRun('running') })] }), span: 2 },
+    { state: 'ended', draw: () => notice({ ...QUESTION, actions: [e('sync', 'Sync…', 'none', { run: specRun('done') })] }), span: 2 },
     { state: 'off', draw: () => notice(QUESTION, { off: true }), span: 2 },
     {
       state: 'long value wraps',
@@ -565,7 +592,7 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
           headline: LONG,
           lines: [LONG],
           links: [LONG],
-          actions: [{ label: LONG, care: 'asks first' }],
+          actions: [e('long', LONG, 'asks first', { opens: true })],
           badges: [{ text: LONG, tone: 'info' }],
           answer: { id: 'answer', prompt: LONG, choices: [LONG], typed: true },
           waits: true,

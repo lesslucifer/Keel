@@ -53,6 +53,8 @@ function Held({ alerts, reading = false, note = '', deliveries = new Map<string,
       onAnswer={onAnswer}
       onCopy={onCopy}
       onOpenLink={onOpenLink}
+      onPressAction={vi.fn()}
+      now={new Date('2026-12-07T09:30:00Z')}
       note={note}
       picked={null}
       onPick={onPick}
@@ -107,7 +109,7 @@ test("each card gets the delivery of its item, and an answer, a copy and a link 
   const onAnswer = vi.fn();
   const onOpenLink = vi.fn();
   const onPick = vi.fn();
-  render(<Notices alerts={[question]} onShowMore={vi.fn()} reading={false} deliveries={deliveries} onAnswer={onAnswer} onCopy={vi.fn()} onOpenLink={onOpenLink} note="" picked={null} onPick={onPick} />);
+  render(<Notices alerts={[question]} onShowMore={vi.fn()} reading={false} deliveries={deliveries} onAnswer={onAnswer} onCopy={vi.fn()} onOpenLink={onOpenLink} onPressAction={vi.fn()} now={new Date('2026-12-07T09:30:00Z')} note="" picked={null} onPick={onPick} />);
   expect(screen.getByText(/^Sent at .*: Yes\.$/)).toBeInTheDocument();
   await user.click(screen.getByRole('button', { name: 'Yes' }));
   expect(onAnswer).toHaveBeenCalledWith(question, { action: 'answer', choice: 'Yes' });

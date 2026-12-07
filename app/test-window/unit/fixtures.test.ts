@@ -228,8 +228,8 @@ describe('the graph views (E-APPBUILD.W4): each draws the tile states its look n
 
   test('graph: Push the branch asks first, and the app\'s own test line only types', () => {
     const actions = tilesOfView('graph', 'e-graph').flatMap((t) => t.actions);
-    expect(actions.find((a) => a.label === 'Push the branch')?.care).toBe('asks first');
-    expect(actions.find((a) => a.label === 'Run the window tests')?.care).toBe('types the line');
+    expect(actions.find((a) => a.words.startsWith('Push the branch'))?.care).toBe('asks first');
+    expect(actions.find((a) => a.words.startsWith('Run the window tests'))?.care).toBe('types the line');
   });
 
   test('graph-long: a name, a description line, a link label and a dependency name each long enough to wrap', () => {

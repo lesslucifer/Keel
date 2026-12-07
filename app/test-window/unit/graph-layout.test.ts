@@ -117,8 +117,8 @@ describe('tilesOf', () => {
 
   test('actions: each label with its care in words, from the level after the floor', () => {
     expect(tile('e-x', 'e-x-w3').actions).toEqual([
-      { label: 'Sign off', care: 'none' },
-      { label: 'Run the tests', care: 'asks first' },
+      { id: 'sign', words: 'Sign off…', care: 'none', opens: true, run: null, running: false, off: false },
+      { id: 'run', words: 'Run the tests…', care: 'asks first', opens: true, run: null, running: false, off: false },
     ]);
     expect(tile('e-x', 'e-x-w1').actions).toEqual([]);
   });
@@ -130,16 +130,16 @@ describe('tilesOf', () => {
     });
     const row = v.live.rows.find((r) => r.id === 'e-x-w1') as LiveRow;
     row.acts = [{ id: 'push', level: 'needs-review', raised: 'it pushes' } satisfies LiveAct];
-    expect(tile('e-x', 'e-x-w1', v).actions).toEqual([{ label: 'Push', care: 'asks first' }]);
+    expect(tile('e-x', 'e-x-w1', v).actions).toEqual([{ id: 'push', words: 'Push…', care: 'asks first', opens: true, run: null, running: false, off: false }]);
     row.acts = [];
-    expect(tile('e-x', 'e-x-w1', v).actions).toEqual([{ label: 'Push', care: 'asks first' }]);
+    expect(tile('e-x', 'e-x-w1', v).actions).toEqual([{ id: 'push', words: 'Push…', care: 'asks first', opens: true, run: null, running: false, off: false }]);
   });
 
   test('a normal action types the line', () => {
     const v = viewOf();
     const row = v.live.rows.find((r) => r.id === 'e-x-w3') as LiveRow;
     row.acts = [{ id: 'run', level: 'normal', raised: null }];
-    expect(tile('e-x', 'e-x-w3', v).actions[1]).toEqual({ label: 'Run the tests', care: 'types the line' });
+    expect(tile('e-x', 'e-x-w3', v).actions[1]).toEqual({ id: 'run', words: 'Run the tests…', care: 'types the line', opens: true, run: null, running: false, off: false });
   });
 });
 

@@ -36,8 +36,8 @@ const ids = (): string[] => EPIC.map((t) => t.id);
 
 type Props = Parameters<typeof Graph>[0];
 const draw = (change: Partial<Props> = {}) => {
-  const props = { onMove: vi.fn(), onLayOut: vi.fn(), onPick: vi.fn(), onOpenLink: vi.fn(), ...change };
-  const view = render(<Graph tiles={EPIC} moved={{}} picked={null} note="" focus={null} off={false} {...props} />);
+  const props = { onMove: vi.fn(), onLayOut: vi.fn(), onPick: vi.fn(), onOpenLink: vi.fn(), onPressAction: vi.fn(), now: new Date('2026-12-07T09:30:00Z'), ...change };
+  const view = render(<Graph tiles={EPIC} moved={{}} picked={null} note="" focus={null} off={false} {...props} onPressAction={vi.fn()} now={new Date('2026-12-07T09:30:00Z')} />);
   return { ...view, ...props };
 };
 
@@ -89,7 +89,7 @@ test('the svg is the box around every tile plus a gap, and a moved tile is drawn
   const svg = container.querySelector('svg[data-graph]') as SVGSVGElement;
   const plain = layout(EPIC, {}, {});
   expect(svg.getAttribute('width')).toBe(String(plain.width));
-  rerender(<Graph tiles={EPIC} moved={{ 'e-x-w3': { x: 2000, y: 700 } }} picked={null} note="" focus={null} off={false} onMove={vi.fn()} onLayOut={vi.fn()} onPick={vi.fn()} onOpenLink={vi.fn()} />);
+  rerender(<Graph tiles={EPIC} moved={{ 'e-x-w3': { x: 2000, y: 700 } }} picked={null} note="" focus={null} off={false} onMove={vi.fn()} onLayOut={vi.fn()} onPick={vi.fn()} onOpenLink={vi.fn()} onPressAction={vi.fn()} now={new Date('2026-12-07T09:30:00Z')} />);
   expect(at('e-x-w3')).toEqual({ x: 2000, y: 700 });
   expect(Number(svg.getAttribute('width'))).toBeGreaterThanOrEqual(2000 + TILE_WIDTH + GAP);
 });
@@ -314,7 +314,7 @@ test('the picked tile is the one with aria-current', () => {
 });
 
 test('a root with nothing under it draws its tile and No parts yet', () => {
-  render(<Graph tiles={tilesFor('e-empty')} moved={{}} picked={null} note="" focus={null} off={false} onMove={vi.fn()} onLayOut={vi.fn()} onPick={vi.fn()} onOpenLink={vi.fn()} />);
+  render(<Graph tiles={tilesFor('e-empty')} moved={{}} picked={null} note="" focus={null} off={false} onMove={vi.fn()} onLayOut={vi.fn()} onPick={vi.fn()} onOpenLink={vi.fn()} onPressAction={vi.fn()} now={new Date('2026-12-07T09:30:00Z')} />);
   expect(document.querySelectorAll('[data-tile]')).toHaveLength(1);
   expect(screen.getByText('No parts yet.')).toBeInTheDocument();
   expect(document.querySelectorAll('path[data-line]')).toHaveLength(0);
@@ -329,7 +329,7 @@ test('Lay out again calls onLayOut; off turns it off and moving still works', ()
   const { onLayOut, onMove, rerender } = draw();
   fireEvent.click(screen.getByRole('button', { name: 'Lay out again' }));
   expect(onLayOut).toHaveBeenCalledTimes(1);
-  rerender(<Graph tiles={EPIC} moved={{}} picked={null} note="" focus={null} off onMove={onMove} onLayOut={onLayOut} onPick={vi.fn()} onOpenLink={vi.fn()} />);
+  rerender(<Graph tiles={EPIC} moved={{}} picked={null} note="" focus={null} off onMove={onMove} onLayOut={onLayOut} onPick={vi.fn()} onOpenLink={vi.fn()} onPressAction={vi.fn()} now={new Date('2026-12-07T09:30:00Z')} />);
   expect(screen.getByRole('button', { name: 'Lay out again' })).toBeDisabled();
   fireEvent.keyDown(press('e-x-w1'), { key: 'ArrowRight' });
   expect(onMove).toHaveBeenCalledTimes(1);
@@ -394,7 +394,7 @@ test('the focused item\'s tile is scrolled into view', () => {
   Element.prototype.scrollIntoView = scrollIntoView;
   const { rerender } = draw();
   expect(scrollIntoView).not.toHaveBeenCalled();
-  rerender(<Graph tiles={EPIC} moved={{}} picked={null} note="" focus="e-x-w2" off={false} onMove={vi.fn()} onLayOut={vi.fn()} onPick={vi.fn()} onOpenLink={vi.fn()} />);
+  rerender(<Graph tiles={EPIC} moved={{}} picked={null} note="" focus="e-x-w2" off={false} onMove={vi.fn()} onLayOut={vi.fn()} onPick={vi.fn()} onOpenLink={vi.fn()} onPressAction={vi.fn()} now={new Date('2026-12-07T09:30:00Z')} />);
   expect(scrollIntoView).toHaveBeenCalledTimes(1);
   expect(scrollIntoView.mock.contexts[0]).toBe(slot('e-x-w2'));
 });

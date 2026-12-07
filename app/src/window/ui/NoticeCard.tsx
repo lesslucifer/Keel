@@ -3,12 +3,13 @@
  * @tier T2 — owns how an alert reads: which facts, in which order, in which words, and how an answer and its delivery show
  * @use one alert in the right pane, from the log or the store, answered on the card when it asks
  * @avoid an item drawn in the graph — use Tile · one root item in the left pane — use RootCard
- * @states alert from the log · alert from the store · question · unread · read · waits on you · sending · sent · not sent · with a problem · picked · off · long value wraps
- * @madeof Card · StatusPill · Pill · Button · TextBox · Link · ProblemLine
+ * @states alert from the log · alert from the store · question · unread · read · waits on you · sending · sent · not sent · with a problem · picked · running · ended · off · long value wraps
+ * @madeof Card · StatusPill · Pill · Button · TextBox · Link · ProblemLine · ActionRow
  */
 import { useEffect, useState } from 'react';
 import type { Delivery } from '../../shared/router.ts';
 import { deliveryWords, timeText, type NoticeAnswer, type NoticeEntry } from '../notices.ts';
+import { ActionRow } from './ActionRow.tsx';
 import { Button } from './Button.tsx';
 import { Card } from './Card.tsx';
 import { Link } from './Link.tsx';
@@ -30,6 +31,10 @@ export interface NoticeCardProps {
   onCopy: () => void;
   /** A link pressed, with its index in the item's links. */
   onOpenLink: (index: number) => void;
+  /** Another action's button pressed; the Board runs it or opens the popup at its step. */
+  onPressAction: (id: string) => void;
+  /** The clock a running action counts from. */
+  now: Date;
   picked: boolean;
   onPick: () => void;
   /** A build mismatch: every control off; the press still picks. */
@@ -43,7 +48,7 @@ export function noticeLabel(alert: NoticeEntry, now: Date = new Date()): string 
   return alert.headline === '' ? head : `${head}: ${alert.headline}`;
 }
 
-export function NoticeCard({ alert, unread, delivery, onAnswer, onCopy, onOpenLink, picked, onPick, off = false }: NoticeCardProps) {
+export function NoticeCard({ alert, unread, delivery, onAnswer, onCopy, onOpenLink, onPressAction, now, picked, onPick, off = false }: NoticeCardProps) {
   const [typed, setTyped] = useState('');
   const sending = delivery?.state === 'sending';
   const answer = alert.answer;
@@ -104,13 +109,7 @@ export function NoticeCard({ alert, unread, delivery, onAnswer, onCopy, onOpenLi
           )}
         </div>
       )}
-      {alert.actions.length === 0
-        ? null
-        : alert.actions.map((action) => (
-            <p key={action.label} className="m-0 break-words text-ui-sm text-ink">
-              {`${action.label}: ${action.care}`}
-            </p>
-          ))}
+      {alert.actions.length === 0 ? null : <ActionRow actions={alert.actions} now={now} onPress={onPressAction} off={off} />}
     </>
   );
 

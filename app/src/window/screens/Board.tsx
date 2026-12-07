@@ -1,23 +1,27 @@
 // The Board (E-APPBUILD.W3, docs/work/2026-12-06-board-design.json): the window's one screen, four regions. The left
 // pane holds the project, the router and one card per root item (an epic, a work unit or a step with no parent);
-// the middle draws the picked one as a Graph (E-APPBUILD.W4, docs/work/2026-12-06-board-graph-design.json): a tile for
-// it and for each item under it, moved by drag and keys, the places kept by item code until the window closes, a
-// link on a tile sent as live.link; the right and bottom panes are drawn empty until W5 and W7. The left, right and bottom panes resize by their edges between a least and a most size, the
-// middle keeping at least 360 px; a size lasts until the window closes. A build mismatch says so and turns every
-// button off; picking a card runs nothing and still works. A pane's size is an empty svg's width or height, as
-// the old run dock reserved its stage: an inline style is blocked by the packaged content policy. A project git does
-// not gate (E-APPBUNDLE.W5, its state's warning) says so under its name, with one button that sends terminal.hooks.
+// the middle draws the picked one as a Graph (E-APPBUILD.W4): a tile for it and for each item under it, moved by drag
+// and keys, a link on a tile sent as live.link; the right pane is the notices list (W5); the bottom pane waits for
+// W7's terminal tabs. E-APPBUILD.W6: a press on a tile, a store alert naming an item or a macOS alert opens that item
+// in a Popup (its ItemDetail), every action is an ActionRow button that runs now or opens the popup at its step, and
+// a run shows in its own button with a spinner and the time it has run. A build mismatch says so and turns every
+// button off; picking a card runs nothing and still works. A pane's size is an empty svg's width or height, as the
+// old run dock reserved its stage: an inline style is blocked by the packaged content policy.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { workerRows } from '../../shared/workers.ts';
 import type { RouterButton } from '../../shared/router.ts';
 import type { AnswerArgs, Delivery } from '../../shared/router.ts';
+import type { LiveAction } from '../../shared/contract.ts';
+import { requestOf, entriesOf, unitOfSignOff, type ActionEntry } from '../acts.ts';
 import { pickAfterRead, paneBounds, rootCards, type PaneSizes } from '../board.ts';
+import { detailOf, itemOfAlert, type Detail } from '../detail.ts';
 import { tilesOf, type Place } from '../graph.ts';
 import { alertsOf, markRead, PAGE_SIZE, readMarks, windowStorage, type NoticeAnswer, type NoticeEntry } from '../notices.ts';
 import { WINDOW_BUILD, sameBuild } from '../build.ts';
-import { deliveryKey, sinceText, useAction, useRouter, useWaiting, useWindowSize, type AppStateView } from '../hooks.ts';
-import { Button, Graph, Notices, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter } from '../ui/index.ts';
+import { deliveryKey, sinceText, useAction, useHistoryItem, useRouter, useRuns, useUnit, useWaiting, useWindowSize, type AppStateView } from '../hooks.ts';
+import { Button, Graph, ItemDetail, Notices, Popup, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter } from '../ui/index.ts';
+import type { DetailAct } from '../ui/ItemDetail.tsx';
 
 const NOTHING_YET = 'Nothing yet: the router has published no epic or work unit.';
 
@@ -29,7 +33,13 @@ export interface BoardProps {
 }
 
 /** What the last act was, so its answer shows under the part that asked. */
-type Asked = 'add' | 'hooks' | 'router' | 'link' | 'notice-link' | null;
+type Asked = 'add' | 'hooks' | 'router' | 'link' | 'notice-link' | 'act' | 'popup-link' | null;
+
+/** The item open in the popup, and the action whose step takes the focus when a tile's button opened it. */
+interface OpenItem {
+  id: string;
+  at: string | null;
+}
 
 export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const { state, error, loading } = app;
@@ -38,6 +48,7 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const action = useAction(state?.packaged ?? true);
   const router = useRouter(project?.id ?? null);
   const frame = useWindowSize();
+  const runs = useRuns();
   const [starting, setStarting] = useState(false);
   const [asked, setAsked] = useState<Asked>(null);
   const [sizes, setSizes] = useState<PaneSizes>({ left: null, right: null, bottom: null });
@@ -47,6 +58,8 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const [noticePick, setNoticePick] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE_SIZE);
   const [read, setRead] = useState<ReadonlySet<string>>(() => readMarks(windowStorage(), ''));
+  const [open, setOpen] = useState<OpenItem | null>(null);
+  const [now, setNow] = useState(() => new Date());
   const focused = useRef<number | null>(null);
 
   const mismatch = state !== null && !sameBuild(windowBuild, state.build);
@@ -58,13 +71,36 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   useEffect(() => {
     if (focus !== null) focused.current = focus.seq;
     if (current !== picked) setPicked(current);
-    if (focusItem !== null) setTilePick(focusItem);
+    if (focusItem !== null) {
+      setTilePick(focusItem);
+      setOpen({ id: focusItem, at: null });
+    }
   }, [focus, focusItem, current, picked]);
+
+  const running = runs.some((run) => run.state === 'running');
+  useEffect(() => {
+    if (!running) {
+      setNow(new Date());
+      return undefined;
+    }
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
 
   const bounds = paneBounds(frame, sizes);
   const resize = (pane: keyof PaneSizes) => (size: number) => setSizes((s) => ({ ...s, [pane]: size }));
   const card = cards.find((c) => c.id === current);
-  const tiles = useMemo(() => (view === null || card === undefined ? [] : tilesOf(view, card.id, workers)), [view, card, workers]);
+  const tiles = useMemo(() => (view === null || card === undefined ? [] : tilesOf(view, card.id, workers, runs)), [view, card, workers, runs]);
+
+  const projectId = project?.id ?? '';
+  const history = useHistoryItem(projectId, open?.id ?? null);
+  const detail = useMemo(
+    () => (view === null || open === null ? null : detailOf(view, open.id, workers, runs, history.item, history.error)),
+    [view, open, workers, runs, history.item, history.error],
+  );
+  const unitId = detail === null ? null : (detail.steps.find((step) => step.unit !== null)?.unit ?? null);
+  const unit = useUnit(unitId);
+
   const move = (id: string, place: Place) => setMoves((all) => ({ ...all, [id]: place }));
   const layOut = () =>
     setMoves((all) => {
@@ -77,13 +113,13 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
     void action.run({ name: 'live.link', args: { item: id, index: String(index) } });
   };
 
-  const projectId = project?.id ?? '';
   useEffect(() => {
     setRead(readMarks(windowStorage(), projectId));
     setShown(PAGE_SIZE);
     setNoticePick(null);
+    setOpen(null);
   }, [projectId]);
-  const addresses = useMemo(() => (view === null ? [] : alertsOf(view, read)), [view, read]);
+  const addresses = useMemo(() => (view === null ? [] : alertsOf(view, read, runs)), [view, read, runs]);
   const deliveries = useMemo(() => {
     const map = new Map<string, Delivery>();
     if (project === undefined) return map;
@@ -91,9 +127,17 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
     for (const [key, delivery] of action.marks) if (key.startsWith(prefix)) map.set(key.slice(prefix.length), delivery);
     return map;
   }, [action.marks, project]);
+
+  const openAlert = (entry: NoticeEntry) => {
+    if (view === null) return;
+    const id = itemOfAlert(view, entry);
+    if (id !== null) setOpen({ id, at: null });
+  };
   const pickNotice = (key: string) => {
+    const entry = addresses.find((alert) => alert.key === key);
     setNoticePick(key);
     if (project !== undefined) setRead(markRead(windowStorage(), project.id, key));
+    if (entry !== undefined) openAlert(entry);
   };
   const answerNotice = (entry: NoticeEntry, answer: NoticeAnswer) => {
     if (project === undefined || entry.item === null) return;
@@ -125,6 +169,70 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
     void action.run({ name: 'live.link', args: { item: entry.item, index: String(index) } });
   };
 
+  /** The live action a holder reports, with the entry that said whether its press opens the popup. */
+  const actionOf = (code: string, id: string): { act: LiveAction; entry: ActionEntry } | null => {
+    if (view === null) return null;
+    const row = view.live.rows.find((r) => r.item?.code === code) ?? null;
+    const act = row?.item?.actions.find((a) => a.id === id) ?? null;
+    if (row === null || act === null) return null;
+    const entry = entriesOf(row, runs, view.live.catchingUp, 'tile', (a) => row.acts.find((seen) => seen.id === a.id)?.unit ?? unitOfSignOff(view, a)).find((e) => e.id === id);
+    return entry === undefined ? null : { act, entry };
+  };
+
+  const pressAction = (code: string, id: string) => {
+    const found = actionOf(code, id);
+    if (found === null) return;
+    if (found.entry.opens) {
+      setOpen({ id: code, at: id });
+      return;
+    }
+    setAsked('act');
+    void requestOf(code, found.act).then((request) => action.run(request));
+  };
+
+  const pressNoticeAction = (entry: NoticeEntry, id: string) => {
+    if (entry.item === null) return;
+    pressAction(entry.item, id);
+  };
+
+  const closePopup = () => setOpen(null);
+
+  const actInPopup = (d: DetailAct) => {
+    if (detail === null || detail.item === null || project === undefined) return;
+    const act = detail.item.actions.find((a) => a.id === d.id);
+    if (act === undefined) return;
+    const unitOfStep = detail.steps.find((step) => step.act.id === d.id)?.unit ?? null;
+    const step =
+      d.step === 'run' ? ({ kind: 'run' } as const)
+      : d.step === 'choice' ? ({ kind: 'choice', choice: d.choice } as const)
+      : d.step === 'text' ? ({ kind: 'text', text: d.text } as const)
+      : d.step === 'waive' ? ({ kind: 'waive', reason: d.reason } as const)
+      : d.step === 'waive-confirm' ? ({ kind: 'waive-confirm', reason: d.reason, code: d.code } as const)
+      : d.step === 'accept' ? ({ kind: 'accept', code: d.code } as const)
+      : d.step === 'sign' ? ({ kind: 'sign' } as const)
+      : d.step === 'changes' ? ({ kind: 'changes' } as const)
+      : ({ kind: 'copy', ...(d.choice !== undefined ? { choice: d.choice } : { text: d.text ?? '' }) } as const);
+    setAsked('act');
+    if (d.step === 'choice' || d.step === 'text') {
+      const args: AnswerArgs = { item: detail.id, action: act.id, ...(d.step === 'choice' ? { choice: d.choice } : { text: d.text }) };
+      void action.run({ name: 'live.act', args: { item: detail.id, action: act.id, ...(d.step === 'choice' ? { choice: d.choice } : { text: d.text }) } }, {
+        answer: { project: project.id, args, words: d.step === 'choice' ? d.choice : d.text },
+      });
+      return;
+    }
+    void requestOf(detail.id, act, step, unitOfStep).then((request) => action.run(request));
+  };
+
+  const openPopupLink = (index: number) => {
+    if (detail === null || project === undefined) return;
+    setAsked('popup-link');
+    const request =
+      detail.item === null
+        ? ({ name: 'history.link', args: { project: project.id, item: detail.id, index: String(index) } } as const)
+        : ({ name: 'live.link', args: { item: detail.id, index: String(index) } } as const);
+    void action.run(request);
+  };
+
   const press = (button: RouterButton) => {
     if (project === undefined) return;
     const args = { project: project.id };
@@ -152,9 +260,10 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
 
   const heard = view === null || view.router.run === null ? null : { heard: view.router.heard, lastAt: view.router.lastAt };
   const projectName = state === null ? (loading ? 'Reading the project…' : 'Project not read') : (project?.name ?? null);
+  const noteOf = (detailItem: Detail | null): string => (asked === 'act' && detailItem !== null && action.subject === detailItem.id ? action.note : '');
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-canvas text-body text-ink">
+    <div className="relative flex h-full flex-col overflow-hidden bg-canvas text-body text-ink">
       <div className="flex min-h-0 flex-1 overflow-x-auto">
         <div className="relative shrink-0">
           <svg aria-hidden="true" width={bounds.left.size} height="0" className="block" />
@@ -209,8 +318,13 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
                 onMove={move}
                 onLayOut={layOut}
                 picked={tilePick}
-                onPick={setTilePick}
+                onPick={(id) => {
+                  setTilePick(id);
+                  setOpen({ id, at: null });
+                }}
                 onOpenLink={openLink}
+                onPressAction={pressAction}
+                now={now}
                 note={asked === 'link' ? action.note : ''}
                 focus={focusItem}
                 off={mismatch}
@@ -231,6 +345,8 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
               onAnswer={answerNotice}
               onCopy={copyNotice}
               onOpenLink={openNoticeLink}
+              onPressAction={pressNoticeAction}
+              now={now}
               note={asked === 'notice-link' ? action.note : ''}
               picked={noticePick}
               onPick={pickNotice}
@@ -246,6 +362,23 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
           <Section />
         </section>
       </div>
+      {detail === null ? null : (
+        <Popup title={`${detail.kind} · ${detail.name}`} onClose={closePopup}>
+          <ItemDetail
+            detail={detail}
+            history={history}
+            unit={unit}
+            delivery={deliveries.get(detail.id) ?? null}
+            note={noteOf(detail)}
+            at={open?.at ?? null}
+            now={now}
+            onAct={actInPopup}
+            onOpenLink={openPopupLink}
+            onOpenItem={(code) => setOpen({ id: code, at: null })}
+            off={mismatch}
+          />
+        </Popup>
+      )}
     </div>
   );
 }

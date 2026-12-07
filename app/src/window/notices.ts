@@ -3,11 +3,11 @@
 // marks the window keeps for itself (the router is never told), the page of 20 with Show more, the words of an
 // answer's delivery and the time as the card reads it. Pure: a view and a storage in, values out.
 
-import type { LiveAction, LiveLevel, View } from '../shared/contract.ts';
+import type { LiveAction, LiveRow, Run, View } from '../shared/contract.ts';
 import { deliveryText, NOT_SENT_NO_ROUTER, type Delivery } from '../shared/router.ts';
 import { NO_ROUTER } from '../shared/live.ts';
+import { entriesOf, unitOfSignOff, type ActionEntry } from './acts.ts';
 import type { BadgeEntry } from './board.ts';
-import type { Care } from './graph.ts';
 
 /** The 20 newest alerts show; Show more adds this many older ones each press. */
 export const PAGE_SIZE = 20;
@@ -42,8 +42,8 @@ export interface NoticeEntry {
   waits: boolean;
   /** The label of each link, in the item's order. */
   links: readonly string[];
-  /** Each other action's label and care; the answer action is not here. */
-  actions: readonly { label: string; care: Care }[];
+  /** Each other action as the action path draws it; the answer action is not here. */
+  actions: readonly ActionEntry[];
   /** The answer action when it asks, with what it draws. */
   answer: { id: string; prompt: string; choices: readonly string[]; typed: boolean } | null;
   /** Why the row could not be read, or null. */
@@ -65,7 +65,6 @@ export interface MarksStorage {
   setItem(key: string, value: string): void;
 }
 
-const CARE: Record<LiveLevel, Care> = { predefined: 'none', normal: 'types the line', 'needs-review': 'asks first' };
 const READ_PREFIX = 'keel.notices.read';
 const EMPTY: ReadonlySet<string> = new Set();
 
@@ -80,7 +79,7 @@ export function keyOf(alert: Pick<NoticeEntry, 'source' | 'run' | 'code' | 'n'>)
   return alert.source === 'log' ? `log:${alert.run ?? ''}:${alert.n}` : `store:${alert.code ?? ''}:${alert.n}`;
 }
 
-function fromStore(row: View['live']['rows'][number]): NoticeEntry {
+function fromStore(view: View, row: LiveRow, runs: readonly Run[]): NoticeEntry {
   const item = row.item;
   const answerAction = item?.actions.find(isAnswer) ?? null;
   const entry: NoticeEntry = {
@@ -102,9 +101,9 @@ function fromStore(row: View['live']['rows'][number]): NoticeEntry {
     actions:
       item === null
         ? []
-        : item.actions
-            .filter((a) => !isAnswer(a))
-            .map((a) => ({ label: a.label, care: CARE[row.acts.find((seen) => seen.id === a.id)?.level ?? a.level] })),
+        : entriesOf(row, runs, view.live.catchingUp, 'card', (act) => row.acts.find((seen) => seen.id === act.id)?.unit ?? unitOfSignOff(view, act)).filter(
+            (entry) => entry.id !== answerAction?.id,
+          ),
     answer: answerAction === null ? null : { id: answerAction.id, prompt: answerAction.prompt, choices: [...answerAction.choices], typed: answerAction.typed },
     problem: row.problem,
     unread: true,
@@ -116,7 +115,7 @@ function fromStore(row: View['live']['rows'][number]): NoticeEntry {
  * One alert for each line of the update log and for each depth-0 row of the store that is a notice or that could
  * not be read; no epic, work unit or step row. Newest first by time, the larger n first at the same time.
  */
-export function alertsOf(view: View, memory: ReadonlySet<string> = EMPTY): NoticeEntry[] {
+export function alertsOf(view: View, memory: ReadonlySet<string> = EMPTY, runs: readonly Run[] = []): NoticeEntry[] {
   const entries: NoticeEntry[] = view.alerts.map((alert) => {
     const entry: NoticeEntry = {
       source: 'log',
@@ -144,7 +143,7 @@ export function alertsOf(view: View, memory: ReadonlySet<string> = EMPTY): Notic
   for (const row of view.live.rows) {
     if (row.depth !== 0) continue;
     if (row.item !== null && row.item.type !== 'notice') continue;
-    entries.push(fromStore(row));
+    entries.push(fromStore(view, row, runs));
   }
   for (const entry of entries) entry.unread = !memory.has(entry.key);
   return entries.sort((a, b) => timeValue(b.at) - timeValue(a.at) || b.n - a.n || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));

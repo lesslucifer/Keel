@@ -3,11 +3,13 @@
  * @tier T2 — owns how an item reads in the graph: which facts, in which order, in which words
  * @use one item drawn in the graph: everything it has, nothing cut
  * @avoid one root item in the left pane — use RootCard · an item's status alone — use StatusPill
- * @states picked · not picked · waits on you · with badges · with workers · no worker · with links · no links · with actions · no actions · depends on · with a problem · off · long value wraps
- * @madeof Card · Section · StatusPill · Pill · ProblemLine · Link
+ * @states picked · not picked · waits on you · with badges · with workers · no worker · with links · no links · with actions · no actions · running · ended · depends on · with a problem · off · long value wraps
+ * @madeof Card · Section · StatusPill · Pill · ProblemLine · Link · ActionRow
  */
+import type { ActionEntry } from '../acts.ts';
 import type { BadgeEntry } from '../board.ts';
-import type { Care, Dependency } from '../graph.ts';
+import type { Dependency } from '../graph.ts';
+import { ActionRow } from './ActionRow.tsx';
 import { Card } from './Card.tsx';
 import { Link } from './Link.tsx';
 import { Pill } from './Pill.tsx';
@@ -35,21 +37,25 @@ export interface TileProps {
   workers: readonly { name: string; word: string }[];
   /** The label of each link, in the item's order. */
   links: readonly string[];
-  /** Each action's label and its care in words; the buttons that run them come with the popup. */
-  actions: readonly { label: string; care: Care }[];
+  /** Each action as the action path draws it: its words, care, whether a press opens the popup, and its run. */
+  actions: readonly ActionEntry[];
   /** Why the row could not be read, or null. */
   problem: string | null;
   picked: boolean;
   onPick: () => void;
   /** A link pressed, by its index in the item's links. */
   onOpenLink: (index: number) => void;
+  /** An action's button pressed; the Board runs it or opens the popup at its step. */
+  onPressAction: (id: string) => void;
+  /** The clock a running action counts from. */
+  now: Date;
   /** A build mismatch: the links are words, not buttons; the press still picks. */
   off?: boolean;
 }
 
 const dependsText = (dependsOn: readonly Dependency[]): string => dependsOn.map((d) => (d.outside ? `${d.name} (outside this graph)` : d.name)).join(' · ');
 
-export function Tile({ kind, code, status, name, badges, waits, description, dependsOn, workers, links, actions, problem, picked, onPick, onOpenLink, off = false }: TileProps) {
+export function Tile({ kind, code, status, name, badges, waits, description, dependsOn, workers, links, actions, problem, picked, onPick, onOpenLink, onPressAction, now, off = false }: TileProps) {
   const foot = (
     <>
       <Section>
@@ -70,15 +76,7 @@ export function Tile({ kind, code, status, name, badges, waits, description, dep
         )}
       </Section>
       <Section>
-        {actions.length === 0 ? (
-          <p className="m-0 break-words text-legal text-ink-secondary">No actions</p>
-        ) : (
-          actions.map((a, at) => (
-            <p key={`${at}-${a.label}`} className="m-0 break-words text-ui-sm text-ink">
-              {`${a.label}: ${a.care}`}
-            </p>
-          ))
-        )}
+        {actions.length === 0 ? <p className="m-0 break-words text-legal text-ink-secondary">No actions</p> : <ActionRow actions={actions} now={now} onPress={onPressAction} off={off} />}
       </Section>
     </>
   );
