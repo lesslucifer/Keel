@@ -129,7 +129,10 @@ test('F16: New terminal opens a shell in the main folder, and an item\'s Termina
       await expect.poll(async () => (await screens(app)).length, { timeout: 30_000 }).toBe(1);
       await expect.poll(async () => (await screens(app)).some((s) => /[%$#❯>]/.test(flat(s))), { timeout: 30_000 }).toBe(true);
       await typeInLast(app, 'pwd');
-      await expect.poll(async () => (await screens(app)).some((s) => flat(s).includes(w.project)), { timeout: 30_000 }).toBe(true);
+      await expect.poll(async () => {
+        const s = await screens(app);
+        return s.length === 1 && flat(s[0] as string).includes(w.project);
+      }, { timeout: 30_000 }).toBe(true);
 
       const left = page.getByRole('complementary', { name: 'Left pane' });
       await left.getByRole('button', { name: /^Epic e-a:/ }).click();
@@ -141,7 +144,10 @@ test('F16: New terminal opens a shell in the main folder, and an item\'s Termina
       await dialog.getByRole('button', { name: 'Terminal' }).click();
       await expect.poll(async () => (await screens(app)).length, { timeout: 30_000 }).toBe(2);
       await typeInLast(app, 'pwd');
-      await expect.poll(async () => (await screens(app)).some((s) => flat(s).includes(w.folders.unit)), { timeout: 30_000 }).toBe(true);
+      await expect.poll(async () => {
+        const s = await screens(app);
+        return s.length === 2 && flat(s[1] as string).includes(w.folders.unit) && !flat(s[0] as string).includes(w.folders.unit);
+      }, { timeout: 30_000 }).toBe(true);
     } finally {
       await app.close();
     }

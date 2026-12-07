@@ -539,6 +539,7 @@ function popupGit(base: GitFacts): GitFacts {
 const popupView = (item: string): View =>
   viewWith((v) => {
     v.live = buildLive(popupStore(), null, fixtureFloor);
+    v.router.values = { ...v.router.values, 'worker/e-popup-w1': { state: 'busy', branch: 'wu/E-POPUP/w1-sign', tip: POPUP_PASS_TIP.slice(0, 7), dirty: 0, active: '2026-12-07T09:10:00+07:00' } };
     v.git = popupGit(v.git as GitFacts);
     v.focus = { wu: null, seq: 1, item };
   });

@@ -30,7 +30,13 @@ deviations: >-
   is walked in flows.test.tsx F7 alone; the browser walk still presses sign, waive and confirm.
   (5) The result pair is dated 2026-12-08 because the work ran past the owner's 2026-12-07 approval;
   the plan named it 2026-12-07. (6) The e2e specs are written and compile; none was run here (Chromium
-  runs in Keel's box), so each keeps "written, not run" in the flow table.
+  runs in Keel's box), so each keeps "written, not run" in the flow table. (7) Review round 1 found two
+  e2e claims the specs did not give: F8 and F9 named flow-sign.e2e.spec.ts, which presses neither merge,
+  push nor the rule commit, and F7's row listed waive-confirm and accept under a spec that skips the
+  typed code. The rows now say none with why (and F7 says which part flow-sign walks); flows-doc.test.ts
+  reads each named spec and fails unless it names its flow. Its nits are fixed too: appbuild's
+  no-notice-card locator is the notice's real code, flow-run's pwd polls name the one shell and its
+  folder, and the fake Attach worker has a router-store entry.
 evidence: >-
   Commits on wu/E-APPBUILD/w8-flows since the plan: f9f359b4 the WU plan pair; 3674561a the flows,
   browser walks, epic world, six e2e specs and the fake fixtures they need; 64df7456 EpicCard's part
@@ -38,7 +44,7 @@ evidence: >-
   and the module table retired; b88975c9 the board-terminals hand-off without Button, which a design
   builds; b9756b7a its deletion and doc note; 1f3d097c history-docs.test.ts; ce9eabf3 the contract
   test's message and the screens intro's contract link; 806a9d96 the owner's rule commit (the three
-  rule pages, Reviewed-By vuluu); then this pair. Tests added or changed: test-window/integration/
+  rule pages, Reviewed-By vuluu); then this pair, and the review's fix round (the tip). Tests added or changed: test-window/integration/
   flows.test.tsx (14), browser.test.tsx (13 walks added, 39 in the file), test/unit/appbuild-world.test.ts
   (5), test/integration/appbuild-world.test.ts (1), test/integration/flows-doc.test.ts (rewritten, 4),
   test/unit/history-docs.test.ts (2), test-window/integration/board.test.tsx (the dependency key),
@@ -105,7 +111,7 @@ details:
   e2e-specs-not-run:
     - "app/e2e/appbuild.e2e.spec.ts - F1/F2 epic walk on appbuild-world.ts, run by the owner: pnpm -C app e2e -- appbuild.e2e.spec.ts"
     - "app/e2e/flow-alerts.e2e.spec.ts - F4 alert click opens its popup; F5 popup link opens"
-    - "app/e2e/flow-sign.e2e.spec.ts - F6 to F9 (unit and Code changes, sign/waive/confirm/accept, merge/push, rule commit)"
+    - "app/e2e/flow-sign.e2e.spec.ts - F6 and F7 (Show the waiver, Sign off); F8, F9 and F7's waive-confirm and accept have no e2e and their rows say why"
     - "app/e2e/flow-router.e2e.spec.ts - F10 answer reaches the fake router; F11 start/stop/stop the outside router"
     - "app/e2e/flow-attach.e2e.spec.ts - F14 Attach tab, line typed, no Return"
     - "app/e2e/flow-run.e2e.spec.ts - F15 run tab/Fold/Show/Stop; F16 New terminal and an item's terminal"

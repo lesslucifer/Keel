@@ -4,8 +4,8 @@
 // except the screen's one action path live.act and its one link path live.link); no row names an unknown
 // name; every dropped flow says the owner's word; every kept flow names the work unit that rebuilt it, the
 // exact test in app/test-window/integration/flows.test.tsx that walks it, its e2e file in app/e2e (or a
-// written reason for none), and a run state ('written, not run' until the owner runs it, then the date and
-// the tip).
+// written reason for none; a named file must itself name the flow, so a row cannot claim a spec that never
+// walks it), and a run state ('written, not run' until the owner runs it, then the date and the tip).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -104,6 +104,8 @@ test('every kept flow names its work unit, its window test and its run state; it
       continue;
     }
     assert.match(r.e2e, /^(appbuild|flow-[a-z]+)\.e2e\.spec\.ts$/, `${r.id}'s e2e must be appbuild.e2e.spec.ts or a flow-*.e2e.spec.ts`);
-    assert.ok(existsSync(path.join(SPEC_DIR, r.e2e)), `${r.id} names ${r.e2e}, which is not in app/e2e`);
+    const specPath = path.join(SPEC_DIR, r.e2e);
+    assert.ok(existsSync(specPath), `${r.id} names ${r.e2e}, which is not in app/e2e`);
+    assert.match(readFileSync(specPath, 'utf8'), new RegExp(`\\b${r.id}\\b`), `${r.id} names ${r.e2e}, but that spec never names ${r.id}`);
   }
 });

@@ -1,4 +1,4 @@
-// E-APPBUILD.W8: the epic's own end-to-end walk (the epic plan's e2e-plan, W8's flow list) on the sealed
+// E-APPBUILD.W8: the epic's own end-to-end walk (F1 and F2 on W1's flow list; the epic plan's e2e-plan) on the sealed
 // world of e2e/appbuild-world.ts: Add a project through the main part's dialog seam; the window opens on the
 // four panes and no tab row; the left pane holds two epic cards and no notice card; pick the first epic; the
 // graph has three part tiles and one dashed dependency; drag a tile and it moves; press a tile and its popup
@@ -65,7 +65,7 @@ test('E-APPBUILD.W8: the epic walk - two epics, three parts and a dashed depende
 
       // Two epic cards, none for the question notice.
       await expect(left.getByRole('button', { name: /^Epic / })).toHaveCount(2);
-      await expect(left.getByRole('button', { name: /^Item |^Epic q-next/ })).toHaveCount(0);
+      await expect(left.getByRole('button', { name: /q-next/ })).toHaveCount(0);
 
       // Pick the first epic: three part tiles and one dashed dependency; the root is the fourth tile.
       await left.getByRole('button', { name: `Epic e-build: ${TITLES.first}` }).click();
