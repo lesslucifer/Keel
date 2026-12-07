@@ -1,0 +1,199 @@
+artifact: wu-plan
+status: ready
+id: E-APPBUILD.W6
+epic: E-APPBUILD
+title: "E-APPBUILD.W6: the detail popup - one item in full, and its buttons that run"
+date: "2026-12-07"
+page: 2026-12-07-e-appbuild-w6-plan.html
+requirement: >-
+  After W6, a press on a tile, on an alert card that names an item, or on the
+  macOS alert opens that item in a popup centred over the dimmed window
+  (Popup, ItemDetail): an identity line (status, badges, Waits on you, Gone),
+  then Actions, Links, What it is, Who works on it, and History and Related
+  items folded; Escape, Close or a press outside closes it and the focus
+  returns to what opened it; the keyboard stays inside while it is open; every
+  action is a button with its care in words (ActionRow) on the tile, the alert
+  card and the popup, and runs by today's path (live.act; the waiver steps by
+  run.waive, run.waive-confirm, run.accept and run.sign, with unit.get and
+  unit.changes), a button that needs input or a line read first opening the
+  popup at its step; a run shows as one line under its action; an item gone
+  from the store shows as gone; Popup, ItemDetail and ActionRow are built from
+  ready design files before code; pnpm design is green with 0 waivers and
+  pnpm design --since epic/E-APPBUILD is green; the owner tries every state in
+  browser mode.
+maps-to: >-
+  E-APPBUILD, wu-summaries E-APPBUILD.W6; DEC-101 (the detail popup); DEC-97
+  steps 2 to 8; the owner's comment 6b14ea88 (a design file per module); W4's
+  approved open question 2 (runnable buttons on the tile and in the popup,
+  built once in W6). UC-APP-2, UC-APP-3, UC-APP-4, UC-APP-5. Flows F4, F5,
+  F6, F7, F8, F9 and F17 of the W1 flow list (docs/local-app.html); their e2e
+  are W8's (flow-alerts.e2e.spec.ts, flow-sign.e2e.spec.ts).
+expected:
+  - "docs/work holds the screen design doc 2026-12-07-board-popup-design.json and four part designs (Popup, ItemDetail, ActionRow ready; NoticeDetail dropped with its reason), each pnpm design --doc green, committed before code."
+  - "Browser mode, a tile pressed: the popup opens over the dimmed Board with the item's kind and name as its title, then the identity line, Actions, Links, What it is, Who works on it, History (folded) and Related items (folded), in that order."
+  - "Escape, Close and a press on the dim layer each close it, and the tile that opened it has the focus again; a press inside the box does not close it; Tab and Shift-Tab wrap inside it."
+  - "Every action is a button with its care in words (types the line, asks first) on the tile, the store alert card and the popup; the first button in the popup is solid."
+  - "Sign off… on a work unit whose review passed sends live.act; the button goes busy, the item's other buttons go off, and '<label>: running since <time>' shows under it, then how it ended."
+  - "A work unit to sign whose review is not a PASS: its sign-off step shows the review and gate in words, Code changes, 'Why the review is waived' with Show the waiver…, 'The code keel showed' with Confirm the waiver… (or Accept the waiver… when the review waived it), then Sign off…; each sends its run.* request with what the owner typed."
+  - "A tile's Commit… opens the popup with the commit message box focused; the step's button stays off until the box holds text, then sends live.act with the message."
+  - "An item that leaves the store with its popup open stays open as 'Gone at <time>' with 'No actions: the item is gone.', its history and related items still there."
+  - "A press on a store alert card marks it read and opens its item's popup; a log alert naming a work unit opens that unit's; one naming nothing opens nothing. A press on the macOS alert opens its item's popup."
+  - "Build mismatch: the popup opens and closes, every control in it is off."
+  - "pnpm typecheck, pnpm lint (design: 0 red, 0 waived), pnpm test:window, pnpm test:main and pnpm design --since epic/E-APPBUILD green; app/design/waivers.json still []."
+  - "Browser mode links every state of board-popup-design.json, day and night; the owner tries them; each of his calls is a review row; at the end the design files are built, then retired."
+test-plan:
+  unit: >-
+    app/test-window/unit/acts.test.ts for app/src/window/acts.ts (the one
+    action path): entriesOf(row, runs, catchingUp, where) - one entry per
+    action in the router's order; care from the act's level after the floor
+    (none, types the line, asks first), never the router's own level when the
+    floor raised it; words end in … for a sign-off, merge, rule commit, push or
+    needs-review action, and on a tile or card for every action that opens the
+    popup; opens is true on a tile or card for a rule commit, an answer, a
+    sign-off whose act names a unit and every normal or needs-review action,
+    false for the rest, and false for every action in the popup except none;
+    running and the per-item lock from the runs (itemRunCode); a command off
+    while catching up. requestOf(item, act) - a press to live.act with item and
+    action (choice, text, or the line hash), a waiver step to run.waive,
+    run.waive-confirm, run.accept, run.sign with the unit id, Code changes to
+    unit.changes, Copy to live.copy; never a line, a folder or a branch.
+    runLine(run, now) - running since, ended with exit, failed, stopped at its
+    limit, lost, or the run's note. app/test-window/unit/detail.test.ts for
+    app/src/window/detail.ts: detailOf(view, id, workers, runs, history) - the
+    identity marks in order, the steps of the actions that need input, the
+    title words (Epic, Work unit, Step, Alert, Question, Item), the epic's
+    name for a part, Depends on by name, workers tied to the item; gone when
+    the row is not in the view and history says it left (with its time); an
+    unreadable row as Item with its problem and no action; itemOfAlert(view,
+    entry) - a store alert to its code, a log alert to its wu when the store
+    holds it, else null. historyLines(history) - time, who, text and lines;
+    the cut line.
+  integration: >-
+    Render through ui/index.ts. popup.test.tsx: the dialog has the title as
+    its name; the focus lands on the title, or stays on a control the content
+    focused; Escape calls onClose, not while composing; Close calls onClose; a
+    press that starts and ends on the dim layer calls onClose, one inside the
+    box or dragged out of it does not; Tab after the last control lands on the
+    first, Shift-Tab before the first on the last; after unmount the focus
+    returns to the element that had it. action-row.test.tsx: one Button per
+    action in order; care words after each; … words; lead makes only the
+    first solid; running makes its button busy and the others off; off turns
+    all off and keeps the words; no action draws nothing; a press calls
+    onPress with the id; long labels wrap. item-detail.test.tsx: the sections
+    in the owner's order; No actions, No links, No worker, Nothing yet.,
+    Nothing related.; the gone state; an unreadable row; the commit step's
+    button off until text, then onAct with the message; the waiver step's
+    four buttons each call onAct with what was typed, Accept only when the
+    review was waived; a command's line, folder, limit and Review first with
+    the raised reason; the answer step as NoticeCard's; History reading, not
+    read, cut; a related item's Link calls onOpenItem; at focuses its step;
+    off; long values wrap. board.test.tsx, changed: a tile press opens the
+    popup with the sections in order; Escape, Close and a press outside close
+    it and the focus returns to the tile; Sign off… sends live.act and the run
+    line follows run.changed; a review not passed goes through run.waive,
+    run.waive-confirm and run.sign, and a waived one through run.accept; a
+    tile's Commit… opens the popup at its box; the item leaving the store
+    while open shows Gone; a store alert card press marks it read and opens
+    its item; a log alert with a wu opens it, one without opens nothing; a
+    focus opens the popup; a build mismatch turns the popup's controls off.
+    Changed: tile.test.tsx, graph.test.tsx, notice-card.test.tsx,
+    notices.test.tsx (ActionRow in the foot, onPress through), parts.test.tsx,
+    madeof.test.tsx (Popup, ItemDetail, ActionRow), unit/fixtures.test.ts,
+    unit/looks.test.ts, unit/tokens.test.ts (the dim layer token). Commands:
+    pnpm typecheck, pnpm lint, pnpm test:window, pnpm test:main, pnpm design
+    --since epic/E-APPBUILD, pnpm design --retire
+    docs/work/2026-12-07-board-popup-design.json.
+  e2e: >-
+    app/e2e/frame.e2e.spec.ts adds: the real window on a sealed world opens a
+    tile's popup with a dialog named by the item, Escape closes it and the
+    tile has the focus. The e2e of the sign, waiver, merge, push and commit
+    paths on the real app (flows F6 to F9, F17) is W8's
+    flow-sign.e2e.spec.ts, and the alert press (F4, F5) W8's
+    flow-alerts.e2e.spec.ts, by the W1 flow list; the epic's full e2e
+    (appbuild.e2e.spec.ts: Sign off in a work unit's popup, its run a bottom
+    tab) is W8's too.
+details:
+  base: c2c65b1946aaba0935d08c5cddf179f46d40b1e2
+  cheap-or-normal: "normal: Popup (focus, a press outside, the dim layer) and the waiver steps (the epic plan)"
+  language: "This page, the design files, the contracts in code and the window's words are in English (the owner's rule of 2026-12-07). The epic plan's older rule asked for Vietnamese pages; the owner can ask for a Vietnamese page."
+  approval-gate: "The router's brief: the owner reads this plan and the design files in browser mode before code. This turn holds only the plan and the designs."
+  look-command: "cd /Users/nguyenvanluong/Documents/proj/misc/Keel-E-APPBUILD-w6-popup && pnpm -C app dev:browser (prints a local address; the banner links every state). Before code the page shows W5's Board; the popup states get their links in order step 5."
+  owner-rulings-carried:
+    - "The kind is heavy and visible; no code beside it (W3): the popup's title is the kind word and the name."
+    - "Compact status marks: a dot and a word (Pill compact, W4)."
+    - "Nothing is cut: every text wraps (A41)."
+    - "Runnable buttons sit on the tile and in the popup, built once in W6 (W4, question 2)."
+    - "A press on an alert card marks it read (W5); from W6 it also opens a popup (W5, question 5)."
+    - "No answer is solid on an alert (W5, question 6): the answer step in the popup keeps that."
+    - "W1 to W6 sign in the terminal (the epic's question 3): from W6 an app built from the epic branch signs and merges again."
+  data-facts:
+    acts: "LiveRow.acts: LiveAct {id, level after the floor, raised, unit?}; unit names the git work unit whose waiver steps a sign-off needs (its review is not a PASS)."
+    actions: "LiveAction: predefined kinds sign-off, merge, rule-commit, push, open, answer, terminal, attach, keel, run; or a free line {line, folder, why, limit?} at level normal or needs-review. A free line's press sends live.act with the sha256 of line NUL folder as shown (old LiveRow lineHash)."
+    confirms: "The main part shows a confirm for sign-off, merge, rule-commit, push and needs-review; the words end in … (old LiveRow buttonWords)."
+    waiver: "run.waive {item, reason} previews keel's waiver and code; run.waive-confirm {item, reason, code}; run.accept {item, code} when the review is WAIVED; run.sign {item}. item is the git unit id (LiveAct.unit). unit.get gives review, gate, tip; unit.changes writes and opens the diff page. Words from the deleted UnitScreen: 'Why the review is waived', 'Show the waiver…', 'The code keel showed', 'Confirm the waiver…', 'Accept the waiver…'."
+    runs: "useRuns (run.get, run.changed): Run {item = itemRunCode(code), action, state, code, startedAt, endedAt, note}; one run per item at a time (E-RUNFIX.W5). W6 draws a run line only; its view is W7's."
+    history: "history.item {project, item} answers HistoryItem: timeline (oldest first, cut), related (how parent, child, depends on, needed by; left), created, left, links, problem; useHistoryItem refreshes on waiting.changed. history.link opens a gone item's link."
+    focus: "View.focus {seq, item?}: W4 picks its card and tile; W6 also opens its popup."
+    alerts: "NoticeEntry from notices.ts: a store alert has item (its code); a log alert has wu."
+    native-views: "A run view is a native view above the page (DEC-87). W6 draws none; W7 must hide it while a popup is open (a hand-on, in the screen design's decisions)."
+    tokens: "No shadow, no z scale and no dim colour today (tailwind.config.js). W6 adds a chrome colour for the dim layer (day and night in styles.css), one z step for the popup, and the popup's most width and height."
+  design-docs:
+    screen: docs/work/2026-12-07-board-popup-design.json
+    parts:
+      - {name: Popup, path: docs/work/2026-12-07-part-Popup-design.json, tier: T1, status: ready}
+      - {name: ItemDetail, path: docs/work/2026-12-07-part-ItemDetail-design.json, tier: T3, status: ready}
+      - {name: ActionRow, path: docs/work/2026-12-07-part-ActionRow-design.json, tier: T2, status: ready}
+      - {name: NoticeDetail, path: docs/work/2026-12-07-part-NoticeDetail-design.json, tier: T3, status: dropped, note: "open question 3; back to draft if the owner picks the alert popup"}
+    module-table-changes: "After approval, the first code commit: the module table (json and page) names the four design files; ActionRow's states as its part design ('many actions (more)' becomes 'many actions', no More button); NoticeDetail not built, with the reason; Popup's and ItemDetail's states as their part designs."
+  files:
+    add:
+      - docs/work/2026-12-07-board-popup-design.json
+      - docs/work/2026-12-07-part-Popup-design.json
+      - docs/work/2026-12-07-part-ItemDetail-design.json
+      - docs/work/2026-12-07-part-ActionRow-design.json
+      - docs/work/2026-12-07-part-NoticeDetail-design.json
+      - app/src/window/acts.ts
+      - app/src/window/detail.ts
+      - app/src/window/ui/Popup.tsx
+      - app/src/window/ui/ItemDetail.tsx
+      - app/src/window/ui/ActionRow.tsx
+      - app/test-window/unit/acts.test.ts
+      - app/test-window/unit/detail.test.ts
+      - app/test-window/integration/popup.test.tsx
+      - app/test-window/integration/item-detail.test.tsx
+      - app/test-window/integration/action-row.test.tsx
+      - docs/work/2026-12-07-e-appbuild-w6-result.html
+      - docs/work/2026-12-07-e-appbuild-w6-result.yaml
+    change:
+      - "app/src/window/screens/Board.tsx: the open item and its action; Popup with ItemDetail; tile, alert card and focus open it; useRuns, useUnit, useHistoryItem; presses through acts.ts requestOf"
+      - "app/src/window/graph.ts: tile actions from acts.ts entries (Care moves there)"
+      - "app/src/window/ui/Tile.tsx, Graph.tsx: ActionRow in the tile's foot, onPress through"
+      - "app/src/window/ui/NoticeCard.tsx, Notices.tsx: the other actions as ActionRow in the foot, onPress through"
+      - "app/src/window/ui/index.ts: export Popup, ItemDetail, ActionRow"
+      - "app/tailwind.config.js, app/src/window/styles.css: the dim layer colour, the popup's z step, most width and most height"
+      - "app/src/window/fake/specimens.tsx, fixtures.ts, fake.ts, looks.ts: popup views (an epic; a work unit to sign, review passed; one whose review failed; one waived by the review; a rule commit; a needs-review line; a running sign-off; a gone item; an unreadable row; a question; a long item with a long history)"
+      - "app/src/window/browser.tsx: banner links that open each popup state"
+      - "app/test-window/integration/board.test.tsx, tile.test.tsx, graph.test.tsx, notice-card.test.tsx, notices.test.tsx, parts.test.tsx, madeof.test.tsx, app/test-window/support/specimens.tsx, app/test-window/unit/fixtures.test.ts, looks.test.ts, tokens.test.ts"
+      - "app/e2e/frame.e2e.spec.ts: a tile's popup"
+      - "docs/work/2026-12-06-e-appbuild-modules.json and its page: design-docs.module-table-changes"
+      - "docs/decisions/app-rules.html (at retire, a rule commit the owner signs): the new words, the popup's keys, the dim layer in the colours table"
+    not-touched: "app/src/main, app/src/shared (non-goals of the epic)"
+  order:
+    - "0. This turn: the plan and five design files, status ready, pnpm design --doc green; stop for the owner's approval."
+    - "1. The module table (design-docs.module-table-changes)."
+    - "2. acts.ts and detail.ts with their unit tests."
+    - "3. Tokens; then Popup, ActionRow, ItemDetail: one commit per part with its .tsx, index line, specimens and test."
+    - "4. Tile, Graph, NoticeCard, Notices take ActionRow."
+    - "5. The fake world's popup views and the banner's links."
+    - "6. Board.tsx; board.test.tsx; frame.e2e.spec.ts."
+    - "7. Look: $KEEL_EXCEPT shots, read the pictures; send the owner pnpm -C app dev:browser and the list of links."
+    - "8. The owner's review in browser mode: one review row per call; the design first, then code."
+    - "9. Retire: built, kept for every fork and decision, pnpm design --retire, git rm, keel notes write doc --distill; app-rules.html (new words, keys, the dim colour) is a rule commit the owner signs."
+    - "10. pnpm design --since epic/E-APPBUILD pasted into the result; the WU result."
+  open-questions:
+    - "1. A press on a left card? Recommended and default: it picks the item and draws its graph, as today; the root's popup opens from its tile. Other: it opens the popup too."
+    - "2. Which buttons run straight from a tile or an alert card? Recommended and default: those that need nothing typed and nothing more read (a sign-off whose review passed, merge, push, open, a keel check, a run, a terminal), each with Keel's confirm where it has one today; the rest open the popup at their step. Other: every tile button opens the popup."
+    - "3. A press on an alert card? Recommended and default: it marks it read and opens the popup of the item it names; a log line naming no item opens nothing; no separate alert popup (NoticeDetail dropped). Other: the mockup's alert popup, which repeats the card."
+    - "4. Where is the keyboard when the popup opens? Recommended and default: on its title, so Return presses nothing; Tab reaches the first action. From a tile's button: on that action's step. Other: on the first button."
+    - "5. Attach in Who works on it? Recommended and default: W7, with the terminal tabs; W6 shows each worker's name and state. Other: Attach now, opening today's separate terminal window until W7."
+    - "6. Which button is dark? Recommended and default: the first action in the popup; none on tiles and cards. Other: none anywhere."

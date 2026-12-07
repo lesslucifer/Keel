@@ -1,0 +1,150 @@
+{
+  "kind": "part-design",
+  "name": "Popup",
+  "for": {
+    "wu": "E-APPBUILD.W6",
+    "design-doc": "2026-12-07-board-popup-design.json"
+  },
+  "status": "ready",
+  "summary": "a big box centred over the dimmed window, holding one thing in full; Escape, Close or a press outside closes it, and the keyboard stays inside while it is open",
+  "tier": {
+    "tier": "T1",
+    "why": "a title, its content and a close; it knows nothing of Keel"
+  },
+  "drivers": [
+    {
+      "need": "DEC-101: the detail is a big popup centred over the dimmed screen, not a right panel or a small draggable box; it has no pin and never drags",
+      "consequence": "one fixed box in the middle of the window over a dim layer; no drag handle, no pin, no move"
+    },
+    {
+      "need": "DEC-101 and the epic's W6 expected: Esc, the close button or a press outside closes it, and the focus goes back to what opened it",
+      "consequence": "Escape and Close call onClose; a press that starts and ends on the dim layer calls onClose; at close the focus returns to the element that had it before the popup opened"
+    },
+    {
+      "need": "keyboard-parity: the window is driven from the keyboard too; a modal box that lets Tab wander behind it loses the owner",
+      "consequence": "Tab and Shift-Tab wrap inside the box while it is open; the box is a dialog with a name, so a screen reader says what opened"
+    },
+    {
+      "need": "a press of Return the moment the box opens must not press a button the owner has not read (a sign-off, a merge)",
+      "consequence": "on open the focus goes to the title, unless the content already put it on one of its own controls"
+    },
+    {
+      "need": "never-cut-silently: an item's detail can be longer than the window",
+      "consequence": "the box is at most most of the window tall; its head (title and Close) stays and its body scrolls; the title wraps"
+    }
+  ],
+  "behaviour": [
+    {
+      "rule": "open: the dim layer covers the whole window and the box sits in its middle, as wide as most of the window up to a most width, as tall as its content up to most of the window's height",
+      "why": "DEC-101, and the mockup's size (88% of the window, at most 960 px); the sizes are tokens"
+    },
+    {
+      "rule": "the head is the title (a heading, focusable by script only) and an icon-only Close Button whose name is Close; the content follows in a body that scrolls",
+      "why": "the title names what is open; Close is the press path DEC-101 names"
+    },
+    {
+      "rule": "Escape anywhere inside the box calls onClose, except while a text box is composing (an input method's Escape cancels the composition first)",
+      "why": "DEC-101; TextBox already ignores keys while composing"
+    },
+    {
+      "rule": "a press on the dim layer calls onClose only when it both starts and ends there; a press inside the box never closes it",
+      "why": "a text selection dragged out of the box must not close it"
+    },
+    {
+      "rule": "on open, the focus goes to the title, unless the content already holds it; while open, Tab past the last control comes back to the first and Shift-Tab before the first goes to the last",
+      "why": "a Return at open presses nothing; the keyboard cannot reach the panes behind"
+    },
+    {
+      "rule": "on close, the focus goes back to the element that had it before the open, when that element is still in the page",
+      "why": "the epic's W6 expected: the focus returns to the tile"
+    },
+    {
+      "rule": "the dim layer is a chrome colour token of its own, by day and by night; it carries no state meaning",
+      "why": "closed-tokens and one-meaning-per-colour; the shadowless look keeps depth to the dim layer and a hairline"
+    },
+    {
+      "rule": "closed: it draws nothing; its holder decides whether it is open by rendering it or not",
+      "why": "the open item is the screen's state, never the part's"
+    }
+  ],
+  "states": [
+    {
+      "state": "open",
+      "shown-by": "the dim layer over the whole window and the box in its middle, its title and Close on top"
+    },
+    {
+      "state": "closed",
+      "shown-by": "nothing drawn"
+    },
+    {
+      "state": "Escape closes",
+      "shown-by": "Escape calls onClose and the focus returns to what opened it"
+    },
+    {
+      "state": "press outside closes",
+      "shown-by": "a press that starts and ends on the dim layer calls onClose; a press in the box does not"
+    },
+    {
+      "state": "focus kept inside",
+      "shown-by": "Tab after the last control lands on the first, Shift-Tab before the first on the last"
+    },
+    {
+      "state": "focus returned",
+      "shown-by": "after a close, the tile or card that opened it has the focus ring"
+    },
+    {
+      "state": "long value scrolls",
+      "shown-by": "a long title wraps in the head; content taller than the box scrolls inside the body while the head stays"
+    }
+  ],
+  "forks": [
+    {
+      "choice": "centred, fixed, over a dim layer, closed by Escape, Close or a press outside",
+      "rejected": "a right-hand detail panel; a small draggable box; a pinned popup (the mockup's earlier variants)",
+      "why": "DEC-101, the owner's pick of 2026-12-04"
+    },
+    {
+      "choice": "the focus goes to the title at open",
+      "rejected": "the first button (the mockup's habit); the Close button",
+      "why": "a Return at open would press the first action, which can be a sign-off or a merge; on the title, Tab reaches the first action in one key (open question 4 of the W6 plan)"
+    },
+    {
+      "choice": "the box is drawn in place, fixed over the window",
+      "rejected": "a portal into the document's body",
+      "why": "a T1 part imports react and other T1 parts only (t1-imports); the Board has no transformed ancestor, so a fixed box covers the window"
+    },
+    {
+      "choice": "Close is an icon-only Button with the name Close",
+      "rejected": "a word button; a hand-drawn x",
+      "why": "Button already owns the icon-only state; a screen reader hears Close"
+    }
+  ],
+  "props": [
+    {
+      "name": "title",
+      "why": "what is open, in words: its heading and its accessible name; the Board passes the item's kind and name"
+    },
+    {
+      "name": "onClose",
+      "why": "Escape, Close or a press outside; the Board clears the open item"
+    },
+    {
+      "name": "children",
+      "why": "what it holds in full: ItemDetail"
+    }
+  ],
+  "contract": "/** Popup — a big box centred over the dimmed window, holding one thing in full; Escape, Close or a press outside closes it, and the keyboard stays inside while it is open. @tier T1 — a title, its content and a close; it knows nothing of Keel @use one thing shown in full over the window: an item's detail @avoid a region that is always shown — use Section · a region the owner folds away — use Fold @states open · closed · Escape closes · press outside closes · focus kept inside · focus returned · long value scrolls @madeof Button */",
+  "use": [
+    "one thing shown in full over the window: an item's detail"
+  ],
+  "avoid": [
+    {
+      "where": "a region that is always shown",
+      "instead": "Section"
+    },
+    {
+      "where": "a region the owner folds away",
+      "instead": "Fold"
+    }
+  ]
+}
