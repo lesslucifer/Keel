@@ -1,0 +1,68 @@
+artifact: [epic-plan, wu-plan]
+status: ready
+id: E-WALKWU
+title: The epic walk checks only work-unit merges
+date: "2026-12-07"
+page: 2026-12-07-e-walkwu-plan.html
+intent: >-
+  The epic walk re-judges every plain commit on an epic as a standalone commit, each needing its own test and
+  doc notes. A repo that adopts Keel late, or a branch made before Keel, has many such commits, and each one is
+  red until waived by hand. The epic's own checks already cover all of its code, so after this epic the walk and
+  the epic-branch push check only work-unit merges. The epic also fixes a flaky router test that refused a push.
+owner-changes:
+  - {when: "An epic holds plain commits without notes", today: "Each one is red at the merge; you waive them one by one", after: "They pass the walk; the epic's own checks cover their code"}
+  - {when: "You push an epic branch with such commits", today: "The push is refused", after: "The push goes through"}
+  - {when: "A work unit lands without its gate", today: "The walk turns the epic red", after: "The same"}
+  - {when: "The router test suite runs on macOS", today: "One test fails about 3 runs in 10 and refuses the push", after: "It passes every run"}
+use-cases:
+  - "UC-GATE-3, amended: the walk checks 2-parent merges as WUs, skips plain commits, refuses octopus merges"
+expected:
+  - An epic whose first-parent history holds plain code commits with no notes passes 7·walk; its epic checks still judge the whole epic.
+  - A pushed epic branch with such commits is not refused by verify-dod range.
+  - A fast-forward or --no-verify WU merge into an epic still turns 7·walk red, and walk_waivers still override it.
+  - An octopus merge still turns 7·walk red.
+  - router_items::every_broken_field_is_refused_and_writes_nothing passes 20 runs in a row on macOS.
+non-goals:
+  - The pre-push check of commits pushed straight to main, which stays a commit gate.
+  - The checks of the epic tip itself, review and sign-off.
+  - Any change to the WU gate.
+wu-summaries:
+  - wu: E-WALKWU.W1
+    wu-summary: >-
+      gate::walk and gate::range stop judging plain first-parent commits on an epic; verify_plain and the
+      epic-range note logic go where nothing else uses them. router-app.sh stats the open draft through fd 3 as
+      stdin, not /dev/fd/3.
+    wu-maps-to: "The owner's ruling, 2026-12-07: walk only WU merges; UC-GATE-3 (amended)."
+    wu-expected: >-
+      Integration: an epic with a noteless plain code commit passes 7·walk and its push; a fast-forward WU merge is
+      red; the router item sweep passes. Unit: the walk's seam selection.
+    wu-deps: none
+e2e-plan: >-
+  A scratch repo, no network: an epic with one gated WU merge and one plain code commit with no notes merges into
+  main green; the same epic with a fast-forward WU merge is refused at 7·walk until waived.
+distillation-plan:
+  - "docs/use-cases/workflow.yaml: UC-GATE-3 text."
+  - "docs/decisions/workflow-gates.html: DEC-18 amended, with the reason."
+  - "keel-workflow skill: check 7 row and the pre-push row (rule-bearing, signed by keel mr commit)."
+open-questions:
+  - "Does the epic-branch push also stop checking plain commits? Yes: a legacy branch is refused there too, and the merge into main judges the whole epic anyway."
+  - "Does a plain commit straight on main change? No: main is merge-only, and that check stays."
+  - "Does the archive commit's epic-range note logic stay? Only where the epic tip's checks still read it; dead code goes."
+requirement: >-
+  The epic walk and the epic-branch push judge only 2-parent WU merges and octopus merges, never plain commits;
+  router-app.sh's open-draft check never reads /dev/fd.
+maps-to: "E-WALKWU; UC-GATE-3 (amended); the owner's ruling, 2026-12-07."
+test-plan:
+  unit: "gate.rs: the walk's seam selection keeps 2-parent and octopus merges and drops plain commits."
+  integration: >-
+    tests/suite/close_walk.rs and its neighbours: a noteless plain code commit passes 7·walk and verify-dod range;
+    the existing fast-forward, --no-verify, waiver and octopus cases stay red or waived as before; tests that
+    expected a plain commit to be red are rewritten. router_items sweep: 20 runs green.
+  e2e: "tests/suite/seed3_e2e.rs or a new case: the e2e-plan flow above."
+details:
+  files:
+    W1: [src/gate.rs, scripts/router-app.sh, tests/suite/close_walk.rs, tests/suite/gitreads.rs, tests/suite/seed3_e2e.rs]
+  root-cause-stat: >-
+    stat -L on /dev/fd/3 fails now and then on macOS with EBADF while fd 3 is open (seen with lsof); before the
+    merge of E-APPBUNDLE the sweep passed 10 of 10, after it 7 of 10; with stdin it passed 20 of 20.
+  rule-bearing: .claude/skills/keel-workflow/SKILL.md changes need keel mr commit by the owner.
