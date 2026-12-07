@@ -723,7 +723,7 @@ open_draft() {
   exec 3< "$DRAFT" || die "cannot open $DRAFT"
   # the open file must be the checked path (GNU stat first; BSD stat refuses -c)
   path_ino=$(stat -c %i "$DRAFT" 2>/dev/null || stat -f %i "$DRAFT") || fail "cannot stat $DRAFT"
-  fd=$(stat -L -c '%i %h %s' /dev/fd/3 2>/dev/null || stat -L -f '%i %l %z' /dev/fd/3) || fail "cannot stat the open draft"
+  fd=$(stat -L -c '%i %h %s' - <&3 2>/dev/null || stat -L -f '%i %l %z' <&3) || fail "cannot stat the open draft"
   [ ! -L "$DRAFT" ] && [ "${fd%% *}" = "$path_ino" ] || die "$DRAFT changed while it was opened; refused"
   rest=${fd#* }
   [ "${rest%% *}" = 1 ] || die "$DRAFT has more than one link; refused"
