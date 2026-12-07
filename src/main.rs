@@ -389,11 +389,12 @@ fn check(repo: &Path, cfg: &Config) -> Result<i32, String> {
 const ZERO_SHA: &str = "0000000000000000000000000000000000000000";
 
 /// pre-push check: every pushed tree proven, its stages one after the other - in place when it is the
-/// clean HEAD's tree, else in a scratch worktree at that sha. `refspecs` is git's pre-push stdin.
+/// clean HEAD's tree, else in this push's own scratch checkout at that sha. `refspecs` is git's pre-push stdin.
 fn check_push(repo: &Path, cfg: &Config, refspecs: &str) -> Result<i32, String> {
     let clean = git(repo, &["status", "--porcelain"], &[])?.is_empty();
     let head_tree = if clean { git(repo, &["rev-parse", "HEAD^{tree}"], &[]).ok() } else { None };
     let mut seen = std::collections::BTreeSet::new();
+    let mut scratch: Option<PushScratch> = None;
     for line in refspecs.lines() {
         let [_, sha, rref, _] = line.split_whitespace().collect::<Vec<_>>()[..] else { continue };
         if sha == ZERO_SHA || rref.starts_with("refs/notes/") {
@@ -407,12 +408,15 @@ fn check_push(repo: &Path, cfg: &Config, refspecs: &str) -> Result<i32, String> 
             check::check(repo, cfg, false, check::Order::OneByOne)?
         } else {
             // ponytail: the scratch worktree's check cache dies with it; re-pushing a non-HEAD sha re-runs check.
-            let dir = git_dir(repo)?.join("keel-push-proof");
-            let d = dir.to_string_lossy();
-            let _ = git_scratch(repo, &["worktree", "remove", "--force", &d]);
+            let s = match scratch.take() {
+                Some(s) => s,
+                None => PushScratch::claim(repo)?,
+            };
+            let d = s.dir.to_string_lossy().into_owned();
             git_scratch(repo, &["worktree", "add", "-q", "--detach", &d, sha])?;
-            let code = load_config(&dir).and_then(|c| check::check(&dir, &c, false, check::Order::OneByOne));
+            let code = load_config(&s.dir).and_then(|c| check::check(&s.dir, &c, false, check::Order::OneByOne));
             let _ = git_scratch(repo, &["worktree", "remove", "--force", &d]);
+            scratch = Some(s);
             code?
         };
         if code != 0 {
@@ -421,6 +425,63 @@ fn check_push(repo: &Path, cfg: &Config, refspecs: &str) -> Result<i32, String> 
         }
     }
     Ok(0)
+}
+
+const PUSH_PROOF: &str = "keel-push-proof";
+
+/// One push's scratch checkout, `<git dir>/keel-push-proof.<pid>`, and beside it the lock file its
+/// keel holds for as long as it lives. The pid keeps two live pushes apart; the OS drops the lock when
+/// the keel dies, however it dies (a ^C, the launcher's timeout, a kill of its process group), so a
+/// lock file nobody holds marks a killed push's leftover, and the next push removes it (`sweep`).
+struct PushScratch {
+    dir: PathBuf,
+    lock: PathBuf,
+    _held: std::fs::File,
+}
+
+impl PushScratch {
+    fn claim(repo: &Path) -> Result<Self, String> {
+        let gd = git_dir(repo)?;
+        Self::sweep(repo, &gd);
+        let name = format!("{PUSH_PROOF}.{}", std::process::id());
+        let (dir, lock, fresh) = (gd.join(&name), gd.join(format!("{name}.lock")), gd.join(format!("{name}.lock.new")));
+        let fail = |e: std::io::Error| format!("keel: push scratch lock {}: {e}", lock.display());
+        // Locked before it gets its name, so a sweep never sees this push's lock file free.
+        let held = std::fs::File::create(&fresh).map_err(fail)?;
+        held.try_lock().map_err(|e| fail(std::io::Error::other(e.to_string())))?;
+        std::fs::rename(&fresh, &lock).map_err(fail)?;
+        let _ = git_scratch(repo, &["worktree", "remove", "--force", &dir.to_string_lossy()]);
+        Ok(PushScratch { dir, lock, _held: held })
+    }
+
+    /// Removes every scratch checkout whose lock file no live keel holds, and its worktree entry.
+    fn sweep(repo: &Path, gd: &Path) {
+        let Ok(entries) = std::fs::read_dir(gd) else { return };
+        let mut swept = false;
+        for e in entries.flatten() {
+            let file = e.file_name().to_string_lossy().into_owned();
+            let Some(name) = file.strip_suffix(".lock").filter(|n| n.strip_prefix(PUSH_PROOF).is_some_and(|r| r.starts_with('.'))) else { continue };
+            let Ok(f) = std::fs::File::open(e.path()) else { continue };
+            if f.try_lock().is_err() {
+                continue;
+            }
+            let dir = gd.join(name);
+            let _ = git_scratch(repo, &["worktree", "remove", "--force", &dir.to_string_lossy()]);
+            let _ = std::fs::remove_dir_all(&dir);
+            let _ = std::fs::remove_file(e.path());
+            swept = true;
+        }
+        if swept {
+            let _ = git_scratch(repo, &["worktree", "prune"]);
+        }
+    }
+}
+
+impl Drop for PushScratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+        let _ = std::fs::remove_file(&self.lock);
+    }
 }
 
 /// pre-push: check on every pushed tree, the range check on main/epic updates, then notes sync.
@@ -995,8 +1056,8 @@ fn main() {
 mod tests {
     use super::{
         caps_problem, commit_check, compile_caps, git, hook_conflicts, hooks_problem_of, in_docs, no_git_env, path_cap, staged_policy, CommitCheck, Config,
-        RepoRel, ReportPolicy, COMMIT_MSG, DOC_POST, DOC_STOP, GIT_HOOK_ENV, GIT_LOCAL_ENV, INSTALL_PAGE, KEEL_MARK, POLICY, PRE_COMMIT, PRE_MERGE_COMMIT,
-        PRE_PUSH,
+        PushScratch, RepoRel, ReportPolicy, COMMIT_MSG, DOC_POST, DOC_STOP, GIT_HOOK_ENV, GIT_LOCAL_ENV, INSTALL_PAGE, KEEL_MARK, POLICY, PRE_COMMIT,
+        PRE_MERGE_COMMIT, PRE_PUSH,
     };
     use std::ffi::OsStr;
     use std::path::Path;
@@ -1468,5 +1529,36 @@ mod tests {
         assert_eq!(staged_policy(repo).unwrap().as_deref(), Some("code_paths = []\n\n"), "the index's bytes, not the file's");
         run(&["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "c"]);
         assert_eq!(staged_policy(repo).unwrap(), None, "a committed policy is not a staged change");
+    }
+
+    /// E-PUSHGATE.W1: the sweep removes a scratch whose lock no keel holds and keeps one whose lock is held;
+    /// a claim names its scratch after this keel's pid and holds its lock until it drops.
+    #[test]
+    fn the_push_scratch_sweep_removes_only_unheld_scratches_and_a_claim_holds_its_own() {
+        let d = tempfile::TempDir::new().unwrap();
+        let p = &d.path().canonicalize().unwrap();
+        git(p, &["init", "-q"], &[]).unwrap();
+        let gd = p.join(".git");
+        for n in ["keel-push-proof.1", "keel-push-proof.2", "keel-push-proofx"] {
+            std::fs::create_dir(gd.join(n)).unwrap();
+            std::fs::write(gd.join(format!("{n}.lock")), "").unwrap();
+        }
+        let held = std::fs::File::open(gd.join("keel-push-proof.2.lock")).unwrap();
+        held.try_lock().unwrap();
+
+        PushScratch::sweep(p, &gd);
+
+        assert!(!gd.join("keel-push-proof.1").exists() && !gd.join("keel-push-proof.1.lock").exists(), "an unheld scratch was kept");
+        assert!(gd.join("keel-push-proof.2").exists() && gd.join("keel-push-proof.2.lock").exists(), "a held scratch was swept");
+        assert!(gd.join("keel-push-proofx").exists(), "a name outside keel-push-proof.<id> was touched");
+        drop(held);
+
+        let s = PushScratch::claim(p).unwrap();
+        assert_eq!(s.dir, gd.join(format!("keel-push-proof.{}", std::process::id())));
+        assert!(std::fs::File::open(&s.lock).unwrap().try_lock().is_err(), "a claimed scratch's lock is free");
+        assert!(!gd.join("keel-push-proof.2").exists(), "the claim did not sweep the lock freed meanwhile");
+        let lock = s.lock.clone();
+        drop(s);
+        assert!(!lock.exists(), "a dropped claim left its lock file");
     }
 }
