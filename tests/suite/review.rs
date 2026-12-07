@@ -246,7 +246,7 @@ fn epic_repo() -> (TempDir, TempDir) {
     git(p, &["init", "-q", "-b", "main"]);
     git(p, &["config", "user.email", "t@t"]);
     git(p, &["config", "user.name", "t"]);
-    ok(keel(p, &["init"]));
+    ok(keel(p, &["init", "--codex-dsh"]));
     let cfg = std::fs::read_to_string(p.join(".keel/config.toml")).unwrap();
     let cfg: String = cfg
         .lines()

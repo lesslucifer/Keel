@@ -12,8 +12,11 @@ makes the merge itself fail. Project policy (code paths, lint/test commands,
 main branch, doc tiers, signer tiers) lives in `.keel/config.toml`; this skill
 is the rule, the config fits it to the project.
 
-New repo: run `keel init` once (config, `AGENTS.md`, Codex files, docs
-skeleton, hooks), then follow the bootstrap and `keel mr setup` lines it prints.
+New repo: run `keel init` once (config, the docs skeleton, one import line in
+the host's index file, hooks; `--agents-md` adds `AGENTS.md`, `--codex-dsh` the skill
+copies and Codex files), then follow the bootstrap and `keel mr setup` lines it
+prints. The skills themselves come from the app's Keel folder. A repo set up the
+old way: `keel migrate`, then sign the commit it stages.
 
 ## 1 · Levels, branches, ids
 
@@ -21,7 +24,7 @@ skeleton, hooks), then follow the bootstrap and `keel mr setup` lines it prints.
 |---|---|---|---|---|
 | Epic | `epic/<slug>` off main | epic plan, WU summaries included | verify-dod **epic**, at the merge into main | `test/v1` (e2e) · `cr/v1` PASS · `doc/v1` · `mr/v1` · `dod/v1` |
 | WU | `wu/<epic-slug>/<slug>` off its epic | WU plan doc, before code | verify-dod **wu**, at the merge into the epic | `test/v1` (integration) · `cr/v1` PASS · `doc/v1` · `mr/v1` · `dod/v1` |
-| Commit | on its WU (or epic) branch | — | hooks; verify-dod **commit** for standalone commits | standalone only: `test/v1` (unit), `doc/v1` when it touches docs; an epic-close commit carries the epic's notes instead (§3) |
+| Commit | on its WU (or epic) branch | — | hooks; verify-dod **commit** for standalone commits | only for `verify-dod commit` by hand: `test/v1` (unit), `doc/v1` when it touches docs; a plain commit on an epic is covered by the epic's notes (§3) |
 
 - **Ids**: epic `E-<CODE>` (short uppercase abbreviation of its slug, e.g.
   `E-INFRA`); WU numbered within its epic, `E-<CODE>.W<m>` (numeric only).
@@ -120,7 +123,9 @@ cannot tell a real destination from an invented one.
 `distill`) → archive commit (`git rm` every T3 doc, keep the files in
 `docs/.archive/`, a page and its data file together) with
 `keel notes write doc --distill …` (one per pair) → epic result report, its
-page and data file, in `docs/.archive/` → epic test note (e2e) → `keel preflight epic <tip>` →
+page and data file, in `docs/.archive/` → epic test note (e2e) → raise Keel's own version by one minor, once
+per epic (`Cargo.toml` and `app/package.json`; `cargo build` brings `Cargo.lock` along): a policy's
+`[keel] requires` is that version → `keel preflight epic <tip>` →
 epic-scope review vs main → `keel verify-dod epic <tip>` → the human runs
 `keel mr confirm epic <tip> --as <id> --report docs/.archive/<the epic-result page>`
 → the human merges into main and pushes. (An epic sign-off passes
@@ -152,10 +157,9 @@ the range and declare tests; give `files` + `covers`, or `waived`):
  "unit": {"files": ["tests/test_parse.py"], "covers": "parser edge cases"}}
 ```
 
-A standalone commit on an epic branch writes its notes with
-`--target <sha>^`. The exception is the epic close: the archive commit gets
-the epic's notes, written with no `--target` while it is the epic tip, and
-check 7 judges it on them (§4). Notes sync to the remote on every push
+A plain commit on an epic branch needs no notes of its own: no walk or push
+judges it, and the epic's notes, written on the epic tip with no `--target`,
+cover its code (E-WALKWU). Notes sync to the remote on every push
 (pre-push hook).
 
 ## 4 · The gate — `keel verify-dod`
@@ -184,7 +188,7 @@ keel lint                               # check.lint only
 | 4 | `4·review-base`: review base = current merge-base | wu, epic |
 | 5 | `5·diff-binding`: `code_diff_hash` = the code-path diff recomputed now | wu, epic |
 | 6 | `6·doc-note`: `doc/v1` lists exactly the changed docs with their `docs.tiers` tier; archived T3 docs carry lineage to tracked T1/T2 docs; a pair archived by half (one file still tracked) is red; at an epic tip nothing T3 (or tier-less) is tracked under `docs.root` | all |
-| 7 | `7·walk`: every first-parent seam since the base passes its own gate (merges as WUs, plain commits as standalone); back-merges skipped; octopus refused. A plain commit that changes no code and carries **epic-range** notes (every test or doc note on it names the epic's base — where the branch left main — and that base is not the commit's parent: the archive commit) is judged on them over the epic: checks 1, 2 (e2e layer), 6 without the tracked-doc layout. The first commit on an epic, whose parent is that base, is judged as a commit. A code commit stays a commit: a review fix buried by a later fix needs its own notes or a walk waiver | epic |
+| 7 | `7·walk`: every first-parent merge since the base passes its own gate (a 2-parent merge as a WU); back-merges skipped; octopus refused. A plain commit is not a seam: the epic's own checks judge its code (E-WALKWU) | epic |
 | 8 | `8·manual-review`: a valid `mr/v1` from a signer in the target's committed `.keel/mr-allowed`, bound to tip, base, level, diff, the attested report's bytes (re-hashed whatever the policy) and the accepted review waiver (`waiver_hash`); no report under `[mr] report = "required"` is red; signature verified for key-backed signers. Never exempt, never waivable, boundary-only (the walk never re-judges a seam's sign-off) | wu, epic |
 
 Green ⇒ exit 0 and, for a non-exempt wu/epic, the `dod/v1` receipt. Red ⇒ exit 1, one
@@ -212,11 +216,11 @@ refuse an argument they do not know, before anything is read or written.
 
 - **Review** (the human skips a review, or stops one that did not pass): never
   recorded as PASS, and never written by a session. The human waives it in the
-  sign-off, in two steps: `keel mr confirm wu|epic <tip> --as <id>
-  --waive-review "<reason>"` shows the waiver and writes nothing; the same
-  command with `--confirm-waiver <code>` (the code that preview printed) writes
-  the `WAIVED` cr note and the sign-off in one ref transaction: both land, or
-  neither. This is the one relaxation of sign-last: the tip's own review (its
+  sign-off, in one run, as a sign-off is: `keel mr confirm wu|epic <tip>
+  --as <id> --waive-review "<reason>"` shows the waiver and writes the
+  `WAIVED` cr note and the sign-off in one ref transaction: both land, or
+  neither. `--confirm-waiver <code>` is optional: given, it must match the
+  waiver shown, or nothing is written. This is the one relaxation of sign-last: the tip's own review (its
   cr note, checks 3–5) is not required first; everything else is. It is refused over a PASS. When the tip carries a
   failed review of this same range (base and code hash), that note is kept
   under the waiver, not dropped: its counts, findings (the open ones are those
@@ -254,13 +258,13 @@ judges and a bootstrap line says so. No file on disk is read. The roster
 path is rule-bearing whatever `rule_bearing` lists. A sign-off whose
 `base..tip` changes the roster prints the added and removed lines and is
 refused without `--roster-change`. `--waive-review "<reason>"` is typed by the
-human to waive the tip's review: its first run shows the reason, what is open
+human to waive the tip's review: one run shows the reason, what is open
 and every `cr/v1` note on the branch's first-parent line (each tagged with its
 round and scope, or as a fix-PASS with the files changed since the reviewed
-commit), and writes nothing; its re-run with `--confirm-waiver <code>` writes
-the WAIVED cr note and the sign-off. `--accept-waiver <code>` is typed by the
-human to accept a waiver the review tool wrote (the cap): without it, the same
-listing is shown with its code and nothing is written. The two are never given
+commit), and writes the WAIVED cr note and the sign-off. `--accept-waiver` is
+typed by the human to accept a waiver the review tool wrote (the cap): without
+it, the same listing is shown with its code and nothing is written; with it,
+the waiver shown is signed (a code after it must match). The two are never given
 together. A sign-off whose line holds a fix-PASS prints that history too, so the
 human sees each fix no reviewer read. Either way `mr/v1` carries `waiver_hash`,
 the SHA-256 of the whole waiver: its reason, its open counts, whether a review
@@ -300,7 +304,8 @@ off: `keel preflight` and `keel verify-dod wu|epic` are red on `0·hooks`,
 | `pre-commit` | judged by `HEAD`'s **committed** `.keel/config.toml` (the staged one, with one bootstrap line, only where `HEAD` commits none), so an uncommitted edit of the folder's rules changes nothing: refuses non-merge commits on `branches.main` (merge-only) · runs `keel lint` when the staged diff touches a `code_paths` path (lint only, never tests) · refuses a staged `.keel/config.toml` that does not parse or names an unknown signer tier · with `MERGE_HEAD` present (a merge finished by hand with `git commit`) runs the gate `pre-merge-commit` would have run, because git skips that hook then |
 | `commit-msg` | judged by `HEAD`'s committed config and roster, as `keel mr commit` is: a staged change to a `rule_bearing` path needs a `Reviewed-By` trailer naming a listed signer; merge commits skipped |
 | `pre-merge-commit` | `keel verify-dod hook`, judged by the target's **committed** `.keel/config.toml`: into `epic/*` ⇒ wu gate, into main ⇒ epic gate then `keel check` on the merged tree; other targets ungated; a back-merge of landed history into an epic passes; an octopus or an unknowable merge head (`git pull`) is refused — fetch, then `git merge --no-ff <branch>` |
-| `pre-push` | `keel check` on every pushed tree (clean HEAD in place, others in a scratch worktree) · `verify-dod range` on main/`epic/*` updates (on an epic branch: commits already on main skipped; a plain commit with epic-range notes judged on them over the epic, like check 7's archive commit — inside the range only when it changes no code, as the pushed tip even when it changes code; review and sign-off stay at the merge into main) · pushes `refs/notes/*` · reads the folder's `.keel/config.toml`, as by-hand commands do |
+| `pre-push` | `keel check` on every pushed tree (clean HEAD in place, others in a scratch worktree) · `verify-dod range` on main/`epic/*` updates (on an epic branch: its merges only, commits already on main skipped; review and sign-off stay at the merge into main) · pushes `refs/notes/*` · reads the folder's `.keel/config.toml`, as by-hand commands do |
+| `reference-transaction` | refuses moving main onto a commit of an `epic/*` branch, or `epic/<e>` onto one of a `wu/<e>/*` branch — a fast-forward, reset, `branch -f` or `update-ref` past the merge gate; refuses only on keel's own answer, so an older Keel never blocks a branch move |
 | `post-checkout` | heals `merge.ff=false` · copies `.gitworktreecopy` files into a new worktree, clones its directories copy-on-write (no `.vscode`; skipped where it cannot clone) |
 | `verify-doc-post` · `verify-doc-stop` | shell hooks: `keel verify-doc <path>` on each first-party write or edit of a page or a data file, and `keel verify-doc` over all docs at turn end; a red doc feeds the problem lines back and the turn does not close until it is green (skill `keel-plan`) |
 | doc check · no shell hooks | a host plugin runs the same two checks at the same points: a red write returns failed with the problem lines, and at turn end the problems are steered back so the turn takes another step; exit 0 is silent, and a draft is silent |
@@ -312,9 +317,9 @@ off: `keel preflight` and `keel verify-dod wu|epic` are red on `0·hooks`,
   pre-merge-commit, so pre-commit runs that same gate then (into main the epic
   gate plus `keel check`; a merge commit is allowed on main). Resolve conflicts
   by merging the target into the work branch first, so the gated merge is clean.
-- **Bypass honesty**: `--no-verify` and fast-forwards skip hooks, but the epic
-  walk re-verifies every seam, so smuggled work turns the epic gate red before
-  it reaches main. Never amend or rebase a gated branch — it orphans the notes.
+- **Bypass honesty**: `--no-verify` skips the merge hook, but the epic walk
+  re-verifies every merge, so a smuggled WU turns the epic gate red before it
+  reaches main; a fast-forward is refused at the ref by `reference-transaction`. Never amend or rebase a gated branch — it orphans the notes.
 
 ## 8 · Testing charter
 

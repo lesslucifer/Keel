@@ -7,7 +7,12 @@ areas:
   - area: UC-INIT
     file: workflow.yaml
     scope: >-
-      keel init: config, T0, skills, the shared skill root, settings hooks, git hooks
+      keel init: the policy, the docs folders, the CLAUDE.md line, git hooks; with --codex-dsh the skills, the shared skill root, settings hooks
+  - area: UC-INST
+    file: workflow.yaml
+    scope: >-
+      the app is the one install: the Keel folder and its link, Claude reading Keel from the app, the project's pin,
+      keel migrate
   - area: UC-GATE
     file: workflow.yaml
     scope: >-
@@ -34,12 +39,12 @@ areas:
     scope: >-
       router: owner/worker split, epic branch first, substance from workers, shipped skill, worker modes and
       launcher, enforced posture on Claude Code, an unenforced posture on DSH, the moment-of-action checklists, the
-      report channel and the owner sender, the update log the local app reads
+      report channel and the owner sender, the update log the local app reads, the Keel folder it runs from (UC-ROUTE-16)
   - area: UC-APP
     file: app.yaml
     scope: >-
       the local app: an alert at your desk, your list of what waits on you and Open (E-APPLIST); one work unit
-      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); your terminal and links (UC-APP-6, W4); the project's router started, found again and stopped from the app (UC-APP-7, E-APPLIVE.W2); the router's items on one screen, each button by its care level (UC-APP-8, E-APPLIVE.W3); your messages to the router and its replies (UC-APP-9, E-APPTALK.W2); the work history (UC-APP-10, E-APPHIST.W2); the router's workers and Attach (UC-APP-11, E-APPWORK.W2); the window's build guard (UC-APP-12, E-RUNFIX.W6)
+      and its code changes on screen 3 (UC-APP-4, E-APPSIGN.W2); your sign-offs, merges, rule-file commit and push from the app (UC-APP-3, UC-APP-5, W3); your terminal and links (UC-APP-6, W4); the project's router started, found again and stopped from the app (UC-APP-7, E-APPLIVE.W2); the router's items on one screen, each button by its care level (UC-APP-8, E-APPLIVE.W3); your messages to the router and its replies (UC-APP-9, E-APPTALK.W2); the work history (UC-APP-10, E-APPHIST.W2); the router's workers and Attach (UC-APP-11, E-APPWORK.W2); the window's build guard (UC-APP-12, E-RUNFIX.W6); Add project sets the clone up (UC-APP-13, E-APPBUNDLE.W5)
   - area: UC-DSH
     file: dsh.yaml
     scope: >-
@@ -48,6 +53,9 @@ areas:
 use-cases:
   - id: UC-INIT-1
     title: "keel init wires a repo of any language"
+    file: workflow.yaml
+  - id: UC-INST-1
+    title: "the app is the one install: a project keeps only what judges it, and Keel's own pin refuses an older keel"
     file: workflow.yaml
   - id: UC-GATE-1
     title: "main is merge-only"
@@ -145,6 +153,9 @@ use-cases:
   - id: UC-ROUTE-14
     title: "the router reloads its workflow at every start and compaction without being told"
     file: router.yaml
+  - id: UC-ROUTE-16
+    title: "the router and its workers run from the Keel folder, on any project"
+    file: router.yaml
   - id: UC-APP-1
     title: "something waits on you, and the app alerts you at your desk"
     file: app.yaml
@@ -176,6 +187,9 @@ use-cases:
     file: app.yaml
   - id: UC-APP-12
     title: "the window refuses to act on a build newer than Keel's main part"
+    file: app.yaml
+  - id: UC-APP-13
+    title: "Add project sets the clone up: the app runs keel after you confirm, and never replaces another tool's hooks"
     file: app.yaml
   - id: UC-DSH-1
     title: "init gives DSH the skills through one shared root"

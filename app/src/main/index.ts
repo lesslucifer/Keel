@@ -11,7 +11,7 @@
 
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, protocol, session, shell, WebContentsView, type OpenDialogOptions, type WebContents } from 'electron';
 import { accessSync, constants, mkdirSync, realpathSync, statSync } from 'node:fs';
-import { userInfo } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { ASK_CHANNEL, type Item, type RunKind, type Tool, type View } from '../shared/contract.ts';
@@ -20,7 +20,9 @@ import { resolveAsset, TERMINAL_PREFIX } from './assets.ts';
 import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages, terminalWindowOptions } from './window-options.ts';
 import { readLoginPath } from './login-path.ts';
 import { keelOf, makeHandlers, prepare, readerParts, type HistoryParts } from './handlers.ts';
-import { routerFolder } from './router/args.ts';
+import { routerFolder, type KeelParts } from './router/args.ts';
+import { keelCandidates, keelFolder, linkKeel, type FolderFacts } from './keel-folder.ts';
+import { keelPath } from './keel-layout.ts';
 import { ALERT_BODY, ALERT_TITLE, testAlert } from './alert.ts';
 import { plain } from './text.ts';
 import { ViewReader } from './reader/view.ts';
@@ -274,6 +276,20 @@ async function confirmRun(c: Confirm): Promise<boolean> {
   return r.response === 1;
 }
 
+/** E-APPBUNDLE.W5: keel's own words in a native message with one OK (a refusal, its next steps); capped and cleaned like the other dialogs. */
+async function inform(title: string, text: string): Promise<void> {
+  const w = liveWindow();
+  const options = { type: 'info' as const, buttons: ['OK'], defaultId: 0, noLink: true, title, message: plain(title, 200), detail: plain(text, 4000) };
+  if (w !== null) {
+    if (w.isMinimized()) w.restore();
+    w.show();
+    w.focus();
+  }
+  log(`dialog: message "${title}" opened`);
+  if (w !== null) await dialog.showMessageBox(w, options);
+  else await dialog.showMessageBox(options);
+}
+
 /** W3: a choice among a few values (a signer, an archived result), each a button; null when cancelled. */
 async function chooseOne(title: string, message: string, choices: readonly string[]): Promise<number | null> {
   const w = liveWindow();
@@ -388,8 +404,22 @@ async function start(): Promise<void> {
   if (app.isPackaged) app.setAsDefaultProtocolClient('keel');
   const appDir = app.getPath('userData');
   const loginPath = await prepare(appDir, (toolDirs) => readLoginPath({ toolDirs }));
-  // The terminal's shell: his login PATH, the app's environment otherwise (Electron's own variables left out).
-  terminals.setEnv(shellEnv(process.env, loginPath.entries));
+  // E-APPBUNDLE.W5: the Keel folder the app carries (Resources/keel packaged; KEEL_HOME, else ~/.keel/app unpackaged) and
+  // the keels tried before the login PATH's. Packaged, the folder's own keel links ~/.keel to it once, now.
+  const folderFacts: FolderFacts = { packaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env, home: homedir() };
+  const folder = keelFolder(folderFacts);
+  const keelFirst = keelCandidates(folder, folderFacts.home);
+  // The router's Start waits for it (keel below): the links and the folder are one version before a router reads them.
+  const linked = linkKeel(folderFacts).then((r) => {
+    if (r.ran && !r.ok) {
+      log(`keel link failed: ${r.why}`);
+      void dialog.showMessageBox({ type: 'warning', buttons: ['OK'], title: 'Keel', message: "Keel could not link its tools into ~/.keel", detail: plain(`${r.why}\n\nGit hooks and sessions started by hand read ~/.keel; the app itself is not affected.`, 1000) });
+    } else if (r.ran) log('keel link: done');
+  });
+  // The terminal's shell: his login PATH, the app's keel first, the app's environment otherwise (Electron's own variables left out).
+  const keelBin = await keelOf({ appDir, loginPath, keelFirst })();
+  const keelDir = keelBin === null ? undefined : path.dirname(keelBin);
+  terminals.setEnv(shellEnv(process.env, loginPath.entries, keelDir));
   // E-APPRUN.W3: every run's lines go to the app's router, else the outside router's inbox, else a queue (run/poster.ts).
   runPoster = new RunPoster({
     appDir,
@@ -407,7 +437,7 @@ async function start(): Promise<void> {
         return null;
       }
     })()),
-    env: shellEnv(process.env, loginPath.entries),
+    env: shellEnv(process.env, loginPath.entries, keelDir),
     pages: termPages,
     log,
     // The poster posts in order and keeps what no router takes; it never throws into the run. Its promise is
@@ -535,7 +565,7 @@ async function start(): Promise<void> {
     if (project === undefined) return 'the list is of a project no longer listed: it shows the listed one at its next read';
     const git = await parts.git();
     if (git === null) return 'git was not found: choose it in the settings';
-    const keel = await keelOf({ appDir, loginPath })();
+    const keel = await keelOf({ appDir, loginPath, keelFirst })();
     const sink = seams.openSink === null ? null : openFileSink(seams.openSink);
     const runner = reader.runnerFor(project.path);
     return {
@@ -560,6 +590,18 @@ async function start(): Promise<void> {
       return c.path !== null && c.problem === null ? c.path : { why: c.problem ?? 'claude was not found: choose it in the settings' };
     },
     env: () => shellEnv(process.env, loginPath.entries),
+    // E-APPBUNDLE.W5: the router loads the Keel folder's plugin, settings and persona, with its keel first on the PATH.
+    keel: async (): Promise<KeelParts | { why: string }> => {
+      await linked;
+      const bin = await keelOf({ appDir, loginPath, keelFirst })();
+      if (bin === null) return { why: 'keel was not found: open the Keel app from its install, or choose keel in the settings' };
+      try {
+        const agents = await readFile(keelPath(folder, 'agents'), 'utf8');
+        return { folder, bin, agents };
+      } catch {
+        return { why: `the Keel folder ${folder} has no settings/agents.json: reinstall Keel, or run keel bundle write` };
+      }
+    },
     hostCommand: () => {
       const program = hostProgram({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, env: process.env, pathEntries: loginPath.entries, executable: isExecutable });
       return typeof program === 'string' ? [program, hostScript(__dirname, app.isPackaged)] : program;
@@ -622,7 +664,7 @@ async function start(): Promise<void> {
       return typeof u === 'string' ? { why: u } : runsOfMain({ project: u.project, git: u.git, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }) }, main);
     },
     // A keel press runs the configured keel path, as a sign-off does (review round 1's nit).
-    program: async (name) => (name === 'keel' ? ((await keelOf({ appDir, loginPath })()) ?? name) : name),
+    program: async (name) => (name === 'keel' ? ((await keelOf({ appDir, loginPath, keelFirst })()) ?? name) : name),
     answer: routerAnswer(async () => {
       const u = await unitParts(reader.view());
       return typeof u === 'string' ? { why: u } : u.project.path;
@@ -671,7 +713,10 @@ async function start(): Promise<void> {
     secondLaunch: () => secondLaunchAt,
     packaged: app.isPackaged,
     loginPath,
+    keelFirst,
     chooseFolder,
+    confirm: confirmRun,
+    inform,
     chooseFile,
     testAlert: notify,
     push: (event) => {
@@ -687,7 +732,7 @@ async function start(): Promise<void> {
       const git = await parts.git();
       if (git === null) return { done: false, why: 'git was not found: choose it in the settings' };
       // Open reads each data file's roles through keel doc-roles (W12 review round 1, owner ruling 2026-11-23).
-      const keel = await keelOf({ appDir, loginPath })();
+      const keel = await keelOf({ appDir, loginPath, keelFirst })();
       if (keel === null) return { done: false, why: 'keel was not found: choose it in the settings' };
       const sink = seams.openSink === null ? null : openFileSink(seams.openSink);
       return openListed(item, view, (await loadProjects(appDir)).value.projects, {
@@ -779,6 +824,11 @@ async function start(): Promise<void> {
       if (reader.view().project?.id !== id) return { done: false, why: 'that project is not the listed one' };
       const project = (await loadProjects(appDir)).value.projects.find((p) => p.id === id);
       return project === undefined ? { done: false, why: 'that project is no longer listed' } : terminals.open(project.path);
+    },
+    terminalHooks: async (id, force) => {
+      if (reader.view().project?.id !== id) return { done: false, why: 'that project is not the listed one' };
+      const project = (await loadProjects(appDir)).value.projects.find((p) => p.id === id);
+      return project === undefined ? { done: false, why: 'that project is no longer listed' } : terminals.open(project.path, force ? 'keel hooks install --force' : 'keel hooks install');
     },
     handoff: async (id) => {
       // Review round 1 nit (handlers.ts:288): only the listed project, as terminalProject.

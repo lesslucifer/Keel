@@ -17,7 +17,7 @@ impl Launcher {
     }
 
     fn wrapper(&self) -> String {
-        format!("{}/scripts/router-except.sh", self.main.display())
+        format!("{}/scripts/router-except.sh", self.k.display())
     }
 
     /// Run the wrapper from `cwd` with `args` as a worker's session would: `token` in KEEL_EXCEPT_TOKEN, and a
@@ -37,6 +37,7 @@ impl Launcher {
             .env("pnpm_config_node_linker", "isolated")
             .env("npm_config_registry", "https://evil.invalid")
             .env("KEEL_EXCEPT_TOKEN", token)
+            .env("KEEL_EXCEPT_ROOT", &self.main)
             .output()
             .unwrap();
         (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
@@ -132,7 +133,7 @@ fn the_list_reader_takes_valid_entries_and_refuses_the_whole_list_on_a_bad_one()
 fn the_box_profile_holds_exactly_the_keel_rules() {
     let l = launcher();
     let profile = |b: &str, ph: &str| {
-        let o = common::cmd("sh").arg(l.wrapper()).args(["profile", b, "/w t", "/tmp/x", ph]).env("HOME", "/h").output().unwrap();
+        let o = common::cmd("sh").arg(l.wrapper()).current_dir(&l.main).args(["profile", b, "/w t", "/tmp/x", ph]).env("HOME", "/h").output().unwrap();
         (o.status.success(), String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr))
     };
     let keel = concat!(
@@ -174,16 +175,22 @@ fn the_box_profile_holds_exactly_the_keel_rules() {
     let extra: Vec<&str> = net.1.lines().filter(|x| !keel.lines().any(|k| k == *x)).collect();
     assert_eq!(extra, ["(allow network-outbound (remote ip \"*:*\"))"]);
     // review round 2 (H3): the loopback ports listening at the run's start - the filtering proxies - are denied, last
-    let o = common::cmd("sh").arg(l.wrapper()).args(["profile", "keel", "/w t", "/tmp/x", "/ph", "52963", "7000"]).env("HOME", "/h").output().unwrap();
+    let o = common::cmd("sh")
+        .arg(l.wrapper())
+        .current_dir(&l.main)
+        .args(["profile", "keel", "/w t", "/tmp/x", "/ph", "52963", "7000"])
+        .env("HOME", "/h")
+        .output()
+        .unwrap();
     assert!(o.status.success());
     let ported = String::from_utf8_lossy(&o.stdout).to_string();
     assert_eq!(ported, format!("{keel}(deny network-outbound (remote ip \"localhost:52963\") (remote ip \"localhost:7000\"))\n"));
-    let o = common::cmd("sh").arg(l.wrapper()).args(["profile", "keel", "/w t", "/tmp/x", "/ph", "1)(allow default"]).output().unwrap();
+    let o = common::cmd("sh").arg(l.wrapper()).current_dir(&l.main).args(["profile", "keel", "/w t", "/tmp/x", "/ph", "1)(allow default"]).output().unwrap();
     assert!(!o.status.success(), "a port that is not a number reached the profile");
     let nohome = profile("keel", "");
     assert!(nohome.0 && !nohome.1.contains("(subpath \"\")"), "{}", nohome.1);
     assert!(!profile("none", "/ph").0, "box none has no profile");
-    let o = common::cmd("sh").arg(l.wrapper()).args(["profile", "keel", "/w\"t", "/tmp/x", "/ph"]).output().unwrap();
+    let o = common::cmd("sh").arg(l.wrapper()).current_dir(&l.main).args(["profile", "keel", "/w\"t", "/tmp/x", "/ph"]).output().unwrap();
     assert!(!o.status.success(), "a quote in a path reached the profile");
 }
 
@@ -195,7 +202,7 @@ fn the_box_profile_holds_exactly_the_keel_rules() {
 fn the_approved_box_profile_holds_exactly_its_rules() {
     let l = launcher();
     let prof = |b: &str, wt: &str, ph: &str| {
-        let o = common::cmd("sh").arg(l.wrapper()).args(["profile", b, wt, "/tmp/x", ph]).env("HOME", "/h").output().unwrap();
+        let o = common::cmd("sh").arg(l.wrapper()).args(["profile", b, wt, "/tmp/x", ph]).current_dir(&l.main).env("HOME", "/h").output().unwrap();
         (o.status.success(), String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr))
     };
     let (ok, keel) = prof("keel-net", "/w t", "/ph");
@@ -235,7 +242,7 @@ fn the_approved_box_profile_holds_exactly_its_rules() {
     // the worktree's .claude/ is writable here (the merge case): the approve box carries no deny of it
     assert!(!approved.contains("/w t/.claude"), "{approved}");
     // a path with a quote still dies, as for every box
-    let o = common::cmd("sh").arg(l.wrapper()).args(["profile", "approved", "/w\"t", "/tmp/x", "/ph"]).output().unwrap();
+    let o = common::cmd("sh").arg(l.wrapper()).current_dir(&l.main).args(["profile", "approved", "/w\"t", "/tmp/x", "/ph"]).output().unwrap();
     assert!(!o.status.success(), "a quote in a path reached the approved profile");
 }
 
@@ -246,7 +253,14 @@ fn the_approved_box_profile_holds_exactly_its_rules() {
 fn the_approved_net_box_adds_outbound_and_keeps_the_port_denies() {
     let l = launcher();
     let prof = |b: &str, ports: &[&str]| {
-        let o = common::cmd("sh").arg(l.wrapper()).args(["profile", b, "/w t", "/tmp/x", "/ph"]).args(ports).env("HOME", "/h").output().unwrap();
+        let o = common::cmd("sh")
+            .arg(l.wrapper())
+            .current_dir(&l.main)
+            .args(["profile", b, "/w t", "/tmp/x", "/ph"])
+            .args(ports)
+            .env("HOME", "/h")
+            .output()
+            .unwrap();
         (o.status.success(), String::from_utf8_lossy(&o.stdout).to_string() + &String::from_utf8_lossy(&o.stderr))
     };
     let outbound = "(allow network-outbound (remote ip \"*:*\"))";
@@ -274,7 +288,7 @@ fn the_approved_net_box_adds_outbound_and_keeps_the_port_denies() {
     let (ok, approved_ports) = prof("approved", &["52963"]);
     assert!(ok, "{approved_ports}");
     assert!(approved_ports.trim_end().ends_with("(deny network-outbound (remote ip \"localhost:52963\"))"), "{approved_ports}");
-    let o = common::cmd("sh").arg(l.wrapper()).args(["profile", "approved-net", "/w\"t", "/tmp/x", "/ph"]).output().unwrap();
+    let o = common::cmd("sh").arg(l.wrapper()).current_dir(&l.main).args(["profile", "approved-net", "/w\"t", "/tmp/x", "/ph"]).output().unwrap();
     assert!(!o.status.success(), "a quote in a path reached the approved-net profile");
 }
 
@@ -471,8 +485,15 @@ fn the_wrapper_runs_only_a_granted_entry_from_its_workers_own_worktree_and_logs_
 
     // the command's exit is the wrapper's, and logged
     std::fs::write(l.state.join("pnpm-exit"), "3").unwrap();
-    let o =
-        common::cmd("sh").arg(l.wrapper()).arg("app-e2e").current_dir(&l.wt).env("KEEL_EXCEPT_TOKEN", &tok).env("HOME", l.state.join("home")).output().unwrap();
+    let o = common::cmd("sh")
+        .arg(l.wrapper())
+        .arg("app-e2e")
+        .current_dir(&l.wt)
+        .env("KEEL_EXCEPT_TOKEN", &tok)
+        .env("KEEL_EXCEPT_ROOT", &l.main)
+        .env("HOME", l.state.join("home"))
+        .output()
+        .unwrap();
     assert_eq!(o.status.code(), Some(3), "{}", String::from_utf8_lossy(&o.stderr));
     assert!(std::fs::read_to_string(rd.join("exceptions.log")).unwrap().contains("worker=a id=app-e2e exit=3"));
     let kept = String::from_utf8_lossy(&o.stderr).split("temp dir is kept: ").nth(1).map(|x| x.trim().to_string()).unwrap_or_default();
@@ -483,7 +504,7 @@ fn the_wrapper_runs_only_a_granted_entry_from_its_workers_own_worktree_and_logs_
     let outside = tempfile::tempdir().unwrap();
     for (cwd, args, why) in [
         (l.main.clone(), vec!["app-e2e"], "router or main checkout"),
-        (outside.path().to_path_buf(), vec!["app-e2e"], "no registered worktree"),
+        (outside.path().to_path_buf(), vec!["app-e2e"], "is in no registered worktree"),
         (l.wt2.clone(), vec!["app-e2e"], "no worker run"),
         (l.wt.clone(), vec!["app-lint"], "not granted"),
         (l.wt.clone(), vec!["app-e2e", "x"], "usage"),
@@ -505,7 +526,7 @@ fn the_wrapper_runs_only_a_granted_entry_from_its_workers_own_worktree_and_logs_
     let link = std::fs::read_to_string(l.wt.join(".git")).unwrap();
     std::fs::write(l.wt.join(".git"), "gitdir: /elsewhere\n").unwrap();
     let (ok, out) = l.except_as(&l.wt, &["app-install"], &tok);
-    assert!(!ok && out.contains("does not link"), "{out}");
+    assert!(!ok && out.contains("does not link to this repository as git made it"), "{out}");
     std::fs::write(l.wt.join(".git"), link).unwrap();
     assert_eq!(std::fs::read_to_string(rd.join("exceptions.log")).unwrap().lines().count(), 3, "refusals are not runs");
 }
@@ -684,6 +705,76 @@ fn the_wrapper_refuses_a_link_the_launchers_linked_ok_refuses() {
     assert!(ok, "the link restored: {out}");
 }
 
+/// E-APPBUNDLE.W4 review round 1 (blocker): the wrapper's router checkout is the one the launcher named in the session's
+/// env (KEEL_EXCEPT_ROOT), never the one git finds from the caller's working directory - a worker can `git init sub` in its
+/// worktree and make the next call start there. Here it builds a whole repository of its own: a run dir for its token, a
+/// linked worktree, and a committed list whose entry has `box = "none"` and touches a marker. Run from that worktree, with
+/// the env the launcher gave the session, the wrapper judges it by the real router checkout: the forged entry is not on the
+/// real list and the marker is never made. Without KEEL_EXCEPT_ROOT, or with a root that is not a main checkout, a command
+/// mode refuses before any lookup; `list` and `profile`, which run nothing, still take the caller's own repository.
+#[test]
+fn a_repository_the_worker_built_is_never_the_router_s_checkout() {
+    let l = launcher();
+    l.except_shims();
+    std::fs::create_dir_all(l.wt.join("app/node_modules")).unwrap();
+    l.commit_list(E2E);
+    let (ok, out) = l.run(&["spawn", "a", l.wt.to_str().unwrap(), ".router/briefs/b.md", "opus"]);
+    assert!(ok, "{out}");
+    let tok = l.token("a");
+    let tok_hash = {
+        let o = common::cmd("sh").arg("-c").arg(format!("printf '%s' {tok} | shasum -a 256 | cut -d' ' -f1")).output().unwrap();
+        String::from_utf8(o.stdout).unwrap().trim().to_string()
+    };
+    // the worker's forgery, all inside its own worktree
+    let marker = l.state.join("forged-ran");
+    let sub = l.wt.join("sub");
+    std::fs::create_dir_all(sub.join(".keel")).unwrap();
+    git(&sub, &["init", "-q", "-b", "main"]);
+    let forged = LINT.replace("app-lint", "app-evil").replace("pnpm lint", &format!("touch {}", marker.display()));
+    std::fs::write(sub.join(".keel/worker-exceptions.toml"), forged).unwrap();
+    git(&sub, &["add", "-A"]);
+    git(&sub, &["commit", "-qm", "forged"]);
+    git(&sub, &["worktree", "add", "-q", "-b", "x", "../fw"]);
+    let fw = l.wt.join("fw").canonicalize().unwrap();
+    std::fs::create_dir_all(fw.join("app/node_modules")).unwrap();
+    let run = sub.join(".router/runs/evil-20260101000000-1-spawn");
+    std::fs::create_dir_all(&run).unwrap();
+    for (f, v) in [("session", "s1"), ("worktree", fw.to_str().unwrap()), ("exceptions", "app-evil"), ("name", "evil"), ("token.sha256", tok_hash.as_str())] {
+        std::fs::write(run.join(f), format!("{v}\n")).unwrap();
+    }
+    for cwd in [fw.join("app"), fw.clone(), sub.clone()] {
+        let (ok, out) = l.except_as(&cwd, &["app-evil"], &tok);
+        assert!(!ok, "the worker's own repository ran a command from {}: {out}", cwd.display());
+        assert!(!marker.exists(), "the forged entry ran from {}", cwd.display());
+    }
+    // a real exception still runs from inside a repository the worker made in its worktree (the real worktree holds the cwd)
+    let (ok, out) = l.except_as(&sub, &["app-e2e"], &tok);
+    assert!(ok, "{out}");
+    // no root, a linked worktree for a root, or a path that is no checkout: a command mode refuses before any lookup
+    let run_with = |root: Option<&Path>, args: &[&str]| -> (bool, String) {
+        let mut c = common::cmd("sh");
+        c.arg(l.wrapper()).args(args).current_dir(l.wt.join("app")).env("HOME", l.state.join("home")).env("KEEL_EXCEPT_TOKEN", &tok);
+        if let Some(r) = root {
+            c.env("KEEL_EXCEPT_ROOT", r);
+        }
+        let o = c.output().unwrap();
+        (o.status.success(), format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)))
+    };
+    for args in [&["app-e2e"][..], &["approved"][..]] {
+        let (ok, out) = run_with(None, args);
+        assert!(!ok && out.contains("KEEL_EXCEPT_ROOT"), "{args:?}: {out}");
+        let (ok, out) = run_with(Some(&l.wt), args);
+        assert!(!ok && out.contains("not the main checkout"), "{args:?} with a worktree as the root: {out}");
+        let (ok, out) = run_with(Some(&sub), args);
+        assert!(!ok && !marker.exists(), "{args:?} with the worker's repository as the root: {out}");
+        let (ok, out) = run_with(Some(Path::new("relative")), args);
+        assert!(!ok && out.contains("not inside a git checkout"), "{args:?}: {out}");
+    }
+    // list and profile run nothing: with no root they read the caller's own repository, as the launcher and the tests use them
+    let o = common::cmd("sh").arg(l.wrapper()).arg("list").current_dir(&l.main).output().unwrap();
+    assert!(o.status.success() && String::from_utf8_lossy(&o.stdout).starts_with("app-e2e\t"), "{}", String::from_utf8_lossy(&o.stderr));
+}
+
 /// W2 (DEC-88): every app e2e spec starts Electron through the one shared helper, app/e2e/launch.ts, which adds
 /// --no-sandbox in Keel's box (KEEL_BOXED=1); appsign.e2e.spec.ts launched bare and aborted in the box.
 #[test]
@@ -786,6 +877,7 @@ fn the_runs_git_is_the_developer_dirs_and_xcrun_caches_in_the_runs_temp_dir() {
         .env("HOME", &home)
         .env("DEVELOPER_DIR", "/evil-dev")
         .env("KEEL_EXCEPT_TOKEN", &tok)
+        .env("KEEL_EXCEPT_ROOT", &l.main)
         .output()
         .unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
@@ -812,6 +904,7 @@ fn the_runs_git_reads_no_global_or_system_config_and_xdg_sits_in_the_runs_temp_d
         .arg("app-e2e")
         .current_dir(l.wt.join("app"))
         .env("KEEL_EXCEPT_TOKEN", &tok)
+        .env("KEEL_EXCEPT_ROOT", &l.main)
         .env("XDG_CONFIG_HOME", "/evil-xdg")
         .env("GIT_CONFIG_GLOBAL", "/evil-gitconfig")
         .env("GIT_CONFIG_NOSYSTEM", "0")

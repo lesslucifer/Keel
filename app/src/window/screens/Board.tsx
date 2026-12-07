@@ -5,7 +5,8 @@
 // link on a tile sent as live.link; the right and bottom panes are drawn empty until W5 and W7. The left, right and bottom panes resize by their edges between a least and a most size, the
 // middle keeping at least 360 px; a size lasts until the window closes. A build mismatch says so and turns every
 // button off; picking a card runs nothing and still works. A pane's size is an empty svg's width or height, as
-// the old run dock reserved its stage: an inline style is blocked by the packaged content policy.
+// the old run dock reserved its stage: an inline style is blocked by the packaged content policy. A project git does
+// not gate (E-APPBUNDLE.W5, its state's warning) says so under its name, with one button that sends terminal.hooks.
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { workerRows } from '../../shared/workers.ts';
@@ -14,7 +15,7 @@ import { pickAfterRead, paneBounds, rootCards, type PaneSizes } from '../board.t
 import { tilesOf, type Place } from '../graph.ts';
 import { WINDOW_BUILD, sameBuild } from '../build.ts';
 import { sinceText, useAction, useRouter, useWaiting, useWindowSize, type AppStateView } from '../hooks.ts';
-import { Graph, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter } from '../ui/index.ts';
+import { Button, Graph, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter } from '../ui/index.ts';
 
 const NOTHING_YET = 'Nothing yet: the router has published no epic or work unit.';
 
@@ -26,7 +27,7 @@ export interface BoardProps {
 }
 
 /** What the last act was, so its answer shows under the part that asked. */
-type Asked = 'add' | 'router' | 'link' | null;
+type Asked = 'add' | 'hooks' | 'router' | 'link' | null;
 
 export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
   const { state, error, loading } = app;
@@ -86,6 +87,11 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
     else if (button === 'stop-outside') void action.run({ name: 'router.stop-outside', args }).then(done);
     else void action.run({ name: 'router.status', args }).then(done);
   };
+  const hooks = () => {
+    if (project === undefined) return;
+    setAsked('hooks');
+    void action.run({ name: 'terminal.hooks', args: { project: project.id } });
+  };
   const add = () => {
     setAsked('add');
     void action.run({ name: 'projects.add', args: {} });
@@ -101,8 +107,17 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
           <svg aria-hidden="true" width={bounds.left.size} height="0" className="block" />
           <aside aria-label="Left pane" data-look="left" className="absolute inset-0 flex flex-col gap-md overflow-hidden p-md">
             {mismatch ? <ProblemLine text="This window and Keel's main part are different builds:" detail="restart Keel." /> : null}
-            <div data-look="project">
+            <div data-look="project" className="flex flex-col gap-xs">
               <ProjectSwitch project={projectName} onAdd={add} busy={action.busy} off={mismatch || state === null} note={asked === 'add' ? action.note : ''} />
+              {project?.warning === undefined ? null : (
+                <div role="group" aria-label="Not gated" className="flex flex-col gap-xs">
+                  <ProblemLine text={project.warning} detail="Git does not run Keel's hooks here, so Keel's gate does not. The terminal opens with keel hooks install typed, and --force added where another tool's hooks are in the way (it replaces them); read it and press Return yourself." />
+                  <div className="flex flex-wrap">
+                    <Button label="Open the terminal…" onPress={hooks} busy={action.busy} off={mismatch} small />
+                  </div>
+                  {asked === 'hooks' && action.note !== '' ? <p className="m-0 break-words text-ui-sm text-ink-secondary">{action.note}</p> : null}
+                </div>
+              )}
             </div>
             {project === undefined ? null : (
               <div data-look="router" className="flex flex-col gap-xs">

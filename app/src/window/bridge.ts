@@ -35,6 +35,7 @@ export interface Args {
   'run.get': Record<string, never>;
   'terminal.open': { item: string };
   'terminal.project': { project: string };
+  'terminal.hooks': { project: string };
   'terminal.handoff': { project: string };
   'link.open': { link: string };
   'router.status': { project: string };

@@ -113,6 +113,7 @@ export function makeFakeBridge(name: ScenarioName, options: FakeOptions = {}): K
     // E-APPSIGN.W4: the browser mode has no terminal and opens no link.
     'terminal.open': () => notDone('fake: the browser mode has no terminal'),
     'terminal.project': () => notDone('fake: the browser mode has no terminal'),
+    'terminal.hooks': () => notDone('fake: the browser mode has no terminal'),
     'terminal.handoff': () => notDone('fake: the browser mode has no terminal'),
     'link.open': () => notDone('fake: the browser mode opens no link'),
     // E-APPLIVE.W2: the browser mode runs no router.

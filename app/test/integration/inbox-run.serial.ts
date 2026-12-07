@@ -71,6 +71,7 @@ async function world(t: { after: (fn: () => void) => void }): Promise<World> {
 function watch(w: World, cap = '60', t?: { after: (fn: () => void) => void }): { done: Promise<{ code: number | null; out: string; err: string }>; child: ChildProcess } {
   const child = spawn(path.join(w.checkout, 'scripts', 'router-app.sh'), ['inbox', 'wait'], {
     env: { PATH: [path.dirname(realGit()), path.dirname(onPath('jq')), '/usr/bin', '/bin'].join(':'), HOME: w.home, LANG: 'C', ROUTER_APP_INBOX_MAX: cap, ROUTER_APP_INBOX_POLL: '1' },
+    cwd: w.checkout,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   t?.after(() => child.kill('SIGKILL'));

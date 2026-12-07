@@ -455,6 +455,27 @@ open:
       relaunch are the cure.
     source: "E-RUNFIX.W6 result, follow-ups; the E-RUNFIX close, 2026-12-05."
     taken-by: "unowned: a later E-RUNFIX part, or the app's build epic (A5)"
+  - id: A43
+    title: "The shots step stops at the unit box: the fake build id differs from the window's"
+    status: open
+    problem: >-
+      E-APPBUNDLE.W5's `$KEEL_EXCEPT shots` step ended at the "unit" box. In the shots build the window refuses every
+      button (UC-APP-12), because the fake `state.get` answers the build "main @ 0123abcd" while the window carries its
+      real build id and `sameBuild` (src/window/build.ts, E-RUNFIX.W6) locks them. Run directly, `pnpm shots --state
+      long-values --screen projects` finished and its pictures were read.
+    proposal: >-
+      The fake's build is "unknown", or the shots build passes both sides the same id, so the step runs whole.
+    source: "E-APPBUNDLE.W5 result, follow-ups; the E-APPBUNDLE close, 2026-12-06."
+    taken-by: "E-APPBUILD"
+  - id: A44
+    title: "pnpm typecheck: two errors in app/test/unit/router-isolation.test.ts"
+    status: open
+    problem: >-
+      `pnpm typecheck` still reports two errors in app/test/unit/router-isolation.test.ts (a `call` that may be
+      undefined), left by E-APPBUNDLE.W4.
+    proposal: "Narrow the value in the test; no behaviour changes."
+    source: "E-APPBUNDLE.W5 result, follow-ups; the E-APPBUNDLE close, 2026-12-06."
+    taken-by: "E-APPBUILD"
   - id: L2
     title: "Alerts when you are away"
     status: later

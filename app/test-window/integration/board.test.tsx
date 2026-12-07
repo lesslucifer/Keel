@@ -670,3 +670,21 @@ test('a card says its kind first and in a visible weight, and does not draw its 
   const broken = cardNamed(/^Item e-broken/);
   expect(within(broken).getByText('e-broken')).toBeInTheDocument();
 });
+
+test('E-APPBUNDLE.W5: a project git does not gate shows "not gated: hooks not installed" under its name and one button that sends terminal.hooks with the project\'s id; a gated one shows neither', async () => {
+  const user = userEvent.setup();
+  const gated = sampleState();
+  const stub = stubFor(sampleState({ projects: [{ ...(gated.projects[0] as AppState['projects'][number]), warning: 'not gated: hooks not installed' }] }));
+  stub.answer('terminal.hooks', () => ok({ done: true }));
+  const { unmount } = show(stub.bridge);
+  const row = await within(pane('Left pane')).findByRole('group', { name: 'Not gated' });
+  expect(within(row).getByText('not gated: hooks not installed')).toBeInTheDocument();
+  expect(within(row).getByText(/keel hooks install typed, and --force added where another tool's hooks are in the way/)).toBeInTheDocument();
+  await user.click(within(row).getByRole('button', { name: 'Open the terminal…' }));
+  expect(stub.asks.filter((a) => a.name === 'terminal.hooks')).toEqual([{ name: 'terminal.hooks', args: { project: 'p0a1b2c3d' } }]);
+  expect(await within(row).findByText(/^Opened Keel's terminal with keel hooks install typed \(with --force where another tool's hooks are in the way/)).toBeInTheDocument();
+  unmount();
+  show(stubFor(gated).bridge);
+  await within(pane('Left pane')).findByRole('heading', { name: 'keel' });
+  expect(screen.queryByRole('group', { name: 'Not gated' })).toBeNull();
+});

@@ -10,8 +10,8 @@
 #     and settings.local.json (loaded, hooks and all, by the next session there).
 #   Read: denied under <home>/.ssh and <home>/.claude/channels, and on the credential files
 #   .git-credentials, .config/git/credentials, .config/gh, .netrc, .cargo/credentials and
-#   .cargo/credentials.toml, and on this checkout's .router/keys (E-SANDTRIM.W1: no worker reads the
-#   approval key).
+#   .cargo/credentials.toml, and on the .router/keys of every worktree of the project but its own (E-SANDTRIM.W1: no
+#   worker reads the approval key, wherever the router's checkout is).
 #   Grep, Glob: denied when their path is, lies under, or contains one of those directories.
 #   Every other tool passes untouched.
 #   router-file-guard.sh --router <home>     (E-ROUTERMERGE: the router's own file reads)
@@ -112,8 +112,28 @@ if [ "$kind" = edit ]; then
 fi
 set -- "$home/.ssh" "$home/.claude/channels"
 # E-SANDTRIM.W1: no worker reads the approval key or a credential file; the router reads no key either.
-ck=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd -P) || { echo "router-file-guard: cannot find its checkout" >&2; exit 2; }
-set -- "$@" "$home/.git-credentials" "$home/.config/git/credentials" "$home/.config/gh" "$home/.netrc" "$ck/.router/keys"
+# The keys live in the project's checkouts, not in the Keel folder this script is in (E-APPBUNDLE.W4): the main
+# checkout's are closed, found through git. A worker finds the checkouts from the worktree it was given (never from its
+# working directory: a nested repository it made and moved into would hide them) and closes the .router/keys of every
+# worktree but its own, because the router's checkout may be a linked worktree and holds its keys there (E-APPBUNDLE
+# review round 2); its own worktree holds none, and closing it would deny a Grep over its own root. The router finds
+# the main checkout from its working directory and closes the toplevel's too (its own checkout may be a linked worktree).
+if [ "$who" = router ]; then gd=.; else gd=$wt; fi
+wts=$(git -C "$gd" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+ck=; [ "$who" != router ] || ck=$(printf '%s\n' "$wts" | sed -n 1p)
+if [ "$who" = router ]; then top=$(git rev-parse --show-toplevel 2>/dev/null) || top=; else top=; fi
+[ -n "$wts$top" ] || { echo "router-file-guard: cannot find the project's checkout (not in a git directory)" >&2; exit 2; }
+set -- "$@" "$home/.git-credentials" "$home/.config/git/credentials" "$home/.config/gh" "$home/.netrc"
+[ -z "$ck" ] || set -- "$@" "$ck/.router/keys"
+[ -z "$top" ] || [ "$top" = "$ck" ] || set -- "$@" "$top/.router/keys"
+if [ "$who" = worker ]; then
+  own=$(canon "$wt") || deny "$tool: the worktree $wt cannot be resolved"
+  oifs=$IFS; IFS=$nl
+  for w in $wts; do
+    [ "$(canon "$w" 2>/dev/null)" = "$own" ] || set -- "$@" "$w/.router/keys"
+  done
+  IFS=$oifs
+fi
 [ "$who" = router ] || set -- "$@" "$home/.cargo/credentials" "$home/.cargo/credentials.toml"
 for d in "$@"; do
   d=$(canon "$d") || deny "$tool: $d cannot be resolved"

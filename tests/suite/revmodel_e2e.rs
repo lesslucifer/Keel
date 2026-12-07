@@ -11,15 +11,22 @@ use std::process::Stdio;
 use tempfile::TempDir;
 
 use crate::common;
-use crate::router::{bounded, calls, decision, git, option, root, stub_claude};
+use crate::router::{bounded, calls, decision, git, keel_folder, option, root, stub_claude};
+
+/// The Keel folder of the fixture whose scratch repository is `checkout` (made under <base>/tmp): <base>/keel.
+fn k_of(checkout: &Path) -> std::path::PathBuf {
+    checkout.parent().unwrap().parent().unwrap().join("keel")
+}
 
 /// Run the first hook command of `event` in `checkout`'s .claude/settings.json on `stdin`, as Claude Code runs it.
 fn wired(checkout: &Path, event: &str, stdin: &str) -> std::process::Output {
-    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(checkout.join(".claude/settings.json")).unwrap()).unwrap();
+    let s: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(k_of(checkout).join("settings/router.json")).unwrap()).unwrap();
     let hook = s["hooks"][event][0]["hooks"][0]["command"].as_str().unwrap_or_else(|| panic!("no {event} hook: {s}")).to_string();
     let mut p = common::cmd("/bin/sh")
         .args(["-c", &hook])
         .env("CLAUDE_PROJECT_DIR", checkout)
+        .env("KEEL_HOME", k_of(checkout))
+        .current_dir(checkout)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -43,21 +50,9 @@ fn epic_e2e_a_review_round_runs_finders_and_verifiers_on_opengo_and_the_router_r
     let o = common::cmd("sh").arg(root().join("scripts/router-scratch.sh")).arg("new").env("TMPDIR", &tmp).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let c = Path::new(String::from_utf8(o.stdout).unwrap().trim()).canonicalize().unwrap();
-    for f in [
-        "scripts/router-worker.sh",
-        "scripts/router-guard.jq",
-        "scripts/router-file-guard.sh",
-        "scripts/router-app.sh",
-        "scripts/router-except.sh",
-        "scripts/router-reload.sh",
-        // the one ACL implementation the profile check calls (epic review round 1, finding 5)
-        "scripts/router-approve.py",
-        ".claude/settings.json",
-        ".claude/agents/worker.md",
-        ".keel/config.toml",
-        ".keel/profiles/opengo.md",
-        ".keel/profiles/sonnet.md",
-    ] {
+    let k = base.join("keel");
+    keel_folder(&k);
+    for f in [".keel/config.toml", ".keel/profiles/opengo.md", ".keel/profiles/sonnet.md"] {
         std::fs::create_dir_all(c.join(f).parent().unwrap()).unwrap();
         std::fs::copy(root().join(f), c.join(f)).unwrap();
     }
@@ -91,6 +86,8 @@ fn epic_e2e_a_review_round_runs_finders_and_verifiers_on_opengo_and_the_router_r
         p.args(["-c", cmd])
             .current_dir(&c)
             .env("ROUTER_CLAUDE", &stub)
+            .env("KEEL_HOME", &k)
+            .env("PATH", common::path_with(Path::new(env!("CARGO_BIN_EXE_keel")).parent().unwrap()))
             .env("STUB_STATE", &state)
             .env("HOME", &home)
             .env("XDG_CONFIG_HOME", home.join(".config"))
@@ -98,7 +95,7 @@ fn epic_e2e_a_review_round_runs_finders_and_verifiers_on_opengo_and_the_router_r
         bounded(p)
     };
     let w = wt.to_str().unwrap();
-    let spawn = |name: &str, rest: &str| router(&format!("scripts/router-worker.sh spawn {name} {w} .router/briefs/b.md {rest}"));
+    let spawn = |name: &str, rest: &str| router(&format!("keel router worker spawn {name} {w} .router/briefs/b.md {rest}"));
     let settings_of = |name: &str| -> serde_json::Value {
         let v = option(&bg(&state, name), "--settings");
         let text = if v.trim_start().starts_with('{') { v } else { std::fs::read_to_string(&v).unwrap() };
@@ -128,7 +125,7 @@ fn epic_e2e_a_review_round_runs_finders_and_verifiers_on_opengo_and_the_router_r
     let list = r#"[{"location": "src/a.rs:3", "claim": "x overflows", "severity": "important", "dimension": "correctness"}]"#;
     std::fs::write(Path::new(folder.trim()).join("candidates.json"), list).unwrap();
     // the finder is stopped before the review session starts: stop keeps its list in its run dir
-    let (ok, out) = router("scripts/router-worker.sh stop find1");
+    let (ok, out) = router("keel router worker stop find1");
     assert!(ok, "{out}");
     assert_eq!(std::fs::read_to_string(run.join("kept-candidates.json")).unwrap(), list);
 
@@ -155,7 +152,7 @@ fn epic_e2e_a_review_round_runs_finders_and_verifiers_on_opengo_and_the_router_r
     assert_eq!(std::fs::read_to_string(Path::new(rfolder.trim()).join("candidates.json")).unwrap(), list);
     let txt = std::fs::read_to_string(Path::new(rfolder.trim()).join("finder.txt")).unwrap();
     assert!(txt.starts_with("finder=find1 profile=opengo model=opencode-go/hy4-flash effort=medium tip="), "{txt}");
-    let (ok, out) = router("scripts/router-worker.sh stop rev1");
+    let (ok, out) = router("keel router worker stop rev1");
     assert!(ok, "{out}");
 
     // 4 · refused, nothing started: a malformed model, a finder with no default level, a moved tip

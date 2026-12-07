@@ -108,7 +108,7 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
             current.push(format!("{dir}/{f}"));
         }
     }
-    current.extend([".claude/skills/project-router/SKILL.md".to_string(), ".claude/agents/router.md".to_string()]);
+    current.extend([".claude/skills/project-router/SKILL.md".to_string(), "templates/agents/router.md".to_string()]);
     for f in &current {
         let body = read(f);
         // E-APPRUN.W2 brings `.router/out/` back as the app run's output folder (the app's, never a worker's).
@@ -117,7 +117,7 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
         }
     }
 
-    let agent = read(".claude/agents/router.md");
+    let agent = read("templates/agents/router.md");
     let body = agent.splitn(3, "---\n").nth(2).unwrap();
     for t in ["SendMessage", "ListAgents"] {
         assert!(has(body, &format!("`{t}`")), "router.md's posture omits {t}");
@@ -127,7 +127,7 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
     // UC-ROUTE-6, so the words are pinned in UC-ROUTE-6.
     let uc = flat(&read("docs/use-cases/router.yaml"));
     for shape in [
-        "`scripts/router-app.sh start <router-name>`",
+        "`keel router app start <router-name>`",
         "stage <wu> plan-in-work|plan-to-read|plan-approved|building|in-review [<tip>]",
         "`del question/<id>`",
         "never `set` or `alert`",
@@ -152,7 +152,7 @@ fn router_text_names_what_the_launcher_prints_and_no_retired_mechanism() {
 /// instead of a hand list that drifts (it had dropped router-inbox.sh).
 #[test]
 fn router_agent_file_points_to_the_guard_instead_of_listing_shapes() {
-    let md = std::fs::read_to_string(root().join(".claude/agents/router.md")).unwrap();
+    let md = std::fs::read_to_string(root().join("templates/agents/router.md")).unwrap();
     let body = md.splitn(3, "---").nth(2).unwrap();
     assert!(has(body, "scripts/router-guard.jq") && has(body, "UC-ROUTE-6"), "{body}");
     for listed in ["router-app.sh start", "notify-owner.py --check", "worktree add|remove", "watchdog start|stop", "router-watch.sh"] {
@@ -188,11 +188,11 @@ fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits()
             assert!(has(&router, w), "{base} keel-router lacks {w:?}");
         }
         for (said, shape) in [
-            ("<launcher> merge wu/$E/$W $T", format!("scripts/router-worker.sh merge wu/E-X/w1 {sha}")),
-            ("<launcher> merge epic/$E $T", format!("scripts/router-worker.sh merge epic/E-X {sha}")),
-            ("<launcher> push main", "scripts/router-worker.sh push main".into()),
-            ("<launcher> push epic/$E", "scripts/router-worker.sh push epic/E-X".into()),
-            ("<launcher> sync epic/$E", "scripts/router-worker.sh sync epic/E-X".into()),
+            ("<launcher> merge wu/$E/$W $T", format!("keel router worker merge wu/E-X/w1 {sha}")),
+            ("<launcher> merge epic/$E $T", format!("keel router worker merge epic/E-X {sha}")),
+            ("<launcher> push main", "keel router worker push main".into()),
+            ("<launcher> push epic/$E", "keel router worker push epic/E-X".into()),
+            ("<launcher> sync epic/$E", "keel router worker sync epic/E-X".into()),
         ] {
             assert!(has(&commands, said), "{base} commands.md lacks {said:?}");
             assert_eq!(super::bash(&shape), None, "the guard refuses {shape:?}");
@@ -203,7 +203,7 @@ fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits()
         }
     }
     let pr = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
-    assert!(has(&pr, "router, through `scripts/router-worker.sh merge`") && !has(&pr, "every `git push` (the epic branch's first push too)"), "project-router");
+    assert!(has(&pr, "router, through `keel router worker merge`") && !has(&pr, "every `git push` (the epic branch's first push too)"), "project-router");
 }
 
 /// E-WEXCEPT.W1 (DEC-88, UC-ROUTE-10), E-SANDTRIM.W1: the worker's refusal rule is in the launcher's start and
@@ -302,7 +302,7 @@ fn the_approved_line_is_typed_alone_and_a_sandboxed_call_is_refused() {
             assert!(!has(doc, "$KEEL_APPROVED"), "{base} {name} still names $KEEL_APPROVED");
         }
     }
-    let persona = read(".claude/agents/worker.md");
+    let persona = read("templates/agents/worker.md");
     assert!(
         has(&persona, "type the one line the start prompt printed, alone, nothing before or after it, from your worktree; a cd, redirect or log goes inside the request file"),
         "the worker persona"
@@ -380,14 +380,12 @@ fn the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve()
         let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
         assert!(has(&skeleton, "requests/<n>.cmd") && !has(&skeleton, "The router only relays."), "{base} brief skeleton");
     }
-    let worker = read(".claude/agents/worker.md");
+    let worker = read("templates/agents/worker.md");
     assert!(has(&worker, "goes to the router as `requests/<n>.cmd`"), "{worker}");
     let pr = read(".claude/skills/project-router/SKILL.md");
-    for said in [
-        "scripts/router-worker.sh request <name> <n>",
-        "scripts/router-worker.sh approve <name> <n> <sha256> [--minutes <m>]",
-        "scripts/router-worker.sh revoke <name> [<n>]",
-    ] {
+    for said in
+        ["keel router worker request <name> <n>", "keel router worker approve <name> <n> <sha256> [--minutes <m>]", "keel router worker revoke <name> [<n>]"]
+    {
         assert!(has(&pr, said), "project-router lacks {said:?}");
     }
 }
@@ -453,8 +451,8 @@ fn no_live_rule_or_instruction_names_glm() {
         ".keel/config.toml",
         ".keel/profiles/opengo.md",
         ".keel/profiles/sonnet.md",
-        ".claude/agents/router.md",
-        ".claude/agents/worker.md",
+        "templates/agents/router.md",
+        "templates/agents/worker.md",
         "skills/keel-router/SKILL.md",
         ".claude/skills/keel-router/SKILL.md",
         ".claude/skills/project-router/SKILL.md",
@@ -488,7 +486,7 @@ fn the_app_mode_rules_are_stated_in_keel_router_and_project_router() {
     for said in [
         "KEEL_ROUTER_MODE=app",
         "Every owner need is an item",
-        "scripts/router-app.sh item put",
+        "keel router app item put",
         "No Telegram, no `notify-owner.py`, no AskUserQuestion",
         "no text written for the owner",
         "`Owner (app): <item> <action>: <answer>`",
@@ -595,11 +593,11 @@ fn the_router_puts_one_typed_item_per_epic_part_and_step_notes_and_ties_workers_
             "format `item/v2`",
             // notes and worker ties
             "Write `.router/app/notes/<code>.json`",
-            "run `scripts/router-app.sh item note <code>`",
-            "run `scripts/router-app.sh item worker <code> <worker-name>` in the same turn",
+            "run `keel router app item note <code>`",
+            "run `keel router app item worker <code> <worker-name>` in the same turn",
             "Workers never write the store",
             // the catch-up reads the store through show items
-            "run `scripts/router-app.sh show items` and review every item it prints",
+            "run `keel router app show items` and review every item it prints",
         ] {
             assert!(has(sec, said), "{base}: the App mode section does not state {said:?}");
         }
@@ -607,11 +605,11 @@ fn the_router_puts_one_typed_item_per_epic_part_and_step_notes_and_ties_workers_
         assert!(!has(&commands, ".router/app/state.json"), "{base}: commands.md still reads state.json");
         let c = commands.find("### Catch-up").expect("no Catch-up recipe");
         let c_end = commands[c + 4..].find("\n## ").map_or(commands.len(), |e| c + 4 + e);
-        assert!(has(&commands[c..c_end], "scripts/router-app.sh show items"), "{base}: the Catch-up recipe does not run show items");
+        assert!(has(&commands[c..c_end], "keel router app show items"), "{base}: the Catch-up recipe does not run show items");
         let n = commands.find("### Item note and worker tie").expect("no note recipe");
         let n_end = commands[n + 4..].find("\n### ").map_or(commands.len(), |e| n + 4 + e);
         let note = &commands[n..n_end];
-        for said in ["scripts/router-app.sh item note e-x-w1", "scripts/router-app.sh item worker e-x-w1 e-x-w1-build", "\"schema\": \"note/v1\""] {
+        for said in ["keel router app item note e-x-w1", "keel router app item worker e-x-w1 e-x-w1-build", "\"schema\": \"note/v1\""] {
             assert!(note.contains(said), "{base}: the note recipe lacks {said:?}");
         }
         assert!(!commands.contains("item/v1") && !skill.contains("item/v1"), "{base}: item/v1 still named");
@@ -734,7 +732,7 @@ fn the_review_split_and_the_router_reload_are_stated_where_they_are_read() {
         assert!(has(&project_router, said), "project-router does not state {said}");
     }
     assert!(!has(&project_router, "no review; its instruction"), "project-router still bars opengo from reviews");
-    let persona = read(".claude/agents/router.md");
+    let persona = read("templates/agents/router.md");
     assert!(has(&persona, "Reload is mandatory (the owner's rule of 2026-12-02)") && has(&persona, "`scripts/router-reload.sh`"), "{persona}");
     let agents = read("AGENTS.md");
     assert!(
@@ -769,7 +767,7 @@ fn keel_router_states_the_owners_inbox_outside_the_app() {
     let end = skill[at + 3..].find("\n## ").map_or(skill.len(), |e| at + 3 + e);
     let sec = &skill[at..end];
     for said in [
-        "`scripts/router-app.sh inbox wait`",
+        "`keel router app inbox wait`",
         "(DEC-90)",
         "no `KEEL_ROUTER_MODE=app`",
         "as a background Bash command at session start",
@@ -786,7 +784,7 @@ fn keel_router_states_the_owners_inbox_outside_the_app() {
     // Independent read, low (c): the opening never denies the line to type its own first bullet names.
     assert!(!has(sec, "never typed into your terminal"), "the inbox section's opening contradicts the line to type");
     assert!(has(sec, "while none has run for 10 minutes, the app shows him the line to type in your terminal instead"));
-    assert!(has(&read(".claude/agents/router.md"), "scripts/router-app.sh inbox wait"), "router.md does not point at the inbox watch");
+    assert!(has(&read("templates/agents/router.md"), "keel router app inbox wait"), "router.md does not point at the inbox watch");
 }
 
 /// E-RUNFIX.W3: the router's guide and the two docs say how network is granted and that the code signs
@@ -812,4 +810,20 @@ fn the_network_grant_is_stated_where_the_router_reads_it() {
     let uc = read("docs/use-cases/router.yaml");
     assert!(has(&uc, "[--net]"), "UC-ROUTE-10 does not name the flag");
     assert!(has(&uc, "# net: <why>"), "UC-ROUTE-10 does not name the ask");
+}
+
+/// E-APPBUNDLE.W5 review H2a, B1: a plain `claude` that loads the router skills is not the router - the checklist and the
+/// project router say so, and name the two starts that are (the app, `keel router session`) and the one-time Keel folder step.
+#[test]
+fn a_plain_session_is_told_it_is_not_the_router_and_the_folder_step_is_written_down() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    for f in ["skills/keel-router/references/checklists.md", ".claude/skills/keel-router/references/checklists.md"] {
+        let t = read(f);
+        assert!(t.contains("only the app's router and `keel router session`") && t.contains("you are not the router"), "{f}: START 1");
+        assert!(!t.contains("the project's `PreToolUse`"), "{f}: START 1 still names a project guard");
+    }
+    let pr = read(".claude/skills/project-router/SKILL.md");
+    for needle in ["keel router session", "you are not the router", "keel router check", "bundle write", "KEEL_HOME="] {
+        assert!(pr.contains(needle), "project-router lacks {needle:?}");
+    }
 }
