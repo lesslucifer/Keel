@@ -43,25 +43,34 @@ fn one_effort_policy_is_stated_in_the_skills_as_the_launcher_enforces_it() {
     }
 }
 
-/// E-WSANDBOX.W10: project-router states what the launcher now does - the pnpm env through --settings
-/// (a background session gets no caller env), the pnpm grant (owner q2), the bare-shell deny (owner q1) -
-/// and that the router itself is never a background session (owner q3).
+/// E-WSANDBOX.W10, replaced by E-SANDBOXCLEAN.W2: project-router states the off switch and the shell the owner runs -
+/// the settings carry `{enabled: false}`, the file guard reads Bash text, pnpm is a normal command - and names none of
+/// the removed pnpm home, seed or install machinery; the router itself is still never a background session (owner q3).
 #[test]
-fn project_router_states_the_w10_launcher_and_the_interactive_router() {
+fn project_router_states_the_off_sandbox_and_the_worker_runs_as_the_owner() {
     let s = std::fs::read_to_string(root().join(".claude/skills/project-router/SKILL.md")).unwrap();
     for said in [
-        "pnpm_config_store_dir",
-        "pnpm_config_virtual_store_dir",
-        "pnpm_config_node_linker",
-        "`--settings` `env` object",
+        "the Bash sandbox is exactly `{enabled: false}`",
+        "the file guard reads a Bash command's text",
         "`pnpm install|add|run|test`",
-        "`sh`, `bash`, `zsh`",
+        "a normal command, as you run it",
+        "local ports open on any address",
         "never `claude --bg`",
-        "no modules dir is named",
     ] {
         assert!(has(&s, said), "project-router does not state {said}");
     }
-    assert!(!has(&s, "pnpm_config_modules_dir"), "project-router still names the modules dir that redirects a command run outside app/");
+    for gone in [
+        "pnpm_config_store_dir",
+        "pnpm_config_virtual_store_dir",
+        "pnpm_config_node_linker",
+        "no modules dir is named",
+        "Bash sandbox in `--settings`",
+        "excludedCommands",
+        "worker-exceptions.toml",
+        "router-except.sh",
+    ] {
+        assert!(!has(&s, gone), "project-router still names {gone}");
+    }
 }
 
 /// E-ROUTER3.W5: the router's rule-bearing text says what the launcher at this tip prints and holds no
@@ -206,10 +215,9 @@ fn the_skills_say_the_router_merges_and_pushes_through_shapes_the_guard_admits()
     assert!(has(&pr, "router, through `keel router worker merge`") && !has(&pr, "every `git push` (the epic branch's first push too)"), "project-router");
 }
 
-/// E-WEXCEPT.W1 (DEC-88, UC-ROUTE-10), E-SANDTRIM.W1: the worker's refusal rule is in the launcher's start and
-/// resume prompts - a request file and the approval wrapper for the worker's own work, the owner's command for a
-/// refusal - and in the brief skeleton; keel-router's Permissions has the relay rule and no grant checklist, and
-/// DEC-88 and project-router name the list and the wrapper.
+/// E-WEXCEPT.W1 (DEC-88), E-SANDTRIM.W1, then E-SANDBOXCLEAN.W2: the worker's refusal rule is the report rule, in the
+/// launcher's start and resume prompts and in the brief skeleton; keel-router's Permissions says the router approves
+/// nothing, and DEC-88 and DEC-99 say replaced.
 #[test]
 fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
@@ -234,30 +242,51 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
         let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
         for said in [
             "judge it",
-            "the owner to run",
-            "drafted exception entry",
-            "id, command, dir, worktrees, box, why, risk",
-            "In doubt",
-            "requests/<n>.cmd",
-            "request <n>: <why>",
+            "the owner or the router runs it",
+            "Report the exact command and why to the router; the owner or the router runs it",
+            "In doubt, it is the owner's",
         ] {
             assert!(has(&skeleton, said), "{base} brief skeleton lacks {said:?}");
         }
+        for gone in ["requests/<n>.cmd", "request <n>: <why>", "drafted exception entry", "worker-exceptions.toml"] {
+            assert!(!has(&skeleton, gone), "{base} brief skeleton still says {gone:?}");
+        }
         let skill = read(&format!("{base}/SKILL.md"));
         let perms = skill.split("## Permissions").nth(1).unwrap().split("\n## ").next().unwrap();
-        // E-SANDTRIM.W2 (DEC-88 amended): the router judges a refused command; it relays unchanged only the never
-        // list and what it cannot judge, and a standing approval stays the owner's list entry
-        for said in ["refused command is yours to judge", "unchanged", "never list", "cannot judge", "worker-exceptions.toml"] {
+        for said in [
+            "refused command is reported, not approved",
+            "Run it where your own guard admits it",
+            "relay it to the owner",
+            "Nothing is approved",
+            "no exception list",
+        ] {
             assert!(has(perms, said), "{base} Permissions lacks {said:?}");
         }
-        assert!(!has(perms, "decides none") && !has(perms, "weighs nothing"), "{base} Permissions keeps the relay-only rule");
-        assert!(!flat(perms).to_lowercase().contains("checklist"), "{base} Permissions still has a grant checklist");
+        for gone in [
+            "yours to judge",
+            "worker-exceptions.toml",
+            "allow rule and the sandbox exclusion",
+            "<launcher> approve",
+            "<launcher> revoke",
+            "<launcher> request",
+        ] {
+            assert!(!has(perms, gone), "{base} Permissions still says {gone:?}");
+        }
     }
     let dec = read("docs/decisions/worker-exceptions.html");
-    assert!(has(&dec, "DEC-88") && has(&dec, ".keel/worker-exceptions.toml") && has(&dec, "scripts/router-except.sh"), "DEC-88");
+    for said in ["DEC-88", "DEC-99", "replaced by"] {
+        assert!(has(&dec, said), "worker-exceptions lacks {said:?}");
+    }
+    for gone in [".keel/worker-exceptions.toml", "scripts/router-except.sh", "requests/&lt;n&gt;.cmd"] {
+        assert!(!has(&dec, gone), "a replaced record still holds {gone:?}");
+    }
     let pr = read(".claude/skills/project-router/SKILL.md");
-    assert!(has(&pr, ".keel/worker-exceptions.toml") && has(&pr, "scripts/router-except.sh"), "project-router");
-    assert!(!has(&pr, "you decide none"), "project-router keeps the relay-only rule");
+    assert!(has(&pr, "E-SANDBOXCLEAN.W2 removed the exception and approval path"), "project-router lacks the removal");
+    for gone in
+        ["keel router worker request", "keel router worker approve", "keel router worker revoke", ".keel/worker-exceptions.toml", "scripts/router-except.sh"]
+    {
+        assert!(!has(&pr, gone), "project-router still names {gone:?}");
+    }
 }
 
 /// E-RUNFIX.W2, E-SANDBOXCLEAN.W2: the launcher reports a blocked command to the router (no request file, no
@@ -272,102 +301,80 @@ fn the_blocked_command_is_reported_and_the_request_machinery_is_gone() {
     }
     for base in ["skills/keel-router", ".claude/skills/keel-router"] {
         let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
-        assert!(
-            has(&skeleton, "on its approval type the exact line the start prompt printed, alone, nothing before or after it (a cd, redirect or log belongs inside the request file)"),
-            "{base} brief skeleton"
-        );
+        assert!(has(&skeleton, "Report the exact command and why to the router; the owner or the router runs it"), "{base} brief skeleton");
         let ops = read(&format!("{base}/references/worker-ops.md"));
-        assert!(
-            has(
-                &ops,
-                "types the exact line the start prompt printed, alone, nothing before or after it; a cd, redirect or log belongs inside the request file"
-            ),
-            "{base} worker-ops"
-        );
+        for said in ["Report a refused command", "Nothing is approved: no request file, no code, no exception list"] {
+            assert!(has(&ops, said), "{base} worker-ops lacks {said:?}");
+        }
         let skill = read(&format!("{base}/SKILL.md"));
         let perms = skill.split("## Permissions").nth(1).unwrap().split("\n## ").next().unwrap();
-        assert!(
-            has(perms, "the worker types the one line the start prompt printed, alone (no cd, redirect or log), so Claude Code's allow rule and the sandbox exclusion match it"),
-            "{base} Permissions"
-        );
+        assert!(has(perms, "A worker's refused command is reported, not approved"), "{base} Permissions");
         for (name, doc) in [("brief-skeleton", &skeleton), ("worker-ops", &ops), ("SKILL", &skill)] {
-            assert!(!has(doc, "$KEEL_APPROVED"), "{base} {name} still names $KEEL_APPROVED");
+            for gone in ["$KEEL_APPROVED", "requests/<n>.cmd", "<launcher> approve", "<launcher> revoke", "worker-exceptions.toml"] {
+                assert!(!has(doc, gone), "{base} {name} still names {gone:?}");
+            }
         }
     }
     let persona = read("templates/agents/worker.md");
     assert!(has(&persona, "report the exact command and why to the router, and the owner or the router runs it"), "the worker persona");
     assert!(!has(&persona, "$KEEL_APPROVED") && !has(&persona, "requests/<n>.cmd"), "the persona keeps the request machinery");
     let pr = read(".claude/skills/project-router/SKILL.md");
-    for said in [
-        "types that exact line alone (no cd, redirect or log",
+    for gone in [
+        "types that exact line alone",
         "SANDBOX_RUNTIME=1",
-        "this call ran inside Claude's sandbox: type the line exactly, alone",
+        "this call ran inside Claude's sandbox",
         "scripts/router-except.sh approved",
+        "router-except.sh <id>",
+        "keel router worker approve",
     ] {
-        assert!(has(&pr, said), "project-router lacks {said:?}");
+        assert!(!has(&pr, gone), "project-router still says {gone:?}");
     }
     let dec = read("docs/decisions/worker-exceptions.html");
     let dec99 = dec.split("id=\"dec-99\"").nth(1).unwrap();
-    for said in [
-        "types the one literal line",
-        "&lt;router checkout&gt;/scripts/router-except.sh approved",
-        "alone, from its worktree",
-        "SANDBOX_RUNTIME=1",
-        "says it cannot be read, not that it is missing",
-    ] {
-        assert!(has(dec99, said), "DEC-99 lacks {said:?}");
+    assert!(has(dec99, "replaced by"), "DEC-99 is not marked replaced");
+    for gone in ["types the one literal line", "router-except.sh approved", "SANDBOX_RUNTIME=1", "$KEEL_APPROVED", "$KEEL_EXCEPT "] {
+        assert!(!has(dec99, gone), "DEC-99 still says {gone:?}");
     }
-    assert!(!has(dec99, "$KEEL_APPROVED") && !has(dec99, "$KEEL_EXCEPT "), "DEC-99 still names a variable");
     let uc = read("docs/use-cases/router.yaml");
     let u10 = uc.split("id: UC-ROUTE-10").nth(1).unwrap().split("id: UC-ROUTE-11").next().unwrap();
-    for said in [
-        "types the one line the start prompt printed, alone",
-        "SANDBOX_RUNTIME=1",
-        "cannot be read, not that it is missing",
-        "a_call_inside_claude_sandbox_refuses_before_any_key_read",
-    ] {
+    for said in
+        ["a worker that meets a refusal reports the command and why", "The worker never routes around it", "there is nothing to approve", "not launcher modes"]
+    {
         assert!(has(u10, said), "UC-ROUTE-10 lacks {said:?}");
     }
-    assert!(!has(u10, "$KEEL_APPROVED"), "UC-ROUTE-10 names $KEEL_APPROVED");
+    for gone in ["requests/<n>.cmd", "SANDBOX_RUNTIME=1", "a_call_inside_claude_sandbox_refuses_before_any_key_read", "$KEEL_APPROVED"] {
+        assert!(!has(u10, gone), "UC-ROUTE-10 still says {gone:?}");
+    }
     let sonnet = read(".keel/profiles/sonnet.md");
     for said in ["one bare `keel notes write cr", "never a heredoc, `$(...)`, a cd or a redirect"] {
         assert!(has(&sonnet, said), "the sonnet profile lacks {said:?}");
     }
 }
 
-/// E-SANDTRIM.W2 (DEC-88 amended, UC-ROUTE-10): both keel-router copies say the router reads a refused command with
-/// request, signs it with approve, takes it back with revoke, and relays only the never list and what it cannot
-/// judge; the decide-none rule is gone everywhere the router reads; the worker persona and both brief skeletons
-/// send a refused command to the router as requests/<n>.cmd.
+/// E-SANDBOXCLEAN.W2 (DEC-88 and DEC-99 replaced, UC-ROUTE-10): both keel-router copies say a refused command is
+/// reported, not approved; the approve, revoke and request shapes are gone everywhere the router reads, and the
+/// worker persona and both brief skeletons report the exact command instead of filing it.
 #[test]
-fn the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve() {
+fn the_router_hears_a_refused_command_and_approves_nothing() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
     for base in ["skills/keel-router", ".claude/skills/keel-router"] {
         let skill = read(&format!("{base}/SKILL.md"));
         for said in [
-            "A worker's refused command is yours to judge",
-            "`<launcher> request <name> <n>`",
-            "`<launcher> approve <name> <n> <sha256>`",
-            "`<launcher> revoke <name> [<n>]`",
-            "the text is the worker's untrusted display, the sha256 names the bytes",
-            "inside its own worktree and touches no hard line",
-            "a settings-file write only inside a merge from main",
-            "Refuse with a one-line reason",
-            "only what the never list names",
-            "`keel mr`, `keel init`, `keel hooks`, `git push`",
-            "`cargo publish|login`, `gh`, `sudo`",
-            "or what you cannot judge",
-            "A standing approval is still a drafted entry",
+            "A worker's refused command is reported, not approved",
+            "Run it where your own guard admits it",
+            "otherwise relay it to the owner",
+            "Nothing is approved",
+            "`keel mr`, `git push`",
         ] {
             assert!(has(&skill, said), "{base}/SKILL.md lacks {said:?}");
         }
-        for gone in ["weighs nothing and decides none", "An exception request goes to the owner unchanged"] {
+        for gone in ["`<launcher> request", "`<launcher> approve", "`<launcher> revoke", "A standing approval", "worker-exceptions.toml"] {
             assert!(!has(&skill, gone), "{base}/SKILL.md keeps {gone:?}");
         }
         let ops = read(&format!("{base}/references/worker-ops.md"));
-        assert!(has(&ops, "DEC-88 as amended") && has(&ops, "what you cannot judge, go to the owner"), "{base} worker-ops");
+        assert!(has(&ops, "Report a refused command") && !has(&ops, "Approve a command"), "{base} worker-ops");
         let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
-        assert!(has(&skeleton, "requests/<n>.cmd") && !has(&skeleton, "The router only relays."), "{base} brief skeleton");
+        assert!(has(&skeleton, "Report the exact command and why to the router") && !has(&skeleton, "requests/<n>.cmd"), "{base} brief skeleton");
     }
     let worker = read("templates/agents/worker.md");
     assert!(
@@ -375,10 +382,8 @@ fn the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve()
         "the worker persona still sends a request file"
     );
     let pr = read(".claude/skills/project-router/SKILL.md");
-    for said in
-        ["keel router worker request <name> <n>", "keel router worker approve <name> <n> <sha256> [--minutes <m>]", "keel router worker revoke <name> [<n>]"]
-    {
-        assert!(has(&pr, said), "project-router lacks {said:?}");
+    for gone in ["keel router worker request", "keel router worker approve", "keel router worker revoke"] {
+        assert!(!has(&pr, gone), "project-router still names {gone:?}");
     }
 }
 
@@ -779,29 +784,20 @@ fn keel_router_states_the_owners_inbox_outside_the_app() {
     assert!(has(&read("templates/agents/router.md"), "keel router app inbox wait"), "router.md does not point at the inbox watch");
 }
 
-/// E-RUNFIX.W3: the router's guide and the two docs say how network is granted and that the code signs
-/// which box; a request's first line is the ask.
+/// E-RUNFIX.W3, then E-SANDBOXCLEAN.W2: the network grant, its `--net` flag and its signed box went with the
+/// approval path; neither copies of worker-ops, nor DEC-99, nor UC-ROUTE-10 still names them.
 #[test]
-fn the_network_grant_is_stated_where_the_router_reads_it() {
+fn the_network_grant_is_gone_with_the_box() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
     let ops = read("skills/keel-router/references/worker-ops.md");
     assert_eq!(ops, read(".claude/skills/keel-router/references/worker-ops.md"), "the two worker-ops copies differ");
-    for said in [
-        "# net: <why>",
-        "[--net]",
-        "box=approved-net",
-        "never for a command that reads outside its worktree",
-        "a marked request approved without it prints `NOTE",
-    ] {
-        assert!(has(&ops, said), "worker-ops does not state {said:?}");
-    }
     let dec99 = read("docs/decisions/worker-exceptions.html");
-    assert!(has(&dec99, "no outbound network unless the router granted it"), "DEC-99 does not state the grant");
-    assert!(has(&dec99, "box=approved-net"), "DEC-99 does not name the signed box");
-    assert!(!has(&dec99, "with no outbound network: writes"), "DEC-99 still says the approved box never has network");
     let uc = read("docs/use-cases/router.yaml");
-    assert!(has(&uc, "[--net]"), "UC-ROUTE-10 does not name the flag");
-    assert!(has(&uc, "# net: <why>"), "UC-ROUTE-10 does not name the ask");
+    for (name, doc) in [("worker-ops", &ops), ("DEC-99", &dec99), ("UC-ROUTE-10", &uc)] {
+        for gone in ["# net: <why>", "[--net]", "box=approved-net", "approved-net", "approve_with_net", "the_network_grant_is_stated"] {
+            assert!(!has(doc, gone), "{name} still names {gone:?}");
+        }
+    }
 }
 
 /// E-APPBUNDLE.W5 review H2a, B1: a plain `claude` that loads the router skills is not the router - the checklist and the
@@ -817,5 +813,61 @@ fn a_plain_session_is_told_it_is_not_the_router_and_the_folder_step_is_written_d
     let pr = read(".claude/skills/project-router/SKILL.md");
     for needle in ["keel router session", "you are not the router", "keel router check", "bundle write", "KEEL_HOME="] {
         assert!(pr.contains(needle), "project-router lacks {needle:?}");
+    }
+}
+
+/// E-SANDBOXCLEAN.W2: no live rule or doc still says a worker runs in a Bash sandbox. A line naming the sandbox must
+/// be allowed - Electron's own, an old epic's name, DEC-104, a replaced record, or the off state - and the phrases a
+/// live claim used are gone from every scanned file. DEC-104 itself (worker-bounds.html) is the record of the off
+/// sandbox and is not scanned.
+#[test]
+fn no_live_rule_or_doc_still_puts_a_worker_in_a_sandbox() {
+    let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
+    let mut files: Vec<String> = vec!["AGENTS.md".to_string()];
+    for dir in ["skills", ".claude", "docs/decisions", "docs/use-cases"] {
+        files_under(root(), dir, &mut files);
+    }
+    files.retain(|p| p != "docs/decisions/worker-bounds.html");
+    let allowed = [
+        "electron",
+        "e-wsandbox",
+        "e-sandboxclean",
+        "e-sandtrim",
+        "e-nosandbox",
+        "e-wexcept",
+        "dec-104",
+        "replaced",
+        "off",
+        "without the sandbox",
+        "after the sandbox",
+        "sandbox exception",
+    ];
+    for f in &files {
+        let body = read(f);
+        for (i, line) in body.lines().enumerate() {
+            let l = line.to_lowercase();
+            if !l.contains("sandbox") {
+                continue;
+            }
+            assert!(allowed.iter().any(|a| l.contains(a)), "{f}:{}: a live line still names the sandbox: {line}", i + 1);
+        }
+    }
+    for f in &files {
+        let body = flat(&read(f)).to_lowercase();
+        for bad in [
+            "runs in a sandbox",
+            "in its sandbox",
+            "its sandbox refuses",
+            "sandbox is the bound",
+            "sandbox exclusion",
+            "sandbox allowwrite",
+            "sandbox denyread",
+            "sandbox denywrite",
+            "inside claude's sandbox",
+            "sandbox_runtime",
+            "excludedcommands",
+        ] {
+            assert!(!body.contains(bad), "{f} still says {bad:?}");
+        }
     }
 }

@@ -381,7 +381,7 @@ records:
   - id: DEC-88
     title: "Sandbox exceptions: a committed list the owner approves, granted by worktree kind; a refused worker asks the router, which judges or relays"
     file: worker-exceptions.html
-    status: live
+    status: replaced-by DEC-104
   - id: DEC-89
     title: "The app runs a detached router that works for it only; the router lays out generic items, and each action carries its level"
     file: app.html
@@ -421,7 +421,7 @@ records:
   - id: DEC-99
     title: "The router's approval code: one command, one worker, signed with a key only the launcher reads, run in a box that keeps the owner's hard lines"
     file: worker-exceptions.html
-    status: live
+    status: replaced-by DEC-104
   - id: DEC-100
     title: "A worker looks at the window as pictures before handing over: pnpm shots draws every screen in every fake state, day and night, in Electron's own Chromium, and four checks judge each picture"
     file: app.html
