@@ -4,10 +4,6 @@
   "why": "deleted: the old status label; the new Pill and StatusPill replace it (E-APPBUILD.W2)"
  },
  {
-  "path": "app/src/window/ui/Button.tsx",
-  "why": "deleted: the old button; rebuilt from its design doc as the new Button (E-APPBUILD.W2)"
- },
- {
   "path": "app/src/window/ui/ItemRow.tsx",
   "why": "deleted: the old item row; the new Tile and ActionRow replace it (E-APPBUILD.W4)"
  },
@@ -28,10 +24,6 @@
   "why": "deleted: the old path text; nothing in the mockup draws one"
  },
  {
-  "path": "app/src/window/ui/Pill.tsx",
-  "why": "deleted: the old pill; rebuilt from its design doc as the new Pill (E-APPBUILD.W2)"
- },
- {
   "path": "app/src/window/ui/Row.tsx",
   "why": "deleted: the old list row; the mockup has no list row"
  },
@@ -42,14 +34,6 @@
  {
   "path": "app/src/window/ui/RunLine.tsx",
   "why": "deleted: the old run line; the TerminalTabs bottom zone replaces it (E-APPBUILD.W7)"
- },
- {
-  "path": "app/src/window/ui/Section.tsx",
-  "why": "deleted: the old section; rebuilt as Section (E-APPBUILD.W2)"
- },
- {
-  "path": "app/src/window/ui/TextBox.tsx",
-  "why": "deleted: the old text box; rebuilt as TextBox (E-APPBUILD.W2)"
  },
  {
   "path": "app/src/window/ui/WorkerLine.tsx",

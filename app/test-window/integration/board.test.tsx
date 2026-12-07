@@ -965,7 +965,7 @@ test('text typed for one item never shows in the next: a related item opens with
   view.focus = { wu: null, seq: 1, item: 'e-popup-q' };
   const first = POPUP_HISTORY['e-popup-q'] as HistoryItem;
   const histories: Record<string, HistoryItem> = {
-    'e-popup-q': { ...first, related: [{ code: 'e-popup-q2', name: 'Another question', status: 'waiting', left: false, how: 'related' }] },
+    'e-popup-q': { ...first, related: [{ code: 'e-popup-q2', name: 'Another question', status: 'waiting', left: false, how: 'needed by' }] },
     'e-popup-q2': { ...first, code: 'e-popup-q2', name: 'Another question', related: [] },
   };
   const stub = makeStub({

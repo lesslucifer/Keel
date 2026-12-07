@@ -429,18 +429,6 @@ open:
       rule-bearing contract, so this is a rule commit.
     source: "E-APPRUN plan, open question on the short id; E-APPRUN.W1 result, follow-ups; the epic close, 2026-12-04."
     taken-by: "unowned: the router's next epic, only if the CLI's job id changes"
-  - id: A41
-    title: "The main board's tile shows all of an item"
-    status: "open: the owner's comment on the final mockup, 2026-12-04"
-    problem: >-
-      On the approved four-panel screen (DEC-101) a main tile carries the item's kind, code and status, its name, a
-      description line, its checks, who works on it, its links and its main button, the rest under an ellipsis. The
-      owner's comment of 2026-12-04 asks for a bigger tile that shows all of an item's information at once.
-    proposal: >-
-      A design change to the main tile, settled with the owner when the app's build epic starts: a bigger tile, or a
-      compact tile that opens its whole information without the ellipsis.
-    source: "E-APPUI.W3 result, the owner's open comment 6b127ade9f34851f0dfb3cea; the E-APPUI close, 2026-12-04."
-    taken-by: "unowned: the app's build epic takes it, if the owner orders it"
   - id: A42
     title: "A working automatic restart for the dev main part under pnpm start"
     status: "open: E-RUNFIX.W6's follow-up; the epic closed first"
@@ -559,26 +547,58 @@ open:
       The owner's replan of E-APPLIST, 2026-11-20 (DEC-77).
     taken-by: "no epic yet"
 
-  - id: L10
-    title: "Build on the window's parts: contracts, the parts index, the missing parts, the hand-drawn controls"
-    status: later
+  - id: A45
+    title: "History, Workers, Projects and the message box: not in the four-pane app"
+    status: "open: the four-pane app did not build them (E-APPBUILD.W8, 2026-12-07)"
     problem: >-
-      E-DESIGNSYS wrote the design workflow (docs/decisions/app-rules.html, DEC-97) and checked today's window
-      against it, but built nothing on today's parts: 13 parts have no contract, ui/index.ts is not a parts index,
-      10 controls are drawn inside screens, and 28 reds print on every run as waived.
+      The four-pane screen replaced the screens E-APPLIST, E-APPHIST and E-APPTALK built: History (F13) and the
+      message box (F12) were dropped on the owner's words 6b14eaa6 and 6b14eaaf, the Workers screen was dropped
+      with Attach kept (6b14eaa6), and Projects lost its screen to the left pane (the router chip and Add project).
+      The app keeps no work history and has no message box; a notice card's answer is the way to tell the router
+      something.
     proposal: >-
-      The later build epic the plan named (details.later-epic): settle each part's tier and write its contract; the
-      parts index, with screens importing through it; the missing parts (a nav item, a text action, a fold) each
-      from a part design; move the 10 hand-drawn controls onto parts; split WorkerLine.tsx, fold Badge onto Pill,
-      and a problem-line part. Done when the waiver list is empty. W4's two fixture gaps go with it: the Items
-      screen's screen-3 words, and an item page for the first History row.
+      A later app epic, if the owner orders one: History as a router item or a read-only view, fans of workers on
+      the graph, a project switcher, and a message box, each from a screen design (DEC-97); their dropped flows are
+      named in docs/local-app.html's flow table with these words.
     source: >-
-      E-DESIGNSYS's plan, 2026-12-04 (details.later-epic), from the owner's v3 comment: the process now, the build
-      in a later epic.
-    taken-by: "no epic yet: the owner orders it"
+      E-APPBUILD.W8 plan Q4 and the flow table's dropped rows; the owner's comments 6b14eaa6 and 6b14eaaf.
+    taken-by: "unowned: the owner orders it"
+
+  - id: A46
+    title: "A link inside the app's text has no path on the four-pane screen"
+    status: "open: the owner's word of 2026-12-07 (E-APPBUILD.W8 plan Q2)"
+    problem: >-
+      A link inside a notice's text or an item's description is plain text on the four-pane screen: the router now
+      puts links as item links, which open from the popup, but a link written inside a line has nothing to press.
+    proposal: >-
+      A part design for linked text in notices and the popup, opening through live.link as an item link does; build
+      it in a later app epic or at W8's fix round if the owner orders it.
+    source: "E-APPBUILD.W8 plan Q2; the owner's word of 2026-12-07."
+    taken-by: "unowned: the owner orders it"
+
+  - id: A47
+    title: "The window's old requests stay in the contract after the four-pane screen stopped sending them"
+    status: "open: E-APPBUILD.W8 plan Q3 and its findings (a grep of the window at 0976ca42)"
+    problem: >-
+      item.open, item.changed, item.mark, run.merge, run.push, run.commit, terminal.open, terminal.handoff,
+      workers.attach and link.open remain in REQUESTS and the main part, but the four-pane screen never sends them;
+      live.act and live.link carry merge, push, rule commit, Attach, an item's Terminal and its links now. Some are
+      dead code with no caller, and the contract promises a client that does not exist.
+    proposal: >-
+      In a later epic (the contract and the main part are outside E-APPBUILD), retire the requests the app no
+      longer needs, or keep them as the app's API for another client; the flow table names the request the screen
+      sends today for each flow.
+    source: "E-APPBUILD.W8 plan Q3 and findings.unreached-requests."
+    taken-by: "unowned: the owner orders it"
 
 
 closed:
+  - id: A41
+    title: "The main board's tile shows all of an item"
+    closed: "done by E-APPBUILD.W4 (2026-12-07): a tile now shows all of an item at once — kind, name, status, description line, checks, links, workers and every action, with no ellipsis (DEC-101's amendment)"
+  - id: L10
+    title: "Build on the window's parts: contracts, the parts index, the missing parts, the hand-drawn controls"
+    closed: "replaced by E-APPBUILD (W2 to W7): the parts were built with their contracts and ui/index.ts is the parts index, every screen was built from parts and the design checks hold them; L10's two fixture gaps retired with the Items and History screens they named (A45)"
   - id: L8
     title: "Design specimens for the window"
     closed: "done by E-DESIGNSYS.W4: the parts page in browser mode (?page=parts) and pnpm shots; specimens come with the later epic's contracts (DEC-100)"

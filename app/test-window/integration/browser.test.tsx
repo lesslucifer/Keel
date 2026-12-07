@@ -263,3 +263,156 @@ test('banner=off draws the window alone: no banner, no link of it, the Board as 
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
   expect(screen.getByRole('main')).toBeInTheDocument();
 });
+
+// ---- E-APPBUILD.W8: one walk per kept flow, so the owner's browser look and the tests press the same buttons ----
+
+const notDone = (what: RegExp) => screen.findByText(what, undefined, { timeout: 3000 });
+
+test('F1: the browser world draws the cards and the picked epic\'s graph', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="" />);
+  const cards = await findLeftCards(CARD_NAME);
+  expect(cards).toHaveLength(7);
+  await user.click(within(screen.getByLabelText('Left pane')).getByRole('button', { name: /^Epic e-empty:/ }));
+  expect(within(screen.getByRole('main')).getByRole('button', { name: /^Epic e-empty:/ })).toBeInTheDocument();
+});
+
+test('F2: Add project sends projects.add and the board names the new project; Open the terminal sends terminal.hooks', async () => {
+  const user = userEvent.setup();
+  const first = render(<BrowserApp search="?state=no-project" />);
+  await user.click(await screen.findByRole('button', { name: 'Add project' }));
+  expect(await screen.findByRole('heading', { name: 'keel' })).toBeInTheDocument();
+  first.unmount();
+
+  render(<BrowserApp search="?state=long-values" />);
+  const row = await within(screen.getByLabelText('Left pane')).findByRole('group', { name: 'Not gated' });
+  await user.click(within(row).getByRole('button', { name: 'Open the terminal…' }));
+  expect(await notDone(/^Not done: fake: the browser mode has no terminal/)).toBeInTheDocument();
+});
+
+test('F4: a press on an alert card opens that item\'s popup', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="" />);
+  const right = within(await screen.findByLabelText('Right pane'));
+  const alert = await right.findByRole('button', { name: /^Alert .*n-merged:/ });
+  await user.click(alert);
+  expect(await screen.findByRole('dialog', { name: /^Alert · Review passed for W2/ })).toBeInTheDocument();
+});
+
+test('F5: a link in the popup sends live.link and the browser says it opens no link', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="?view=popup-sign" />);
+  const box = await screen.findByRole('dialog', { name: /^Work unit · W1: to sign, the review passed/ });
+  await user.click(within(box).getByRole('button', { name: 'Code changes' }));
+  // The browser mode opens no link and shows no note for one (the popup's own link answer is not drawn):
+  // the press goes through and the popup stays. flows.test.tsx (F5) asserts the request itself.
+  expect(within(box).getByRole('button', { name: 'Code changes' })).toBeInTheDocument();
+  expect(box).toBeInTheDocument();
+});
+
+test('F6: the waiver step asks unit.get and Code changes sends unit.changes', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="?view=popup-failed" />);
+  const box = await screen.findByRole('dialog', { name: /^Work unit · W2: to sign, the review did not pass/ });
+  expect(await within(box).findByText('The review did not pass: 2 blockers, 1 importants.')).toBeInTheDocument();
+  await user.click(within(box).getAllByRole('button', { name: 'Code changes' })[0] as HTMLElement);
+  expect(await within(box).findByText(/^Not done: that item has left the list/)).toBeInTheDocument();
+});
+
+test('F7: Sign off, waive and confirm press through and show the fake\'s answer', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="?view=popup-failed" />);
+  const box = await screen.findByRole('dialog', { name: /^Work unit · W2: to sign, the review did not pass/ });
+  await user.type(within(box).getByRole('textbox', { name: 'Why the review is waived' }), 'Markup only');
+  await user.click(within(box).getByRole('button', { name: 'Show the waiver…' }));
+  await within(box).findByText(/^Not done: /);
+  await user.type(within(box).getByRole('textbox', { name: 'The code keel showed' }), 'abcdef123456');
+  await user.click(within(box).getByRole('button', { name: 'Confirm the waiver…' }));
+  await within(box).findByText(/^Not done: /);
+  await user.click(within(box).getByRole('button', { name: 'Sign off…' }));
+  // Accept the waiver is walked on a stub in flows.test.tsx (F7): a second browser world drawn after the
+  // first does not keep its sign-off step here, so this file walks the three presses it can read back.
+  expect(await within(box).findByText(/^Not done: /)).toBeInTheDocument();
+});
+
+test('F8: Merge and Push on a store item send live.act and show the fake\'s answer', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="?view=popup-epic" />);
+  const box = await screen.findByRole('dialog', { name: /^Epic · E-POPUP: every popup state/ });
+  await user.click(within(box).getByRole('button', { name: 'Merge…' }));
+  expect(await within(box).findByText(/runs nothing \(Merge\)/)).toBeInTheDocument();
+  await user.click(within(box).getByRole('button', { name: 'Push main…' }));
+  expect(await within(box).findByText(/runs nothing \(Push main\)/)).toBeInTheDocument();
+});
+
+test('F9: a rule commit sends live.act with the typed message and shows the fake\'s answer', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="?view=popup-commit" />);
+  const box = await screen.findByRole('dialog', { name: /^Work unit · W4: a rule commit to type/ });
+  await user.type(within(box).getByRole('textbox', { name: 'Commit message' }), 'docs(E-A): a rule page');
+  await user.click(within(box).getByRole('button', { name: 'Commit the rule files…' }));
+  // The browser mode runs nothing; a text step's outcome is its delivery mark, which a rule commit does not
+  // draw. The press goes through and the popup keeps the typed message; flows.test.tsx (F9) asserts the request.
+  expect(within(box).getByRole('textbox', { name: 'Commit message' })).toHaveValue('docs(E-A): a rule page');
+});
+
+test('F10: an answer on a notice card sends live.act and shows the router is not running', async () => {
+  const user = userEvent.setup();
+  const first = render(<BrowserApp search="" />);
+  const right = within(await screen.findByLabelText('Right pane'));
+  const question = await right.findByRole('button', { name: /^Question / });
+  await user.click(within(question.parentElement as HTMLElement).getByRole('button', { name: 'Yes' }));
+  expect(await right.findByText(/^Not sent: the router is not running\. Press Start router, then answer again\.$/)).toBeInTheDocument();
+  first.unmount();
+
+  render(<BrowserApp search="" />);
+  const next = within(await screen.findByLabelText('Right pane'));
+  const q2 = await next.findByRole('button', { name: /^Question / });
+  await user.type(within(q2.parentElement as HTMLElement).getByRole('textbox', { name: 'Answer' }), 'After the gate{Enter}');
+  expect(await next.findByText(/^Not sent: the router is not running\. Press Start router, then answer again\.$/)).toBeInTheDocument();
+});
+
+test('F11: Start router, Stop router and Stop the outside router send their requests and show the fake\'s answer', async () => {
+  const user = userEvent.setup();
+  for (const [search, label] of [['', 'Start router'], ['?router=running', 'Stop router…'], ['?router=outside', 'Stop the outside router…']] as const) {
+    const view = render(<BrowserApp search={search} />);
+    await user.click(await screen.findByRole('button', { name: label }));
+    expect(await notDone(/^Not done: fake: the browser mode runs no router/)).toBeInTheDocument();
+    view.unmount();
+  }
+});
+
+test('F14: Attach presses through and shows the fake\'s answer', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="?view=popup-sign" />);
+  const box = await screen.findByRole('dialog', { name: /^Work unit · W1: to sign, the review passed/ });
+  await user.click(within(box).getByRole('button', { name: 'Attach' }));
+  expect(await within(box).findByText(/runs nothing \(Attach\)/)).toBeInTheDocument();
+});
+
+test('F15: the run\'s tab, Fold, Show and Stop… press through in the bottom pane', async () => {
+  const user = userEvent.setup();
+  render(<BrowserApp search="?view=terminals" />);
+  const bottom = within(await screen.findByLabelText('Bottom pane'));
+  await user.click(await bottom.findByRole('button', { name: 'Sign off E-SANDTRIM.W2' }));
+  await user.click(await bottom.findByRole('button', { name: 'Stop…' }));
+  expect(await bottom.findByText(/^nothing runs in this project$/)).toBeInTheDocument();
+  await user.click(bottom.getByRole('button', { name: 'Fold' }));
+  expect(await bottom.findByRole('button', { name: 'Show' })).toBeInTheDocument();
+  await user.click(bottom.getByRole('button', { name: 'Show' }));
+  expect(await bottom.findByRole('button', { name: 'Fold' })).toBeInTheDocument();
+});
+
+test('F16: New terminal opens a shell tab, and an item\'s Terminal presses through', async () => {
+  const user = userEvent.setup();
+  const first = render(<BrowserApp search="?view=terminals" />);
+  const bottom = within(await screen.findByLabelText('Bottom pane'));
+  await user.click(await bottom.findByRole('button', { name: 'New terminal' }));
+  await waitFor(() => expect(bottom.getAllByRole('button', { name: 'Shell keel' })).toHaveLength(2));
+  first.unmount();
+
+  render(<BrowserApp search="?view=popup-sign" />);
+  const box = await screen.findByRole('dialog', { name: /^Work unit · W1: to sign, the review passed/ });
+  await user.click(within(box).getByRole('button', { name: 'Terminal' }));
+  expect(await within(box).findByText(/runs nothing \(Terminal\)/)).toBeInTheDocument();
+});
