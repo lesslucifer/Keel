@@ -5,7 +5,10 @@
 
 import type { GitWorktree, LiveItem, LiveLevel, LiveRow, LiveTone, View } from '../shared/contract.ts';
 import { tiedTo, type WorkerRow } from '../shared/workers.ts';
+import { CARE, type Care } from './acts.ts';
 import { kindWord, waitsOn } from './board.ts';
+
+export type { Care };
 
 /** A tile's fixed width, in px: its height is its content's. */
 export const TILE_WIDTH = 288;
@@ -17,10 +20,6 @@ export const GUESS_HEIGHT = 160;
 /** One arrow press moves a tile this far, and one with Shift this far (Splitter's steps). */
 export const STEP = 16;
 export const BIG_STEP = 64;
-
-export type Care = 'none' | 'types the line' | 'asks first';
-
-const CARE: Record<LiveLevel, Care> = { predefined: 'none', normal: 'types the line', 'needs-review': 'asks first' };
 
 export interface Dependency {
   /** The dependency's name; its code when the store does not hold it. */
