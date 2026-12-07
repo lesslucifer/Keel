@@ -33,8 +33,8 @@
       "consequence": "every description line, link label, line to type, history entry and related item wraps; History says when the store cut its timeline"
     },
     {
-      "need": "a button's run is one line today; its full output is the bottom tabs (W7)",
-      "consequence": "under the action that ran: '<label>: running since 10:12', then 'ended, exit 0', 'failed, exit 1' or the run's note, as the old run line said"
+      "need": "a button's run shows in the button itself, a spinner and its time (the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan); its full output is the bottom tabs (W7)",
+      "consequence": "no run line in the popup: ActionRow and each step's Button show running and ended"
     }
   ],
   "behaviour": [
@@ -43,7 +43,7 @@
       "why": "what state it is in before what to do; the title already names it"
     },
     {
-      "rule": "Actions: the ActionRow of the actions that run on a press (lead on); then one step per action that needs more, each a Section labelled by the action's label; then the run line of each action that ran, and the last request's answer when it named this item; No actions when there is none",
+      "rule": "Actions: the ActionRow of the actions that run on a press (lead on); then one step per action that needs more, each a Section labelled by the action's label; then the last request's answer when it named this item; No actions when there is none",
       "why": "the owner's order; a step holds its own box and button so nothing runs before its input is typed"
     },
     {
@@ -89,6 +89,10 @@
     {
       "rule": "off (a build mismatch): every Button, TextBox and Link off; the folds still open",
       "why": "UC-APP-12: a window of another build runs nothing, reading still works"
+    },
+    {
+      "rule": "a step's own Button shows a run as ActionRow does: a spinner and ' - <time>' while it runs, the end in words after it",
+      "why": "the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan: one look for a running action wherever its button is"
     }
   ],
   "states": [
@@ -130,11 +134,11 @@
     },
     {
       "state": "running",
-      "shown-by": "the running action busy, the item's other buttons off, '<label>: running since 10:12' under the row"
+      "shown-by": "the running action's button '⟳ Sign off… - 30 s', its time counting; the item's other buttons off"
     },
     {
       "state": "ran",
-      "shown-by": "'<label>: ended, exit 0 at 10:14', or 'failed, exit 1', or the run's note"
+      "shown-by": "the button at rest and 'Ended after 2 min 5 s: exit 0.' after it, or a ProblemLine for a failed run"
     },
     {
       "state": "history reading",

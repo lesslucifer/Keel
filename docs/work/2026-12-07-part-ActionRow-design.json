@@ -6,10 +6,10 @@
     "design-doc": "2026-12-07-board-popup-design.json"
   },
   "status": "ready",
-  "summary": "an item's buttons, one per action, each with its care in words; a press runs the action or opens the popup at its step, as its holder decides",
+  "summary": "an item's buttons, one per action, each with its care in words; a running one shows a spinner and its time; a press runs the action or opens the popup at its step, as its holder decides",
   "tier": {
     "tier": "T2",
-    "why": "owns how an action reads: its words, the ellipsis when something comes before it runs, its care, which button leads, and how a running one shows"
+    "why": "owns how an action reads: its words, the ellipsis when something comes before it runs, its care, which button leads, and how a running and an ended run show"
   },
   "drivers": [
     {
@@ -26,11 +26,15 @@
     },
     {
       "need": "the per-item lock (E-RUNFIX.W5): one run at a time per item; the running one says so",
-      "consequence": "while an item's run runs, its button is busy and the others of that item are off"
+      "consequence": "while an item's run runs, its own button shows it running and the others of that item are off"
     },
     {
       "need": "A41: a tile shows everything the item has",
       "consequence": "every action is a button; the row wraps; there is no More button"
+    },
+    {
+      "need": "the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan: a run shows directly in its button, with a loading state and its time ('⟳ Sign off… - 30 s'), not as a line under it",
+      "consequence": "the running button draws a spinner and its words followed by ' - ' and the time it has run, counting every second; no run line under the row"
     }
   ],
   "behaviour": [
@@ -51,8 +55,8 @@
       "why": "in the popup one button is the next thing to do; on a board of tiles a dark button per tile would shout (open question 6)"
     },
     {
-      "rule": "running: the action whose run runs is a busy Button; every other button of the row is off",
-      "why": "the per-item lock, shown"
+      "rule": "running: the action whose run runs is a busy Button with a spinner before its words and ' - <time>' after them (30 s, 2 min 5 s, 1 h 3 min), the time counting up each second from the run's start; every other button of the row is off; with reduced motion the spinner holds still",
+      "why": "the owner's comment: the run's state lives in the button that started it; the time words are the app's own (elapsedText)"
     },
     {
       "rule": "off: every button off and out of the Tab order (a build mismatch, a busy request, a lock); the care words stay",
@@ -61,6 +65,10 @@
     {
       "rule": "no action draws nothing: its holder says No actions where it lists everything (Tile, ItemDetail)",
       "why": "an alert card has no empty section (W5); a tile and the popup name the absence"
+    },
+    {
+      "rule": "ended: the button is back at rest and the run's end follows it in words until the next press: 'Ended after 2 min 5 s: exit 0.', 'Stopped after 40 s.', or, for a failed or lost run, a ProblemLine with the same words",
+      "why": "the owner still sees how the run ended once the spinner stops (open question 7); the words are today's run state words (runStateText)"
     }
   ],
   "states": [
@@ -98,7 +106,11 @@
     },
     {
       "state": "running",
-      "shown-by": "the running action's Button busy; the others off"
+      "shown-by": "'⟳ Sign off… - 30 s': the running button busy, its spinner turning and its time counting; the item's other buttons off"
+    },
+    {
+      "state": "ended",
+      "shown-by": "the button at rest and 'Ended after 2 min 5 s: exit 0.' after it; a failed run's words as a ProblemLine"
     },
     {
       "state": "off",
@@ -129,12 +141,26 @@
       "choice": "care in words after each button",
       "rejected": "a care line under the row (the mockup's care note); a colour per care",
       "why": "colour-plus-words; the word sits with the button it describes; no state colour means care"
+    },
+    {
+      "choice": "the run's state inside its button: a spinner and the time it has run",
+      "rejected": "a run line under the row (the first plan)",
+      "why": "the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan"
+    },
+    {
+      "choice": "the spinner is ActionRow's own picture, passed to Button as its icon",
+      "rejected": "a spinner in every busy Button; a Spinner part",
+      "why": "only a run has a time to count; Start router or Send stay as busy today; a second user would make it a part"
     }
   ],
   "props": [
     {
       "name": "actions",
       "why": "each action as the window's action path (acts.ts) made it: its id, its words, its care, whether a press opens the popup, whether it runs now"
+    },
+    {
+      "name": "now",
+      "why": "the clock the running time counts from; the holder ticks it each second while a run runs, a test passes its own"
     },
     {
       "name": "lead",
@@ -149,7 +175,7 @@
       "why": "a build mismatch, a busy request or the item's lock turns every button off"
     }
   ],
-  "contract": "/** ActionRow — an item's buttons, one per action, each with its care in words; a press runs the action or opens the popup at its step, as its holder decides. @tier T2 — owns how an action reads: its words, the ellipsis, its care, which button leads, and how a running one shows @use the buttons of one item: on a tile, on an alert card, in the popup @avoid an answer's choices — use Button · a link to a doc — use Link @states no action · one action · many actions · care: none · care: types the line · care: asks first · opens the popup · lead · running · off · long value wraps @madeof Button */",
+  "contract": "/** ActionRow — an item's buttons, one per action, each with its care in words; a running one shows a spinner and its time; a press runs the action or opens the popup at its step, as its holder decides. @tier T2 — owns how an action reads: its words, the ellipsis, its care, which button leads, and how a running and an ended run show @use the buttons of one item: on a tile, on an alert card, in the popup @avoid an answer's choices — use Button · a link to a doc — use Link @states no action · one action · many actions · care: none · care: types the line · care: asks first · opens the popup · lead · running · ended · off · long value wraps @madeof Button · ProblemLine */",
   "use": [
     "the buttons of one item: on a tile, on an alert card, in the popup"
   ],

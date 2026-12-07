@@ -70,7 +70,7 @@
     {
       "input": "run.get and run.changed (the runs: item, action, state, code, started, ended, note)",
       "answer": "used",
-      "how": "useRuns: the per-item lock (the running action busy, the others off, on a tile, a card and the popup), and one run line under the action that ran; the run's output is the bottom tabs, W7"
+      "how": "useRuns: the per-item lock, and the running action's button with a spinner and its time counting each second, then its end in words after it (ActionRow), on a tile, a card and the popup; the run's output is the bottom tabs, W7"
     },
     {
       "input": "history.item (the store's record of an item: timeline, related, created, left, links)",
@@ -312,7 +312,7 @@
     },
     {
       "state": "busy",
-      "shown-by": "'Reading the history…' until history.item answers; a running action busy with '<label>: running since 10:12'; a request waiting reads 'Waiting for Keel to answer …' under the actions"
+      "shown-by": "'Reading the history…' until history.item answers; a running action's button reads '⟳ Sign off… - 30 s', its time counting; a request waiting reads 'Waiting for Keel to answer …' under the actions"
     },
     {
       "state": "error",
@@ -557,7 +557,11 @@
       "in-table": "proposed"
     },
     {
-      "word": "running since",
+      "word": "Ended after",
+      "in-table": "proposed"
+    },
+    {
+      "word": "Stopped after",
       "in-table": "proposed"
     }
   ],
@@ -584,7 +588,7 @@
     }
   ],
   "rules": {
-    "closed-tokens": "the popup's width, most height and dim layer are tokens in tailwind.config.js and styles.css (the dim layer a new chrome colour with no state meaning); no size in a class off the list",
+    "closed-tokens": "the popup's width, most height and dim layer are tokens in tailwind.config.js and styles.css (the dim layer a new chrome colour with no state meaning); no size in a class off the list; the spinner's turn is one declared animation token, held still under reduced motion",
     "colour-plus-words": "every status, badge, Waits on you and Gone is a word on its mark; a care is a word after its button; a problem is words in the problem colour",
     "one-meaning-per-colour": "the popup draws no state colour itself: fills only through StatusPill and Pill, the problem colour only through ProblemLine; the dim layer is chrome",
     "keyboard-parity": "Escape, Close and Tab inside the box; every button, box, link and fold in it is a native control in its part; a tile and an alert card open it with Return or Space",
@@ -619,9 +623,9 @@
       "why": "the popup is the item's one place (DEC-101); the steps, their order and their words are today's (flow F7)"
     },
     {
-      "choice": "a run shows as one line under its action until W7's tabs show its output",
-      "rejected": "no run state in W6",
-      "why": "after Sign off… the owner must see that it runs and how it ended; the output view is W7's (DEC-87 amended there)"
+      "choice": "a run shows in its own button: a spinner and the time it has run, then its end in words after the button, until W7's tabs show its output",
+      "rejected": "a run line under the row (the first plan); no run state in W6",
+      "why": "the owner's comment 6b1670469f34851f0dfb4228 on the W6 plan: show it directly in the button with a loading state and its time; after Sign off… the owner must see that it runs and how it ended"
     },
     {
       "choice": "while the popup is open, nothing native may draw over it: W7 hides the bottom tab's run view behind an open popup",
@@ -642,5 +646,11 @@
     "app/src/window/browser.tsx",
     "app/src/window/fake/specimens.tsx"
   ],
-  "review": "none"
+  "review": [
+    {
+      "said": "Plan comment 6b1670469f34851f0dfb4228 (2026-12-07), on 'Sign off…: running since 10:12': this should show directly in the button with a loading state, [<spinner> Sign off… - <30s>]",
+      "moved": "the run line under the row is gone; the running button shows a spinner, its words and ' - <time>' counting up; after the end, the button rests and the end follows it in words (open question 7)",
+      "contract": "ActionRow (part design: behaviour running and ended, states running and ended, prop now, @madeof ProblemLine) and ItemDetail (behaviour, states running and ran)"
+    }
+  ]
 }
