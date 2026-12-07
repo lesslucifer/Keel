@@ -143,7 +143,7 @@ fn a_project_with_only_a_policy_runs_the_router_from_the_keel_folder() {
     let hook = settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"].as_str().unwrap().to_string();
     assert!(hook.starts_with(&format!("sh '{}/scripts/router-file-guard.sh' '{}' ", f.k.display(), wt.display())), "{hook}");
     let allowed = a.iter().skip_while(|x| *x != "--allowedTools").take_while(|x| *x != "--disallowedTools").cloned().collect::<Vec<_>>();
-    assert!(allowed.contains(&format!("Bash({}/scripts/router-except.sh approved)", f.k.display())), "{allowed:?}");
+    assert!(!allowed.iter().any(|x| x.contains("router-except.sh")), "the exception wrapper is gone from --allowedTools: {allowed:?}");
     assert!(allowed.contains(&"Bash(keel router scratch)".to_string()) && !allowed.iter().any(|x| x.contains("scripts/router-scratch.sh")), "{allowed:?}");
 
     // 4 · that hook, run as the worker's session runs it: an Edit outside the worktree is denied, one inside passes

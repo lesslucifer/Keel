@@ -64,6 +64,10 @@ pub(super) fn with_profiles(l: &Launcher, router: &str) -> PathBuf {
     let f = home.join(".claude/oc.settings.json");
     std::fs::write(&f, oc_settings(&home)).unwrap();
     std::fs::set_permissions(&f, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    // a temp folder may hand a new file an inherited ACL entry; the fixture is owner-only, no ACL
+    if cfg!(target_os = "macos") {
+        assert!(common::cmd("chmod").arg("-N").arg(&f).status().unwrap().success(), "chmod -N on the fixture");
+    }
     f
 }
 
@@ -137,9 +141,8 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     assert_eq!(deny[0], "the owner's own deny line");
     assert!(deny.iter().any(|l| l.contains("~/.ssh")), "{deny:?}");
     assert!(s["autoMode"]["environment"].as_array().unwrap().iter().any(|l| l.as_str().unwrap().contains("Keel worker")), "{s}");
-    // E-SANDTRIM.W1: every non-review run has the launcher's own exception token; the file's never wins
-    let tok = env["KEEL_EXCEPT_TOKEN"].as_str().unwrap();
-    assert!(tok != "owner-token" && tok.len() == 32 && tok.bytes().all(|b| b.is_ascii_hexdigit()), "the file's token reached the worker: {s}");
+    // E-SANDBOXCLEAN.W2: the file's approval token has no place in the worker's env
+    assert!(env.get("KEEL_EXCEPT_TOKEN").is_none(), "the file's token reached the worker: {s}");
     assert_eq!(env["pnpm_config_verify_deps_before_run"], "false", "the launcher's value must win: {s}");
     // the launcher's sandbox replaces the file's whole
     assert_eq!(s["sandbox"]["enabled"], false); // E-NOSANDBOX: the launcher turns the Bash sandbox off, the file's own value never wins
@@ -269,9 +272,9 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
         assert!(ok, "a settings file with an extended attribute alone was refused: {out}");
         l.stop("ok1");
         assert!(common::cmd("xattr").args(["-d", "com.apple.provenance"]).arg(&f).status().unwrap().success());
-        // an ACL grant alone is refused too (ls marks it +)
+        // an ACL grant alone is refused too (this ls prints @ for an ACL entry, never +; the ACL read catches it)
         assert!(common::cmd("chmod").args(["+a", "everyone allow read"]).arg(&f).status().unwrap().success());
-        refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "is open to others (-rw-------");
+        refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "carries an ACL entry");
         assert!(common::cmd("chmod").args(["-N"]).arg(&f).status().unwrap().success());
     }
     std::fs::rename(&f, f.with_extension("real")).unwrap();
@@ -410,7 +413,7 @@ fn a_spawn_with_no_profile_is_unchanged_byte_for_byte() {
         l.stop(name);
         let mut a = last_bg(&l, name);
         a.pop();
-        // E-SANDTRIM.W1: the run's own exception token is the one value two runs cannot share byte for byte
+        // E-SANDBOXCLEAN.W2: no per-run token is left to mask; two runs of one shape compare byte for byte
         a.into_iter().map(|x| mask_token(&x)).collect()
     };
     for extra in [vec![], vec!["--role", "planner"], vec!["--review"], vec!["--effort", "high"]] {
@@ -488,7 +491,7 @@ pub(super) fn brief_dir(l: &Launcher, name: &str) -> PathBuf {
 pub(super) const CANDIDATES: &str = "[{\"location\": \"src/a.rs:3\", \"claim\": \"x overflows\", \"severity\": \"blocker\", \"dimension\": \"correctness\"}, {\"location\": \"src/b.rs:9\", \"claim\": \"a clone per call\", \"severity\": \"nit\", \"dimension\": \"efficiency\"}]";
 
 /// E-REVMODEL (the owner's ruling of 2026-12-02): a finder session runs on a profile that takes the finder role, at
-/// its finder level, with the provider keys, no edit tool, no git add or commit, no cr note and no exception; its
+/// its finder level, with the provider keys, no edit tool, no git add or commit and no cr note; its
 /// subagents are pinned to its own model and level; its run records the role and the tip it started on.
 #[test]
 fn a_finder_runs_read_only_on_its_profile_with_its_subagents_pinned_to_it() {
@@ -514,10 +517,9 @@ fn a_finder_runs_read_only_on_its_profile_with_its_subagents_pinned_to_it() {
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_MODEL"], "opencode-go/glm-5.3");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_MODEL_FORCE"], "1");
     assert_eq!(s["env"]["CLAUDE_CODE_SUBAGENT_EFFORT"], "medium");
-    // E-SANDTRIM.W1: a finder is a non-review session too, so it holds the approval wrapper and a token
-    let approval = format!("{}/scripts/router-except.sh approved", l.k.display());
-    assert_eq!(s["sandbox"]["excludedCommands"], serde_json::json!([approval]), "{s}");
-    assert_eq!(s["env"]["KEEL_APPROVED"], approval);
+    // E-SANDBOXCLEAN.W2: a finder carries no exception wrapper and no approval grant either
+    assert!(s["sandbox"].get("excludedCommands").is_none(), "{s}");
+    assert!(s["env"].get("KEEL_APPROVED").is_none(), "{s}");
     let rd = run_dir(&l, "f1");
     assert_eq!(std::fs::read_to_string(rd.join("role")).unwrap(), "finder\n");
     assert_eq!(std::fs::read_to_string(rd.join("review")).unwrap(), "no\n");

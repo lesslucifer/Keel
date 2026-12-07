@@ -45,9 +45,7 @@ fn worker_sandbox_writes_only_its_worktree_the_git_dir_and_cargos_cache() {
                     "~/.git-credentials", "~/.config/git/credentials", "~/.config/gh", "~/.netrc",
                     "~/.cargo/credentials", "~/.cargo/credentials.toml"]
             },
-            "network": {"allowLocalBinding": true, "allowedDomains": ["htmldoc.wfomobile.com", "crates.io", "index.crates.io", "static.crates.io", "github.com", "registry.npmjs.org"]},
-            // E-SANDTRIM.W1: every run but --review may run the one wrapper call "approved" outside the sandbox
-            "excludedCommands": [format!("{}/scripts/router-except.sh approved", l.k.display())]
+            "network": {"allowLocalBinding": true, "allowedDomains": ["htmldoc.wfomobile.com", "crates.io", "index.crates.io", "static.crates.io", "github.com", "registry.npmjs.org"]}
         }})
     };
     // a second worktree of the same repository shares its git dir
@@ -105,44 +103,23 @@ fn launcher_puts_a_workers_pnpm_package_tree_outside_its_worktree() {
     let want = serde_json::json!({"PNPM_HOME": hs, "pnpm_config_store_dir": format!("{hs}/store"),
         "pnpm_config_virtual_store_dir": format!("{hs}/vstore"), "pnpm_config_node_linker": "isolated",
         "pnpm_config_verify_deps_before_run": "false", "KEEL_WORKER": "1", "SSH_AUTH_SOCK": "", "GH_TOKEN": "", "GITHUB_TOKEN": ""});
-    // E-SANDTRIM.W1: the approval grant travels in the same env object (a fresh token per run)
-    let except = format!("{}/scripts/router-except.sh", l.k.display());
-    let mut env = settings["env"].as_object().unwrap().clone();
-    let token = env["KEEL_EXCEPT_TOKEN"].as_str().unwrap().to_string();
-    assert_eq!(token.len(), 32, "no approval token: {settings}");
-    assert_eq!(env["KEEL_EXCEPT"], except);
-    // review round 1 (blocker): the wrapper takes the router's checkout from here, never from the caller's working directory
-    assert_eq!(env["KEEL_EXCEPT_ROOT"].as_str(), l.main.canonicalize().unwrap().to_str(), "{settings}");
-    assert_eq!(env["KEEL_APPROVED"], format!("{except} approved"));
-    assert_eq!(env["KEEL_EXCEPTIONS"], "");
-    let want = want.as_object().unwrap().clone();
-    for k in ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_EXCEPT_ROOT", "KEEL_APPROVED"] {
-        assert!(env.remove(k).is_some(), "{k} missing: {settings}");
-    }
-    assert_eq!(serde_json::Value::Object(env), serde_json::Value::Object(want.clone()), "the session's env object");
+    // E-SANDBOXCLEAN.W2: no approval grant travels in the env object
+    let env = settings["env"].as_object().unwrap().clone();
+    assert_eq!(serde_json::Value::Object(env), want, "the session's env object");
     // a resume rebuilds the same env object
     l.stop("b");
     write_transcript(&l, &l.wt, field(&out, "session="), &[user_line("2027-01-15T07:00:00Z")]);
     let (ok, out) = l.run_env(&["resume", "b"], &[("TMPDIR", t.path().to_str().unwrap())]);
     assert!(ok, "{out}");
     let resumed: serde_json::Value = serde_json::from_str(&option(&bg_argv(&l.state, "b"), "--settings")).unwrap();
-    let mut renv = resumed["env"].as_object().unwrap().clone();
-    assert!(renv["KEEL_EXCEPT_TOKEN"].as_str().map(|x| x.len() == 32).unwrap_or(false), "{resumed}");
-    for k in ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_EXCEPT_ROOT", "KEEL_APPROVED"] {
-        renv.remove(k);
-    }
-    assert_eq!(serde_json::Value::Object(renv), serde_json::Value::Object(want), "the resumed session's env object");
+    let renv = resumed["env"].as_object().unwrap().clone();
+    assert_eq!(serde_json::Value::Object(renv), want, "the resumed session's env object");
     l.stop("b");
     // a worktree without an app gets no pnpm home, only pnpm's pre-run install turned off (E-WEXCEPT.W1)
     let (ok, out) = l.run_env(&["spawn", "c", l.wt2.to_str().unwrap(), ".router/briefs/b.md", "opus"], &[("TMPDIR", t.path().to_str().unwrap())]);
     assert!(ok, "{out}");
     let plain: serde_json::Value = serde_json::from_str(&option(&worker_argv(&l.state, "c"), "--settings")).unwrap();
-    let mut penv = plain["env"].as_object().unwrap().clone();
-    let approved = format!("{except} approved");
-    assert_eq!(penv["KEEL_APPROVED"].as_str(), Some(approved.as_str()), "{plain}");
-    for k in ["KEEL_EXCEPTIONS", "KEEL_EXCEPT", "KEEL_EXCEPT_TOKEN", "KEEL_EXCEPT_ROOT", "KEEL_APPROVED"] {
-        penv.remove(k);
-    }
+    let penv = plain["env"].as_object().unwrap().clone();
     assert_eq!(
         serde_json::Value::Object(penv),
         serde_json::json!({"pnpm_config_verify_deps_before_run": "false", "KEEL_WORKER": "1", "SSH_AUTH_SOCK": "", "GH_TOKEN": "", "GITHUB_TOKEN": ""}),

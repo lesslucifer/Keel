@@ -216,22 +216,18 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
     let launcher = read("scripts/router-worker.sh");
     for prompt in ["You are a fresh worker session.", "You are resumed by the launcher after a stop."] {
         let line = launcher.lines().find(|l| l.contains(prompt)).unwrap_or_else(|| panic!("no prompt {prompt}"));
-        for said in ["judge it", "for the owner to run", "$blocksentence", "$exceptionsent", "$installsentence"] {
+        for said in ["judge it", "for the owner to run", "$blocksentence", "$installsentence"] {
             assert!(line.contains(said), "the prompt {prompt:?} does not say {said:?}");
         }
         assert!(!line.contains("$KEEL_APPROVED") && !line.contains("$KEEL_EXCEPT"), "the prompt {prompt:?} names a variable instead of the literal line");
     }
-    // the non-review sentence the prompts interpolate names the request file and the literal approval line
-    for said in [
-        "$in/requests/",
-        "write the exact command to",
-        "<n>.cmd",
-        "request <n>",
-        "when it answers approved",
-        "type exactly this line, alone",
-        "an install is a request like any other",
-    ] {
-        assert!(launcher.contains(said), "the launcher's prompts do not say {said:?}");
+    // E-SANDBOXCLEAN.W2: the prompts interpolate the report rule, not a request file and an approval line
+    assert!(
+        launcher.contains("report the exact command and why to the router; the owner or the router runs it"),
+        "the launcher's prompts do not carry the report rule"
+    );
+    for gone in ["$in/requests/", "when it answers approved", "an install is a request like any other", "router-except.sh", "$exceptionsent"] {
+        assert!(!launcher.contains(gone), "the launcher still says {gone:?}");
     }
     assert!(!launcher.contains("$KEEL_APPROVED"), "the launcher still names $KEEL_APPROVED");
     for base in ["skills/keel-router", ".claude/skills/keel-router"] {
@@ -264,19 +260,15 @@ fn the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_r
     assert!(!has(&pr, "you decide none"), "project-router keeps the relay-only rule");
 }
 
-/// E-RUNFIX.W2: every text a worker or the router reads says the approved line is typed alone (a cd,
-/// redirect or log belongs inside the request file), the wrapper refuses a call made inside Claude's
-/// sandbox, a denied key read says denied, and the cr note is typed bare.
+/// E-RUNFIX.W2, E-SANDBOXCLEAN.W2: the launcher reports a blocked command to the router (no request file, no
+/// approval line), and the persona says the same; the router-side texts are the docs' own (step c).
 #[test]
-fn the_approved_line_is_typed_alone_and_a_sandboxed_call_is_refused() {
+fn the_blocked_command_is_reported_and_the_request_machinery_is_gone() {
     let read = |p: &str| std::fs::read_to_string(root().join(p)).unwrap();
     let launcher = read("scripts/router-worker.sh");
-    for said in [
-        "type exactly this line, alone, from your worktree, nothing before or after it (a cd, redirect or log belongs inside the request file)",
-        "Your listed exceptions each run as exactly this line, alone",
-        "You have no listed exception.",
-    ] {
-        assert!(has(&launcher, said), "the launcher lacks {said:?}");
+    assert!(has(&launcher, "report the exact command and why to the router; the owner or the router runs it"), "the launcher lacks the report rule");
+    for gone in ["type exactly this line, alone", "Your listed exceptions each run as exactly this line, alone", "You have no listed exception."] {
+        assert!(!has(&launcher, gone), "the launcher still says {gone:?}");
     }
     for base in ["skills/keel-router", ".claude/skills/keel-router"] {
         let skeleton = read(&format!("{base}/references/brief-skeleton.md"));
@@ -303,11 +295,8 @@ fn the_approved_line_is_typed_alone_and_a_sandboxed_call_is_refused() {
         }
     }
     let persona = read("templates/agents/worker.md");
-    assert!(
-        has(&persona, "type the one line the start prompt printed, alone, nothing before or after it, from your worktree; a cd, redirect or log goes inside the request file"),
-        "the worker persona"
-    );
-    assert!(!has(&persona, "$KEEL_APPROVED"), "the persona names $KEEL_APPROVED");
+    assert!(has(&persona, "report the exact command and why to the router, and the owner or the router runs it"), "the worker persona");
+    assert!(!has(&persona, "$KEEL_APPROVED") && !has(&persona, "requests/<n>.cmd"), "the persona keeps the request machinery");
     let pr = read(".claude/skills/project-router/SKILL.md");
     for said in [
         "types that exact line alone (no cd, redirect or log",
@@ -381,7 +370,10 @@ fn the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve()
         assert!(has(&skeleton, "requests/<n>.cmd") && !has(&skeleton, "The router only relays."), "{base} brief skeleton");
     }
     let worker = read("templates/agents/worker.md");
-    assert!(has(&worker, "goes to the router as `requests/<n>.cmd`"), "{worker}");
+    assert!(
+        has(&worker, "report the exact command and why to the router") && !has(&worker, "requests/<n>.cmd"),
+        "the worker persona still sends a request file"
+    );
     let pr = read(".claude/skills/project-router/SKILL.md");
     for said in
         ["keel router worker request <name> <n>", "keel router worker approve <name> <n> <sha256> [--minutes <m>]", "keel router worker revoke <name> [<n>]"]

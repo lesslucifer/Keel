@@ -766,16 +766,14 @@ fn launcher_starts_a_worker_on_project_settings_alone_with_no_mcp_server() {
             "{prompt}"
         );
         assert!(prompt.contains("give every network command a timeout"), "{prompt}");
-        // E-SANDTRIM.W1, E-RUNFIX.W2: a non-review worker may ask the router for an approval, and the
-        // prompt prints the literal line Claude Code's allow rule and sandbox exclusion match
+        // E-SANDBOXCLEAN.W2: a blocked command is reported, not approved; the request file and the literal
+        // approval line are gone from the prompt
         assert!(
-            prompt.contains("write the exact command to")
-                && prompt.contains("requests/<n>.cmd")
-                && prompt.contains("when it answers approved")
-                && prompt.contains(&format!("{}/scripts/router-except.sh approved", l.k.display()))
-                && !prompt.contains("$KEEL_APPROVED")
-                && prompt.contains("an install is a request like any other"),
-            "the prompt does not carry the request sentence: {prompt}"
+            prompt.contains("report the exact command and why to the router; the owner or the router runs it")
+                && !prompt.contains("requests/<n>.cmd")
+                && !prompt.contains("router-except.sh")
+                && !prompt.contains("$KEEL_APPROVED"),
+            "the prompt still carries the request sentence: {prompt}"
         );
     }
 }
