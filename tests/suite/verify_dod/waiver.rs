@@ -156,12 +156,13 @@ fn bless_unreviewed(p: &Path, tests: &str) {
 }
 
 #[test]
-fn the_owner_sees_the_waiver_before_it_is_written_and_confirms_what_was_shown() {
+fn a_waiver_code_given_binds_what_was_shown_and_one_run_without_it_writes() {
     let d = fixture();
     let p = d.path();
     bless_unreviewed(p, WU_TESTS);
     let args = ["mr", "confirm", "wu", "--as", "t", "--report", "docs/a.html", "--waive-review", RULING];
-    let preview = keel(p, &args);
+    // E-WALKWU: one run writes; a wrong code is the way to see the waiver and its code first.
+    let preview = keel(p, &[&args[..], &["--confirm-waiver", "000000000000"]].concat());
     let t = text(&preview);
     assert!(!preview.status.success() && t.contains(RULING) && t.contains("not reviewed") && !t.contains("0 blockers"), "{t}");
     let code = confirm_code(&t).unwrap_or_else(|| panic!("no confirm code: {t}"));
@@ -329,7 +330,7 @@ fn the_waiver_preview_is_inert_text_bound_to_the_note_and_refused_on_a_broken_no
     let bad = keel(p, &["mr", "confirm", "wu", "--as", "t", "--report", "docs/nope.html", "--waive-review", RULING]);
     assert!(!bad.status.success() && !text(&bad).contains("is WAIVED:"), "{}", text(&bad));
 
-    let preview = keel(p, &args);
+    let preview = keel(p, &[&args[..], &["--confirm-waiver", "000000000000"]].concat());
     let t = text(&preview);
     assert!(!t.contains('\u{1b}') && !t.contains('\u{7}'), "control characters reach the terminal: {t:?}");
     assert!(t.contains(r"hidden\u{1b}[2K\u{1b}[1Aclaim") && t.contains(r"bell\u{7}why"), "{t}");

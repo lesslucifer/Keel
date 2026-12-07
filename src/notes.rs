@@ -182,6 +182,16 @@ pub(crate) fn epic_branch(cfg: &Config, name: &str) -> Option<String> {
     name.strip_prefix(b.epic_prefix.as_str()).filter(|epic| !epic.is_empty()).map(|_| name.to_string())
 }
 
+/// The refs whose commits may reach branch `name` only through a merge commit, as a for-each-ref
+/// prefix: for main the epic branches, for an epic its own WU branches (E-WALKWU); else none.
+pub(crate) fn ff_sources(cfg: &Config, name: &str) -> Option<String> {
+    let b = &cfg.branches;
+    if name == b.main {
+        return Some(format!("refs/heads/{}", b.epic_prefix));
+    }
+    name.strip_prefix(b.epic_prefix.as_str()).filter(|slug| !slug.is_empty()).map(|slug| format!("refs/heads/{}{slug}/", b.wu_prefix))
+}
+
 /// The ref a range is measured against, shared by the writer and the gate so both judge one range:
 /// `--target R`, else a `<wu_prefix><e>/..` tip's `<epic_prefix><e>`, else main. A tip that names no
 /// branch (a bare commit id) resolves through `target_from_holders` first.
@@ -1091,7 +1101,7 @@ mod tests {
     use super::{bound, cr_counts, cr_lists, cr_verdict, diff_argv, waive, waiver_reason, CrNote, CrWrite, Identity, LEGACY_ABBREV};
     use super::{changed_text, own_diff_argv, own_diff_commands, parse_batch, shell_quote, union_of_z, OwnDiff};
     use super::{distill_of, half_archived, partner};
-    use super::{epic_branch, epic_of, target, target_flag, target_from_holders};
+    use super::{epic_branch, epic_of, ff_sources, target, target_flag, target_from_holders};
     use super::{known_args, CR_USAGE, DOC_USAGE, NOTES_USAGE, TEST_USAGE};
     use std::collections::BTreeMap;
 
@@ -1165,6 +1175,20 @@ mod tests {
         let err = target(&["wu/a/x", "wu/b/y"]).unwrap_err();
         assert!(err.contains("epic/a") && err.contains("epic/b"), "{err}");
         assert!(target(&["epic/a", "epic/b"]).is_err(), "two epic branches are ambiguous");
+    }
+
+    #[test]
+    fn main_takes_only_epics_by_merge_and_an_epic_only_its_own_wus() {
+        let cfg = cfg_with("");
+        let f = |n| ff_sources(&cfg, n);
+        assert_eq!(f("main").as_deref(), Some("refs/heads/epic/"));
+        assert_eq!(f("epic/walk").as_deref(), Some("refs/heads/wu/walk/"));
+        assert_eq!(f("epic/"), None);
+        assert_eq!(f("wu/walk/w1"), None);
+        assert_eq!(f("feature"), None);
+        let cfg = cfg_with("epic_prefix = \"release/\"\nwu_prefix = \"task/\"\n");
+        assert_eq!(ff_sources(&cfg, "release/e").as_deref(), Some("refs/heads/task/e/"));
+        assert_eq!(ff_sources(&cfg, "epic/e"), None);
     }
 
     #[test]

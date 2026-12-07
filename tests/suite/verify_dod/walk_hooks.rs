@@ -5,7 +5,7 @@ compiled!();
 use super::*;
 
 #[test]
-fn epic_walk_catches_a_fast_forward_smuggled_seam_unless_waived() {
+fn epic_walk_catches_a_wu_merged_past_its_gate_unless_waived() {
     let d = fixture();
     let p = d.path();
     bless(p, WU_TESTS, "PASS");
@@ -19,13 +19,13 @@ fn epic_walk_catches_a_fast_forward_smuggled_seam_unless_waived() {
     let o = keel(p, &["verify-dod", "epic", "epic/e"]);
     assert!(o.status.success(), "a --no-ff, blessed seam walks green: {}", text(&o));
 
-    // WU b lands by fast-forward: its code commit is a first-parent seam with no notes.
+    // WU b lands past the merge hook: its merge is a first-parent seam whose WU has no notes.
     git(p, &["switch", "-q", "-c", "wu/e/b"]);
     write(p, "src/b.py", "def b():\n    return 2\n");
     commit(p, "wu b, never gated");
-    let smuggled = git(p, &["rev-parse", "HEAD"]);
     git(p, &["switch", "-q", "epic/e"]);
-    git(p, &["merge", "-q", "--ff-only", "wu/e/b"]);
+    git(p, &["merge", "-q", "--no-ff", "--no-verify", "-m", "merge wu b", "wu/e/b"]);
+    let smuggled = git(p, &["rev-parse", "HEAD"]);
     write(p, "docs/result.html", "<p>result v2</p>");
     commit(p, "close epic again");
     bless(p, EPIC_TESTS, "PASS");
