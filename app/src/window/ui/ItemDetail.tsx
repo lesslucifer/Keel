@@ -6,7 +6,7 @@
  * @states epic · work unit · step · alert · gone item · with worker · no worker · with a problem · waiver steps · running · ran · history reading · history not read · off · long value wraps
  * @madeof Section · Fold · StatusPill · Pill · ActionRow · Button · TextBox · Link · ProblemLine
  */
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Delivery } from '../../shared/router.ts';
 import type { UnitView } from '../hooks.ts';
 import type { HistoryItemView } from '../hooks.ts';
@@ -110,6 +110,13 @@ export function ItemDetail({ detail, history, unit, delivery, note, at, now, onA
   const [relatedOpen, setRelatedOpen] = useState(false);
   const typed = (key: string): string => texts[key] ?? '';
   const type = (key: string, value: string) => setTexts((all) => ({ ...all, [key]: value }));
+
+  // An answer that arrived clears the box it was typed in, as NoticeCard's does.
+  useEffect(() => {
+    if (delivery === null || (delivery.state !== 'sent' && delivery.state !== 'read')) return;
+    const key = `${delivery.args.action}:answer`;
+    setTexts((all) => (all[key] === delivery.answer ? { ...all, [key]: '' } : all));
+  }, [delivery]);
   const body = historyLines(history.item);
   const related = history.item?.related ?? [];
   const unitWords = reviewWords(unit);

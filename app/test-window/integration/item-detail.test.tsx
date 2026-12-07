@@ -217,6 +217,20 @@ test('a question\'s step answers as a notice card does: choices, a box and Send,
   for (const choice of screen.getAllByRole('button', { name: /^(Yes|No)$/ })) expect(choice.className).not.toContain('bg-primary');
 });
 
+test('an answer that was sent clears the box it was typed in', async () => {
+  const user = userEvent.setup();
+  const body = (delivery: Props['delivery']) => (
+    <ItemDetail detail={detail({ kind: 'Question', actions: [], steps: [step(ANSWER)] })} history={history()} unit={unit('PASS')} delivery={delivery} note="" at={null} now={NOW} onAct={noop} onOpenLink={noop} onOpenItem={noop} />
+  );
+  const { rerender } = render(body(null));
+  const box = screen.getByRole('textbox', { name: 'Answer' });
+  await user.type(box, 'After the gate');
+  expect(box).toHaveValue('After the gate');
+  rerender(body({ state: 'sent', at: '2026-12-07T08:05:00Z', answer: 'After the gate', args: { item: 'e-x', action: 'answer', text: 'After the gate' } }));
+  expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('');
+  expect(screen.getByText(/Sent at /)).toBeInTheDocument();
+});
+
 test('history: Reading the history… before the answer, a ProblemLine when it cannot be read, its lines when read, and the cut said', async () => {
   const user = userEvent.setup();
   const reading = draw({ history: { item: null, error: '' } });
