@@ -11,10 +11,8 @@ use tempfile::TempDir;
 
 use crate::common;
 
-mod approvals;
 mod bash_paths;
 mod e2e;
-mod exceptions;
 mod file_guard;
 mod foreign;
 mod guard;
@@ -503,8 +501,7 @@ fn argv_with_root(state: &Path, name: &str, review: bool, router: &str) -> Vec<S
         deny.extend(bash_pairs(["git add", "git commit"]));
         deny.extend(["Edit", "Write", "NotebookEdit"].map(String::from));
     } else {
-        // E-SANDTRIM.W1: every run but --review may ask for and run an approval
-        allow.push(format!("Bash({}/scripts/router-except.sh approved)", k.display()));
+        // E-SANDBOXCLEAN.W2: no exception wrapper and no approval line; a refused command is reported
         deny.extend(bash_pairs(["keel notes write cr"]));
     }
     assert_eq!(list("--allowedTools"), allow, "{name}: allow list");
@@ -527,8 +524,8 @@ pub(crate) fn option(a: &[String], flag: &str) -> String {
     a[a.iter().position(|x| x == flag).unwrap() + 1].clone()
 }
 
-/// E-SANDTRIM.W1: every non-review run mints its own exception token (the run dir keeps only its sha256), so
-/// two argvs of the same shape differ in exactly that one value. Mask it to compare the rest.
+/// E-SANDTRIM.W1: a non-review run used to mint its own exception token, so two argvs of the same shape
+/// differed in exactly that one value. E-SANDBOXCLEAN.W2 removed the token; the mask stays a no-op for callers.
 pub(crate) fn mask_token(s: &str) -> String {
     let re = regex::Regex::new(r#""KEEL_EXCEPT_TOKEN":"[0-9a-f]{32}""#).unwrap();
     re.replace_all(s, r#""KEEL_EXCEPT_TOKEN":"<tok>""#).into_owned()
@@ -1078,14 +1075,6 @@ fn run_dir(l: &Launcher, name: &str) -> PathBuf {
 /// The `.router-brief.*` dirs directly under `wt`.
 fn brief_copies(wt: &Path) -> Vec<String> {
     std::fs::read_dir(wt).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).filter(|f| f.starts_with(".router-brief.")).collect()
-}
-
-/// The launcher's name for a worktree's pnpm home: `keel-worker-pnpm-<cksum of the worktree path>`
-/// under the temp root (E-WSANDBOX close, review round 1: one home per worktree, never one shared).
-fn pnpm_home_of(temp_root: &Path, wt: &Path) -> PathBuf {
-    let o = common::cmd("sh").arg("-c").arg("printf '%s\\n' \"$1\" | cksum | cut -d' ' -f1").arg("sh").arg(wt).output().unwrap();
-    let c = String::from_utf8(o.stdout).unwrap().trim().to_string();
-    temp_root.join(format!("keel-worker-pnpm-{c}"))
 }
 
 /// The transcript Claude Code keeps for session `sid` of a worker run in `wt` (the project dir is the

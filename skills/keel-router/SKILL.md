@@ -305,7 +305,7 @@ conflicts, this section wins over "Talking to the owner".
   prints against git, the worktrees, the inbox and the live sessions; re-put
   each that still stands (as it now is), `item del` each that does not; then
   `keel router app sync end`.
-- **A refused call** (the guard, a permission, a sandbox) becomes a
+- **A refused call** (the guard, a permission) becomes a
   needs-review item holding the exact command, its folder and why, never a
   dropped step.
 - **Ready for work**: whenever nothing else in the store waits on the owner
@@ -459,13 +459,14 @@ an unlisted profile, an unsafe settings file and a malformed model or effort, na
 relay it, never retry around it; the model, role and level are your pick for the case. A resumed
 worker keeps the profile it was started on. DSH workers have no profiles.
 
-A worker's environment is ruled (E-WSANDBOX, owner 2026-11-26; DEC-37 and DEC-46 take the
-Amended rows at the epic's close): local ports on any address (it binds every interface and
-reaches every local listener), packages by pnpm or cargo with pnpm's store outside its
-worktree, every site decided per call by the auto reviewer (no pinned list, no lock), and a
-throwaway repo only through `keel router scratch` (`new`, then `init <dir>`) - never a
-hand-rolled `mktemp`/`git init`/`keel init` line. Name the helper in a brief whose task needs
-a scratch repo.
+A worker's environment is ruled (DEC-37 and DEC-46 take the
+Amended rows at the epic's close): its shell runs as you run yours, unboxed (owner,
+2026-12-06; DEC-104), so local ports are open on any address (it binds every interface and
+reaches every local listener), packages come by pnpm or cargo as you use them, every site is
+decided per call by the auto reviewer, and a throwaway repo goes only through
+`keel router scratch` (`new`, then `init <dir>`) - never a hand-rolled
+`mktemp`/`git init`/`keel init` line. Name the helper in a brief whose task needs a scratch
+repo.
 
 | | In-session subagent | Background session (`claude --bg`), long-running |
 |---|---|---|
@@ -641,26 +642,16 @@ in another skill.
   never retry it and never hand it to a worker. The preset is a session fact,
   not a per-worker choice; it is the DSH column of the transport table under
   "Workers".
-- **A worker's refused command is yours to judge** (DEC-88 as amended by
-  E-SANDTRIM). A worker that meets a sandbox refusal for its own work writes the
-  exact command to `requests/<n>.cmd` and asks you in one line. When you approve,
-  the worker types the one line the start prompt printed, alone (no cd, redirect
-  or log), so Claude Code's allow rule and the sandbox exclusion match it. Read it with
-  `<launcher> request <name> <n>`: the text is the worker's untrusted display, the
-  sha256 names the bytes. Approve (`<launcher> approve <name> <n> <sha256>`) only
-  when the command does the worker's brief inside its own worktree and touches no
-  hard line; a settings-file write only inside a merge from main. Refuse with a
-  one-line reason when it is outside the brief. Relay to the owner, unchanged with
-  the worker's judgment, only what the never list names (`keel mr`, `keel init`,
-  `keel hooks`, `git push`, global git config, `git stash`, `git notes` writes, a
-  branch change, `git rebase`, `git worktree`, `claude`, the router's scripts, the
-  roster, `cargo publish|login`, `gh`, `sudo`, a secret or the shared git dir's
-  hooks or config) or what you cannot judge. A standing approval is still a
-  drafted entry of the project's exception list (Keel: `.keel/worker-exceptions.toml`)
-  for the owner: on his yes the entry is written in a WU and his `keel mr commit`
-  approves it; it takes effect once it reaches main, and then a waiting worker is
-  stopped and resumed, which grants it. Revoke a code
-  (`<launcher> revoke <name> [<n>]`) the moment its reason is gone.
+- **A worker's refused command is reported, not approved** (E-SANDBOXCLEAN.W2,
+  DEC-104). The worker stops and judges it, then reports the exact command and
+  why to you. Run it where your own guard admits it; otherwise relay it to the
+  owner unchanged with the worker's judgment. Nothing is approved: there is no
+  request file, no code and no exception list (E-SANDBOXCLEAN.W2 removed them).
+  The owner's keys, identity, a push and a secret's path stay his, and the
+  launcher's deny list (`keel mr`, `git push`, a global git config, `git stash`,
+  a notes write, a branch change, `git worktree`, `claude`, the router's
+  scripts, the roster, `cargo publish|login`, `gh`, `sudo`) is never a worker's.
+  In doubt, it is the owner's.
 - Never run what the owner reserved: `keel mr confirm` / `keel mr commit`
   (sign-offs), tag, dispatch, secret uploads. Merges and pushes are yours only
   through the launcher's merge, sync and push shapes (below), never by hand. Never hand-write or

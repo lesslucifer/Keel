@@ -129,6 +129,33 @@ fn the_git_dir_asked_of_git_is_denied_and_the_run_time_forms_are_the_known_limit
     for cmd in ["cat \"$(echo ~)/.ssh/id\"", "cat $(printf %s /Users/u)/.ssh/id", "cat ~/.s{s,x}h/id", "grep -r secret ~", "find ~ -name id_rsa"] {
         assert_eq!(denied(cmd), None, "{cmd:?}: a known limit now denied; update DEC-104");
     }
+    // the limits E-SANDBOXCLEAN.W2 wrote down: ~+, $PWD and $OLDPWD are not opened, and zsh's own forms are not read
+    for cmd in ["cat ~+/.ssh/id", "cat $PWD/../.ssh/id", "cat $OLDPWD/.ssh/id", "cat ~/.(ssh|x)/id", "cat ~/.[[=s=]]sh/id", "cat ~/.[[.s.]]sh/id"] {
+        assert_eq!(denied(cmd), None, "{cmd:?}: a known limit now denied; update DEC-104");
+    }
+}
+
+/// E-SANDBOXCLEAN.W2 (the W1 review's finding): a `cd` or `pushd` into a glob that can reach a protected path is
+/// denied, whether or not a later word is read through it - `cd ~/.s*; cat id_ed25519` names no literal `.ssh` - and
+/// a later relative word is judged on the path it lands on. A glob that cannot reach a protected path still passes.
+#[test]
+fn a_cd_or_pushd_into_a_glob_that_can_reach_a_protected_path_is_denied() {
+    for cmd in [
+        "cd ~/.s*; cat id_ed25519",
+        "cd ~/.ss?; cat id",
+        "pushd ~/.ss*; cat id",
+        "cd ~; cd .ss*; cat id",
+        "cd -P ~/.s*; cat id",
+        "cd -- ~/.s*; cat id",
+        "cd ~/.s*/id*",
+        "pushd ~; pushd .s*; cat id",
+    ] {
+        let r = denied(cmd).unwrap_or_else(|| panic!("{cmd:?} was not denied"));
+        assert!(r.contains("can match"), "{cmd:?}: {r}");
+    }
+    for cmd in ["cd src/*; ls", "cd target/deb*", "pushd src/*; ls", "cd app && node shots/run.ts"] {
+        assert_eq!(denied(cmd), None, "{cmd:?}");
+    }
 }
 
 /// Review round 1 of E-SANDBOXCLEAN.W1: a `cd` with no directory (bare, before `;` or `&&`, or only options), `cd -`,

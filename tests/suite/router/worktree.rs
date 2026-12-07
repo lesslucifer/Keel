@@ -436,7 +436,7 @@ fn stub_log(l: &Launcher, n: &str) -> Vec<String> {
 }
 
 #[test]
-fn worktree_add_refreshes_the_main_packages_and_the_seed_then_seeds_the_workers_store() {
+fn worktree_add_refreshes_the_main_packages() {
     let l = launcher();
     let tmp = l.state.join("tmp");
     std::fs::create_dir_all(&tmp).unwrap();
@@ -451,59 +451,27 @@ fn worktree_add_refreshes_the_main_packages_and_the_seed_then_seeds_the_workers_
     let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/v"], &env);
     assert!(ok, "{out}");
     assert_eq!(field(&out, "path="), wt.to_str().unwrap());
-    let seed = tmp.join("keel-worker-pnpm-seed");
+    // E-SANDBOXCLEAN.W2: one install, in the main checkout, before git worktree add; no seed store and no
+    // per-worker pnpm home any more
     let calls = stub_log(&l, "pnpm");
-    assert_eq!(calls.len(), 2, "{calls:?}");
-    // (7) the main install, then the seed fill in a scratch copy, both before git worktree add
+    assert_eq!(calls.len(), 1, "{calls:?}");
     assert_eq!(calls[0], format!("{} | --dir {}/app install --frozen-lockfile | store= | wt=no", l.main.display(), l.main.display()));
-    assert!(
-        calls[1].contains(" install --frozen-lockfile --ignore-scripts | ") && calls[1].contains(&format!("store={} | wt=no", seed.display())),
-        "{calls:?}"
-    );
-    assert!(calls[1].contains("/keel-seed-fill."), "{calls:?}");
-    assert_eq!(
-        std::fs::read_dir(&tmp).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with("keel-seed-fill.")).count(),
-        0,
-        "scratch removed"
-    );
-    // (8) the worker's home store is a copy of the seed, and its own writes never reach the seed
-    let sum =
-        String::from_utf8(common::cmd("sh").args(["-c", "printf '%s\\n' \"$1\" | cksum | cut -d' ' -f1", "-", wt.to_str().unwrap()]).output().unwrap().stdout)
-            .unwrap();
-    let store = tmp.join(format!("keel-worker-pnpm-{}/store", sum.trim()));
-    let names = |d: &Path| {
-        let mut v: Vec<_> = std::fs::read_dir(d).unwrap().map(|e| e.unwrap().file_name()).collect();
-        v.sort();
-        v
-    };
-    assert_eq!(names(&store), names(&seed));
-    assert!(!names(&seed).is_empty());
-    let o = common::cmd("pnpm")
-        .args(["--dir", "app", "install", "--frozen-lockfile"])
-        .current_dir(&wt)
-        .env("PATH", &path)
-        .env("STUB_STATE", &l.state)
-        .env("pnpm_config_store_dir", &store)
-        .output()
-        .unwrap();
-    assert!(o.status.success());
-    assert!(store.join(format!("{}.pkg", wt.file_name().unwrap().to_string_lossy())).exists());
-    assert_ne!(names(&store), names(&seed), "the seed is unchanged by the worker's install");
+    assert!(!tmp.join("keel-worker-pnpm-seed").exists(), "a seed store was made");
+    assert_eq!(std::fs::read_dir(&tmp).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with("keel-seed-fill.")).count(), 0);
     assert!(stub_log(&l, "cargo").is_empty(), "no target/: nothing cleaned");
 
-    // an unchanged lockfile skips both installs
+    // an unchanged lockfile skips the install
     std::fs::create_dir_all(l.main.join("app/node_modules")).unwrap(); // what the real install made
     let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/u"], &env);
     assert!(ok, "{out}");
-    assert_eq!(stub_log(&l, "pnpm").len(), 3, "only the worker's own install was added");
+    assert_eq!(stub_log(&l, "pnpm").len(), 1, "an unchanged lockfile ran the install again");
 
-    // a failing install and refresh (after a lockfile change) still make the worktree, with one line each
+    // a failing install after a lockfile change still makes the worktree, with one line
     std::fs::write(l.main.join("app/pnpm-lock.yaml"), "lockfileVersion: '9.0'\n# changed\n").unwrap();
     std::fs::write(l.state.join("pnpm-fail"), "").unwrap();
     let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/w"], &env);
     assert!(ok, "{out}");
     assert!(out.contains("router-worker: pnpm install in the main checkout failed"), "{out}");
-    assert!(out.contains("router-worker: the seed store ") && out.contains(" was not refreshed"), "{out}");
     assert!(PathBuf::from(field(&out, "path=")).is_dir());
 }
 
@@ -574,11 +542,10 @@ fn worktree_add_kills_a_hung_pnpm_past_its_bound_and_still_makes_the_worktree() 
     // B54: hang guard, not the behaviour.
     assert!(t.elapsed() < Duration::from_secs(60), "{:?}", t.elapsed());
     assert!(out.contains("router-worker: pnpm install in the main checkout timed out after 1 s; skipped"), "{out}");
-    assert!(out.contains("router-worker: the seed store refresh timed out after 1 s; skipped"), "{out}");
     assert!(!out.contains("failed"), "{out}");
     assert!(wt.is_dir());
     let pids = std::fs::read_to_string(l.state.join("hang-pids")).unwrap();
-    assert_eq!(pids.lines().count(), 4, "{pids}");
+    assert_eq!(pids.lines().count(), 2, "{pids}");
     for p in pids.lines() {
         let alive = common::cmd("kill").args(["-0", p]).output().unwrap().status.success();
         assert!(!alive, "process {p} the launcher started is still running");
@@ -592,9 +559,9 @@ fn commit_router_switches(l: &Launcher, extra: &str) {
     l.commit_config(Some(&config_with_router(&format!("{keys}{extra}"))));
 }
 
-/// E-APPBUNDLE.W4: the pnpm and cargo steps of a worktree add (the main's install, the seed store, the worker's pnpm
-/// home, the lean target) are Keel's own, switched on by two `[router]` keys. A project that sets neither - any other
-/// project - has none of them run, whatever its tree holds, and its workers get no pnpm home.
+/// E-APPBUNDLE.W4: the pnpm and cargo steps of a worktree add (the main's install, the lean target) are Keel's own,
+/// switched on by two `[router]` keys. A project that sets neither - any other project - has none of them run,
+/// whatever its tree holds.
 #[test]
 fn worktree_add_runs_no_pnpm_or_cargo_step_when_the_project_does_not_switch_them_on() {
     let l = launcher();
@@ -617,18 +584,23 @@ fn worktree_add_runs_no_pnpm_or_cargo_step_when_the_project_does_not_switch_them
     assert!(stub_log(&l, "pnpm").is_empty() && stub_log(&l, "cargo").is_empty(), "a step ran: {:?} {:?}", stub_log(&l, "pnpm"), stub_log(&l, "cargo"));
     assert!(l.main.join("target/debug/f0").exists(), "the main's target/ was cleaned");
     assert!(!tmp.join("keel-worker-pnpm-seed").exists(), "a seed store was made");
-    // a worker in a worktree that holds an app/ folder gets no pnpm home and no pnpm settings
+    // E-SANDBOXCLEAN.W2: a worker in a worktree that holds an app/ folder gets no pnpm home and no pnpm settings
     std::fs::create_dir_all(wt.join("app")).unwrap();
     let (ok, out) = l.run_env(&["spawn", "n1", wt.to_str().unwrap(), ".router/briefs/b.md", "opus"], &[("TMPDIR", tmp.to_str().unwrap())]);
     assert!(ok, "{out}");
     let a = worker_argv(&l.state, "n1");
     let env_of = settings_of(&a)["env"].clone();
     assert!(env_of.get("PNPM_HOME").is_none() && env_of.get("pnpm_config_store_dir").is_none(), "{env_of}");
-    assert_eq!(std::fs::read_to_string(run_dir(&l, "n1").join("pnpm-home")).unwrap().trim(), "", "the run dir names a pnpm home");
+    assert!(!run_dir(&l, "n1").join("pnpm-home").exists(), "the run dir names a pnpm home");
+    assert_eq!(
+        std::fs::read_dir(&tmp).unwrap().filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().starts_with("keel-worker-pnpm")).count(),
+        0,
+        "a worker pnpm home was made"
+    );
 }
 
 /// E-APPBUNDLE.W4: `worktree_pnpm = "<folder>"` names the pnpm app's folder (not a hard-coded `app`), and
-/// `worktree_lean_target = false` is off like an absent key; a worker spawned in a worktree holding that folder gets a pnpm home.
+/// `worktree_lean_target = false` is off like an absent key; E-SANDBOXCLEAN.W2: the worker itself gets no pnpm home.
 #[test]
 fn worktree_pnpm_names_the_folder_and_a_false_lean_target_is_off() {
     let l = launcher();
@@ -650,17 +622,16 @@ fn worktree_pnpm_names_the_folder_and_a_false_lean_target_is_off() {
     let (ok, out) = l.run_env(&["worktree", "add", "wu/E-X/f"], &env);
     assert!(ok, "{out}");
     let calls = stub_log(&l, "pnpm");
-    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert_eq!(calls.len(), 1, "{calls:?}");
     assert!(calls[0].contains(&format!("--dir {}/web/ui install --frozen-lockfile", l.main.display())), "{calls:?}");
     assert!(stub_log(&l, "cargo").is_empty() && l.main.join("target/debug/f0").exists(), "lean target ran with the key false");
-    // a spawn in a worktree with that folder: the worker's pnpm home, env and the run dir's record
+    // a spawn in a worktree with that folder gets no pnpm home and no pnpm settings
     std::fs::create_dir_all(wt.join("web/ui")).unwrap();
     let (ok, out) = l.run_env(&["spawn", "f1", wt.to_str().unwrap(), ".router/briefs/b.md", "opus"], &[("TMPDIR", tmp.to_str().unwrap())]);
     assert!(ok, "{out}");
     let env_of = settings_of(&worker_argv(&l.state, "f1"))["env"].clone();
-    let home = env_of["PNPM_HOME"].as_str().unwrap_or_else(|| panic!("no PNPM_HOME: {env_of}")).to_string();
-    assert!(home.starts_with(tmp.to_str().unwrap()) && Path::new(&home).is_dir(), "{home}");
-    assert_eq!(std::fs::read_to_string(run_dir(&l, "f1").join("pnpm-home")).unwrap().trim(), home);
+    assert!(env_of.get("PNPM_HOME").is_none() && env_of.get("pnpm_config_store_dir").is_none(), "{env_of}");
+    assert!(!run_dir(&l, "f1").join("pnpm-home").exists());
 }
 
 /// E-APPBUNDLE.W4: a value the launcher cannot take for either switch, or a `[branches]` name other than the three the

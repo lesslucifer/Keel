@@ -1,8 +1,9 @@
 #!/bin/sh
 # Worker file guard (E-WMODE review round 2, owner ruling 2026-11-12 option A, DEC-37): the PreToolUse
 # hook scripts/router-worker.sh passes to every worker in --settings, run fail-closed (a failure of this
-# script denies the call). The Bash sandbox bounds the shell only; the file tools go through the
-# permission system, where auto's classifier, not the owner, judges a call outside the worktree.
+# script denies the call). It judges every file tool by path and, since E-SANDBOXCLEAN.W1 (DEC-104), a Bash
+# command by its words; the file tools also pass through the permission system, where auto's classifier,
+# not the owner, judges a call outside the worktree.
 #   router-file-guard.sh <worktree> <home>     stdin: Claude Code's PreToolUse JSON
 # Output: a deny decision, or nothing (the call goes on to the session's permission mode).
 #   Edit, Write, MultiEdit, NotebookEdit: allowed only on a path whose resolved form lies under the

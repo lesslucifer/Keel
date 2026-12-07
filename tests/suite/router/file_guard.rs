@@ -462,8 +462,8 @@ fn a_commondir_file_in_the_main_git_dir_stops_the_launcher() {
 /// later worktree ran a worker's pre-commit): a worker spawned earlier could write the admin dir of a
 /// worktree made later, which its spawn-time deny list does not name. Every launcher run checks every
 /// admin dir as linked_ok does, so a commondir that is not ../.., a config.worktree or a gitdir naming
-/// no .git stops every mode before any session starts; an admin dir named as git names one after a
-/// checkout holding a quote is still denied to the worker, by name.
+/// no .git stops every mode before any session starts. (E-SANDBOXCLEAN.W2: the spawn's sandbox no longer
+/// names admin dirs - it is off - so the check here is git's own shape on every run.)
 #[test]
 fn every_worktree_admin_dir_is_checked_on_every_run() {
     let l = launcher();
@@ -498,15 +498,9 @@ fn every_worktree_admin_dir_is_checked_on_every_run() {
         }
     }
     assert!(calls(&l.state).is_empty(), "{:?}", calls(&l.state));
-    // restored, the launcher runs; an admin dir whose name holds a quote and a space (git names it
-    // after the checkout) is denied by name too (never skipped)
-    let odd = l.main.parent().unwrap().join("o'd d");
-    git(&l.main, &["worktree", "add", "-q", odd.to_str().unwrap(), "-b", "odd"]);
+    // restored, the launcher runs
     let (ok, out) = l.run(&["spawn", "a", wt, ".router/briefs/b.md", "opus"]);
     assert!(ok, "restored, the launcher runs: {out}");
-    let settings: serde_json::Value = serde_json::from_str(&option(&worker_argv(&l.state, "a"), "--settings")).unwrap();
-    let deny = settings["sandbox"]["filesystem"]["denyWrite"].to_string();
-    assert!(deny.contains("worktrees/o'd-d/commondir") && deny.contains("worktrees/later/config.worktree"), "{deny}");
     l.stop("a");
 }
 
@@ -582,6 +576,10 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
         ("d=~/.ssh; cat $d/id_ed25519".to_string(), ".ssh"),
         ("cat ~/.SSH/ID_ED25519".to_string(), ".ssh"),
         ("cat ~/.ss*/id*".to_string(), "can match"),
+        // E-SANDBOXCLEAN.W2: the W1 review's cd-into-glob form, with no literal protected name in the command
+        ("cd ~/.s*; cat id_ed25519".to_string(), ".ssh"),
+        ("pushd ~/.ss?; cat id".to_string(), ".ssh"),
+        ("cd ~; cd .s*; cat id".to_string(), ".ssh"),
         // the router's folder of the main checkout (the 2026-12-06 store), by path and relative
         (format!("sqlite3 {m}/.router/app/store.db .tables"), ".router"),
         ("ls ../main/.router/app".to_string(), ".router"),
@@ -630,6 +628,8 @@ fn worker_bash_guard_refuses_key_token_and_git_dir_paths_and_passes_the_work() {
         "keel preflight",
         "node shots/run.ts",
         "cd app && node shots/run.ts",
+        "cd src/* && ls",
+        "cd target/deb*",
         "scripts/router-scratch.sh new",
         "sh scripts/router-app.sh status",
         "ls .gitignore",
@@ -865,6 +865,18 @@ fn router_scripts_refuse_a_worker_session_and_a_linked_worktree_over_a_real_fold
         assert_eq!(code, Some(2), "ROUTER_INBOX_DIR={over}: {out}");
         assert!(out.contains("refused"), "{out}");
     }
+    // E-SANDBOXCLEAN.W2 (the W1 review's finding): a temp folder whose path goes through a link that does not resolve
+    // (here to the real project's not-yet-made .router) is refused, not taken for a temp project, and nothing is made
+    let t = tempfile::Builder::new().prefix("w2-dangling-").tempdir_in("/tmp").unwrap();
+    let tb = t.path().canonicalize().unwrap();
+    let link = tb.join("link");
+    std::os::unix::fs::symlink(main.join(".router"), &link).unwrap();
+    let over = link.join("inbox");
+    let (code, out) = router_script(&base, &main, "router-inbox.sh", &["init"], true, &[("ROUTER_INBOX_DIR", over.to_str().unwrap())]);
+    assert_eq!(code, Some(2), "{out}");
+    assert!(out.contains("refused") && out.contains("does not resolve"), "{out}");
+    assert!(!main.join(".router").exists(), "a run through a dangling link made the router folder");
+
     // the main checkout's own script run from inside a linked worktree (no flag): the working directory is a worktree
     let (code, out) = router_script_from(&base, &wt, &main, "router-app.sh", &["start", "r1"]);
     assert_eq!(code, Some(2), "{out}");

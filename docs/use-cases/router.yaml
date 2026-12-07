@@ -102,14 +102,12 @@ areas:
           router's own checkout and the main checkout, a non-`.md`, symlinked or out-of-dir brief, an unregistered
           worktree, a Keel folder whose `settings/agents.json` holds no worker persona (naming the fix; the persona is passed by `--agents`, never read from the worktree) or a worktree on a detached HEAD, a name `claude
           agents --json` already lists, and a name whose launch holds `.router/runs/.lock-<name>`; it starts the worker
-          with `--setting-sources project,local`, `--strict-mcp-config` and Claude Code's Bash sandbox in `--settings`
-          (writes: the worktree but its `.git` link and settings files, the git dir but its config and hooks, the
-          worker's pnpm home, and in `~/.cargo` only the cache cargo writes, never its `env`, `config`, `credentials`
-          or `bin`; six hosts as a base, `registry.npmjs.org` included for installs, with no pinned-list-only and no
-          `strictAllowlist`: the auto reviewer decides each site, an accepted cost that a site it allows can receive
-          what the worker read; a worktree's own `settings.local.json` widens neither the hosts nor the ports
-          (E-WSANDBOX.W4, W1); local ports are open, so the worker serves and connects on any port and address and
-          reaches every local listener (E-WSANDBOX.W2)), with no inherited `GIT_*`; a
+          with `--setting-sources project,local`, `--strict-mcp-config` and `--settings` holding exactly
+          `sandbox: {enabled: false}` (E-SANDBOXCLEAN.W2, DEC-104: off and never back on, the key kept so a
+          worktree's own settings cannot switch it on), the file guard hook and the autoMode lines; the shell runs
+          as the owner's, so local ports are open on any port and address (it serves and reaches every local
+          listener) and packages come by pnpm or cargo as he uses them, with no denyRead, denyWrite or network
+          list and no inherited `GIT_*`; a
           `PreToolUse` hook, the worker file guard `scripts/router-file-guard.sh`, lets the file tools edit only the
           worktree (never its `.git` or its two settings files) and read neither `~/.ssh` nor `~/.claude/channels`,
           judged on the resolved path; the shell writes only the parts of `~/.cargo` cargo writes, never the worktree's
@@ -120,24 +118,14 @@ areas:
           inside the worktree, and a path holding a quote, a backslash or a newline (DEC-37); `--review` starts the
           review worker, the only one granted the `cr` note and denied every edit tool, `git add` and `git commit`; it
           copies the brief into the worker's worktree and prints its sha256 and the session's id; a start the CLI
-          refuses is `DEAD` with the CLI's text. Since E-WSANDBOX.W3 and W10 it also gives the worker one pnpm home
-          per worktree under the temp folder (its content store and its virtual store, and no modules dir, so a
-          `pnpm` command outside `app/` installs where it runs), and it pins pnpm's isolated linker so the app's
-          own hoisted layout does not put the package files in `app/node_modules`: pnpm writes a real
-          `app/node_modules` whose package files live in that home, so a package's denied path never lands in the
-          worktree; it grants
-          `pnpm install|add|run|test`, and `pnpm make` stays the owner's. Since E-WEXCEPT.W1 (DEC-88) `spawn` and
-          `resume` give a worker (never a `--review` one) every entry of `.keel/worker-exceptions.toml` at the router
-          checkout's HEAD whose worktree kind matches, as the exact call `<router checkout>/scripts/router-except.sh
-          <id>` in the sandbox's `excludedCommands` and `--allowedTools`, named in `$KEEL_EXCEPTIONS` and in the run
-          dir (an entry only on a branch or uncommitted is not granted; resume re-reads the list); the list may be empty
-          (it is since the owner's ruling of 2026-11-30, option B: the app's e2e stays his command, R74), and then
-          nothing is granted; every worker's env
-          sets `pnpm_config_verify_deps_before_run=false`, and over a warm hoisted `app/node_modules` `pnpm
-          install|i|add|remove|rm|update|up` are denied and drop from the grant; the start and resume prompts state
-          the refusal rule of UC-ROUTE-10. Tests: `tests/suite/router/exceptions.rs`. Scratch goes through
-          `scripts/router-scratch.sh new|init` under `$TMPDIR`, on the grant; bare `sh`, `bash` and `zsh` are denied
-          (a pipe into a shell), best effort. `resume <name>` (E-WSANDBOX.W5) brings back the newest run of that
+          refuses is `DEAD` with the CLI's text. Packages come by pnpm or cargo as the owner uses them: the shared
+          store, the app's hoisted `node_modules`, and `pnpm install|add|run|test` a normal command; `pnpm make`
+          stays the owner's. A new worktree starts warm (the launcher installs in the main checkout before the add,
+          and the hook copies `app/node_modules`). E-SANDBOXCLEAN.W2 removed the exception and approval path
+          (`router-except.sh`, `.keel/worker-exceptions.toml`, `request`/`approve`/`revoke`); a blocked command is
+          reported to the router and the owner or the router runs it (UC-ROUTE-10). Scratch goes through
+          `scripts/router-scratch.sh new|init` under `$TMPDIR`; bare `sh`, `bash` and `zsh` are denied (a pipe into
+          a shell), best effort. `resume <name>` (E-WSANDBOX.W5) brings back the newest run of that
           name: its session id, worktree, branch, effort, mode and review grant come from the run dir, every check and
           flag of `spawn` runs again from the committed policy, plus `--resume <id>` and a resume prompt, and it prints
           `RESUMED`; it refuses a live session of the name, no transcript, a changed brief snapshot, a worktree off the
@@ -201,19 +189,18 @@ areas:
           worktree's `AGENTS.md`, the skills through the shared root and the brief. The skill's transport table names
           these tools, is dated, and says to re-check the host's tool list. On every host a dispatch first writes the
           brief file `<checkout>/.router/briefs/<name>.md` and reads it back; on DSH the prompt is that same text, so a
-          restart still finds what was dispatched. A Claude Code worker cannot post (its sandbox does not reach the
-          inbox, DEC-46) and reports by `SendMessage`. E-ROUTERMERGE adds `merge`, `sync` and `push`, their checks and refusals in UC-ROUTE-9. E-WHOST (DEC-91): a Claude Code worker mode's recipe names its profile (`spawn ... --profile <id>`, UC-ROUTE-13); a review's finder and review session name theirs too, and the router picks (opengo's DeepSeek is Keel's current pick for the verdict, E-RUNFIX.W7).
+          restart still finds what was dispatched. A Claude Code worker cannot post (the file guard and the inbox script
+          keep it out of the router's folder, DEC-104) and reports by `SendMessage`. E-ROUTERMERGE adds `merge`, `sync` and `push`, their checks and refusals in UC-ROUTE-9. E-WHOST (DEC-91): a Claude Code worker mode's recipe names its profile (`spawn ... --profile <id>`, UC-ROUTE-13); a review's finder and review session name theirs too, and the router picks (opengo's DeepSeek is Keel's current pick for the verdict, E-RUNFIX.W7).
         failure: >-
           A worker started in the router's checkout or main, without its persona, with the user's settings, an MCP
-          server, an inherited `GIT_*` or outside the sandbox; a stopped worker revived without every launch flag,
+          server or an inherited `GIT_*`; a stopped worker revived without every launch flag,
           or from a changed brief, another branch or a policy that no longer admits it; a brief copy outliving its
           session; the author writing its own `cr` note; a worktree removed dirty, unmerged or with a session in it; two
           live runs of one name; a report read from a previous run; a worker refused its own gate commands; a worker
           allowed `keel mr`; any mode other than `plan`/`acceptEdits`/`auto` (`bypassPermissions`, `dontAsk`, `default`,
           a missing value, an unknown option), committed or asked for, reaching the worker's `claude`; a worker started
           with no option in a mode other than the committed policy's, or with one in a mode wider than it; a worker
-          whose file tools may edit outside its worktree, its `.git` or its settings files, or read `~/.ssh`; a worker
-          whose shell may write `~/.cargo/env`, `config` or `bin`; any git call, the fsmonitor hook's above all, in a
+          whose file tools may edit outside its worktree, its `.git` or its settings files, or read `~/.ssh`; any git call, the fsmonitor hook's above all, in a
           worktree whose `.git` link a worker changed; an uncommitted config edit changing the mode; the grant reaching
           the router; a worker that hangs alive, or goes idle without reporting, going unnoticed past a watchdog tick; a
           busy worker read as stuck before 15 quiet minutes; a watchdog report too large to reach its model whole; a
@@ -232,8 +219,7 @@ areas:
           `worktree list` and `branch --list <names>` - gh with named query flags only, ps, the launcher's shapes: spawn,
           stop, `prune`, `resume <name>`, `status [<name>]`, `worktree add|remove <epic/E or wu/E/slug>` (since E-WTCLEAN, `stop <name>` and `worktree remove <branch>` may
           end in `--override <8 hex> <one to six known check ids>`, nothing else) and `watchdog
-          start|stop <router-name>`, since E-SANDTRIM.W2 `request <name> [<n>]`, `approve <name> <n> <64 lowercase
-          hex> [--minutes <1-3 digits>]` and `revoke <name> [<n>]` (the launcher checks the rest), the five
+          start|stop <router-name>`, the five
           `router-watch.sh` kinds, the owner sender's three plain shapes (`scripts/notify-owner.py
           --send|--dry-run|--check`), the inbox's `init|status|watch <seconds>|consume <id>`, never `post`
           (DEC-58), and the update log's plain shapes (UC-ROUTE-8: `keel router app start <router-name>`,
@@ -375,54 +361,25 @@ areas:
           behind; `--no-verify` or a fast-forward; a force push, a tag push, a work-unit branch push, a deletion or a
           push to another remote; a credential printed; a peer message taken as approval.
       - id: UC-ROUTE-10
-        title: "a worker that meets a sandbox refusal asks the router, which judges it or asks the owner"
+        title: "a worker that meets a refusal reports the command and why; the owner or the router runs it"
         trigger: >-
-          A worker's command is refused by its sandbox, a deny rule or the reviewer ("Operation not permitted",
+          A worker's command is refused by the file guard, a deny rule or the reviewer ("Operation not permitted",
           a permission denial).
         expected: >-
           The worker never routes around it: it stops and judges it (the launcher's start and resume prompts and the
           brief skeleton's hard rules say how). A right refusal - the command needs the owner's keys, keychain,
           tokens or identity, real app data, a push, or a host the task does not name - and it reports the exact
-          command for the owner to run, as before. A wrong one - its own work in its own worktree, blocked for a
-          technical reason - and it writes the exact command to `requests/<n>.cmd` and asks the router in one line
-          (E-SANDTRIM; a standing need is a drafted exception entry - id, command, dir, worktrees, box, why, risk -
-          for the owner to approve). On the router's approval the worker writes `<n>` to `requests/go` and types
-          the one line the start prompt printed, alone, from its worktree, nothing before or after it: a cd,
-          redirect or log belongs inside the request file, since Claude Code matches the exact string in the allow
-          rule and the sandbox exclusion. In doubt, it is a right refusal. The router judges a refused command (DEC-88 as
-          amended, keel-router Permissions): it reads it with `request <name> <n>`, approves it with `approve <name>
-          <n> <sha256> [--net]` when it does the worker's brief inside its own worktree and touches no hard line
-          (a command that needs the internet puts `# net: <why>` on its request's first line, the ask; --net is
-          refused without it, and the signed box line reads `approved` or `approved-net`), refuses it
-          with a one-line reason when it is outside the brief, and revokes a code once its reason is gone; it relays
-          to the owner, unchanged with the worker's judgment, only what the never list names, what it cannot judge,
-          a command for the owner to run and a drafted entry. On the owner's yes a worker writes the entry in `.keel/worker-exceptions.toml` in a work unit
-          and his `keel mr commit` approves it; it takes effect once it reaches main, and the router then stops and
-          resumes a waiting worker, whose resume grants it. The granted call `scripts/router-except.sh <id>` runs
-          only from that worker's registered, linked worktree with the id among its run's grants and the
-          session's token matching the run's, its pinned files equal to the list's HEAD, in a fixed environment, inside
-          the entry's box, and logs one line to the run's `exceptions.log` (DEC-88). A call made inside Claude's
-          sandbox (`SANDBOX_RUNTIME=1`) is refused at once, before any key read, with the plain line "this call ran
-          inside Claude's sandbox: type the line exactly, alone"; a key whose read the sandbox denies says it cannot
-          be read, not that it is missing. Tests:
-          `tests/suite/router/exceptions.rs`, `rule_text.rs`
-          `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them`,
-          `the_approved_net_box_adds_outbound_and_keeps_the_port_denies` and
-          `the_network_grant_is_stated_where_the_router_reads_it`,
-          `tests/suite/router/approvals.rs`
-          `a_call_inside_claude_sandbox_refuses_before_any_key_read`,
-          `the_router_judges_a_refused_command_and_relays_only_what_it_may_not_approve`,
-          `approve_with_net_signs_the_network_box_and_the_wrapper_runs_in_the_network_profile`,
-          `approve_refuses_net_without_the_marker_and_a_repeated_or_unknown_flag`,
-          `a_changed_network_box_in_the_meta_fails_its_mac`,
-          `an_expired_or_revoked_net_code_grants_nothing` and
-          `approve_without_net_on_a_marked_request_approves_and_names_it`.
+          command and why to the router. The router runs it where its own guard admits it, or relays it to the owner,
+          unchanged with the worker's judgment, for him to run. A wrong one - its own work in its own worktree,
+          blocked for a technical reason - is reported the same way. E-SANDBOXCLEAN.W2 removed the request file, the
+          approval code and the exception list: there is nothing to approve, and `request`, `approve` and `revoke` are
+          not launcher modes. In doubt, it is the owner's. Tests: `rule_text.rs`
+          `the_refusal_rule_and_the_relay_rule_are_stated_where_workers_and_the_router_read_them` and
+          `the_blocked_command_is_reported_and_the_request_machinery_is_gone`.
         failure: >-
-          The router approving what the never list names or what is outside the worker's brief, or writing an
-          exception entry itself; a worker running the command another way; an entry live
-          from a branch or before the owner's commit; the wrapper running for a reviewer, another worktree or an
-          ungranted id; a worker-edited script, manifest or pnpm config run as the listed command; a
-          credential read or sent from the box; a refusal judged wrong that needed the owner's identity.
+          The router approving what the deny list names or what is outside the worker's brief; a worker running the
+          command another way; an exception or approval entry left in a rule or doc; a credential read or sent from a
+          command it ran; a refusal judged wrong that needed the owner's identity.
       - id: UC-ROUTE-11
         title: "a router started by the app works for the app only and marks each action's level"
         trigger: >-
@@ -523,8 +480,8 @@ areas:
           `keel router worker spawn` checks a plain model word, the role (`--review` is the review role; `--role finder` the
           finder role, E-REVMODEL, DEC-92) and Claude Code's five levels; the profile's lists guide and give the
           defaults, never a gate (E-RUNFIX.W7). A review's finder runs on `opencode-go/hy4-flash`, never a builder's
-          model (DEC-92 as amended by E-RUNFIX.W8). It writes the whole settings file with the launcher's guarded settings over it (its sandbox
-          replacing the file's whole, its file guard beside the file's `PreToolUse` hooks, its env keys over the file's,
+          model (DEC-92 as amended by E-RUNFIX.W8). It writes the whole settings file with the launcher's guarded settings over it
+          (the off switch replacing the file's whole sandbox, its file guard beside the file's `PreToolUse` hooks, its env keys over the file's,
           the file's `model`, `permissions.defaultMode`, the switches `disableAllHooks`, `allowManagedHooksOnly` and
           `allowManagedPermissionRulesOnly` (the first two would silence the file guard, the last its rules),
           `ANTHROPIC_MODEL` and `CLAUDE_CODE_EFFORT_LEVEL` removed; every key that reaches the merged file checked
@@ -540,7 +497,7 @@ areas:
           profile from the list as committed now and on the file as it reads then. DSH routers keep `worker_spawn`. Tests:
           `tests/suite/router/profiles.rs`, `tests/suite/router/resume.rs`, `tests/suite/router/guard.rs`,
           `tests/suite/whost_e2e.rs`; the owner's live check runs a real OpenCode Go worker. A finder gets no edit tool,
-          no `git add` or `commit`, no `cr` note and no exception; `--review --candidates <finder>` copies that finder's
+          no `git add` or `commit`, no `cr` note; `--review --candidates <finder>` copies that finder's
           `candidates.json` read-only beside the review's brief with `finder.txt`, records its sha256, prints
           `candidates=<n>`, and refuses a finder of another worktree, branch or role, a malformed list and a moved
           `HEAD`; a finder or review session's subagents are pinned to its model and level
@@ -550,7 +507,7 @@ areas:
           A worker started on an unlisted profile, an unsafe settings file or a malformed model or effort; a settings file that is a
           symlink, not the user's, readable by others or of a shape Claude Code's settings schema does not take (a
           wrongly typed key, `false` for an object, a non-string `env` value - Claude Code would drop the merged file
-          whole, its sandbox and file guard with it) used; a guarded value taken from the file (its sandbox, model,
+          whole, its off switch and file guard with it) used; a guarded value taken from the file (its model,
           permission mode, or the launcher's env keys) winning; a file key dropped that the launcher does not guard (a
           window key, a hook, a plugin); a secret from the file on claude's command line; the worker able to read the
           file, its merged copy or the key helper's folder; a spawn with no profile that differs from before; a resume

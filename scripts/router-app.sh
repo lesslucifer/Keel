@@ -59,7 +59,7 @@
 # The router runs in the main checkout, so the guard's Write path <cwd>/.router/app/items/<code>.json
 # (and notes/<code>.json) is the folder this script reads (it finds the main checkout from git, from any
 # worktree). The settings' allow lines for these verbs apply to every session; a worker cannot use them,
-# because its sandbox does not let it write the main checkout's .router/app.
+# because its file guard denies a command that names the main checkout's .router/ (DEC-104).
 #
 # Each change is one numbered JSON line, keys in the contract's order: run, n, at, op, then key
 # (set, del) or id (item, item-del, item-note, note, item-worker; the item's code), then value (set,
@@ -134,7 +134,10 @@ not_from_worker() {
   [ -n "$nw_t" ] || die "refused: $nw_why, and the router folder it would write cannot be found"
   nw_rest=
   nw_a=$nw_t
-  while [ ! -d "$nw_a" ] && [ "$nw_a" != / ] && [ "$nw_a" != . ]; do nw_rest=/${nw_a##*/}$nw_rest nw_a=$(dirname "$nw_a"); done
+  while [ ! -d "$nw_a" ] && [ "$nw_a" != / ] && [ "$nw_a" != . ]; do
+    if [ -L "$nw_a" ]; then die "refused: $nw_why, and the folder $nw_t goes through $nw_a, a link that does not resolve"; fi
+    nw_rest=/${nw_a##*/}$nw_rest nw_a=$(dirname "$nw_a")
+  done
   case "$nw_rest/" in */../*) die "refused: $nw_why, and the folder $nw_t cannot be resolved (a .. past a missing part)";; esac
   nw_r=$(cd -P "$nw_a" 2>/dev/null && pwd -P) || die "refused: $nw_why, and the folder $nw_t cannot be resolved"
   nw_r=${nw_r%/}$nw_rest

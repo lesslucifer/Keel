@@ -124,10 +124,10 @@ function serve(dir: string): Promise<{ port: number; close: () => Promise<void> 
   });
 }
 
-/** Electron's window on the run's server (window.cjs); --no-sandbox inside Keel's box, as e2e/launch.ts. */
+/** Electron's window on the run's server (window.cjs). */
 async function launch(): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
-    args: [...(process.env.KEEL_BOXED === '1' ? ['--no-sandbox'] : []), WINDOW_MAIN],
+    args: [WINDOW_MAIN],
     cwd: APP_ROOT,
   });
   const page = await app.firstWindow();

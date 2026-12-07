@@ -4,7 +4,7 @@
 # repo in it, and `keel init` in it. It exists because the auto reviewer judged that harmless
 # shape risky (36 classifier denials, the "scratch repo" class); the helper is on the worker's
 # grant, so the reviewer no longer judges it. It is not a sandbox: it only ever works under
-# $TMPDIR, which the sandbox already lets a worker write, and it never touches the worktree.
+# $TMPDIR, a temp place a worker writes freely, and it never touches the worktree.
 #   router-scratch.sh new          make one fresh dir (mktemp -d), initialise a git repo in it,
 #                                  and print its path
 #   router-scratch.sh init <dir>   run `keel init` in a dir `new` made, and nowhere else
