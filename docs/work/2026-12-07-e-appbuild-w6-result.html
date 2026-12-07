@@ -9,14 +9,14 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>E-APPBUILD.W6 · Kết quả: cửa sổ chi tiết</h1>
-      <p>Bấm một ô hay một thẻ là mục đó mở ra giữa màn hình, đầy đủ và bấm được ngay trong đó. Code xong và xanh; còn lượt anh xem và commit luật.</p>
+      <p>Bấm một ô hay một thẻ là mục đó mở ra giữa màn hình, đầy đủ và bấm được ngay trong đó. Code xong và xanh; còn lượt anh xem.</p>
       <div class="meta">Sẵn sàng v1 · 2026-12-07 · Keel · T3 kết quả work unit · tệp dữ liệu nằm cạnh</div>
     </div>
   </header>
   <main>
 
 <h2 id="happened">Chuyện gì đã xảy ra</h2>
-<p data-c="happened">Bấm một ô, một thẻ alert có nêu mục, một tên ở Related items, hay alert của macOS: mục đó mở giữa màn hình trên nền tối. Bên trong: dòng nhận dạng (loại, trạng thái, badge, Waits on you, Gone), Actions, Links, What it is, Who works on it, và History với Related items gấp lại. Escape, Close hay bấm ra ngoài đều đóng, focus về chỗ đã mở; Tab kẹp trong khung. Mỗi action là một nút kèm chữ cẩn thận; bấm chạy ngay nếu không phải gõ hay đọc trước, không thì mở đúng bước: Commit message, Review first, các bước waiver, hay câu trả lời. Nút đang chạy quay kèm thời gian, xong hiện câu kết thúc. Mục rời store thành Gone. Browser mode có mười một view.</p>
+<p data-c="happened">Bấm một ô, một thẻ alert có nêu mục, một tên ở Related items, hay alert của macOS: mục đó mở giữa màn hình trên nền tối. Bên trong: dòng nhận dạng (loại, trạng thái, badge, Waits on you, Gone), Actions, Links, What it is, Who works on it, và History với Related items gấp lại. Escape, Close hay bấm ra ngoài đều đóng, focus về chỗ đã mở; Tab kẹp trong khung. Mỗi action là một nút kèm chữ cẩn thận; bấm chạy ngay nếu không phải gõ hay đọc trước, không thì mở đúng bước: Commit message, Review first, các bước waiver, hay câu trả lời. Nút đang chạy quay kèm thời gian, xong hiện câu kết thúc. Mục rời store thành Gone. Browser mode có mười một view. W7 gộp vào: khung terminal dưới nấp khi cửa sổ mở, hiện lại khi Escape hay Close.</p>
 
 <h2 id="checks">Biết là xong khi</h2>
 <table data-c="checks">
@@ -28,6 +28,7 @@
     <tr><td>Review không PASS: review, gate, Code changes, các ô waiver, Sign off…</td><td>Đạt.</td></tr>
     <tr><td>Commit… mở đúng ô message; Gone khi mục rời store; thẻ alert mở mục nó nêu</td><td>Đạt.</td></tr>
     <tr><td>Build mismatch: mở, đóng, mọi nút tắt</td><td>Đạt.</td></tr>
+    <tr><td>Cửa sổ mở che khung terminal; Escape và Close hiện lại</td><td>Đạt: test tích hợp.</td></tr>
     <tr><td>typecheck, lint, test, design --since xanh</td><td>Đạt, xem cổng.</td></tr>
     <tr><td>Anh thử mọi trạng thái trong browser mode</td><td>Chưa: chờ anh.</td></tr>
   </tbody>
@@ -47,13 +48,14 @@
   <li>Tiêu đề bỏ vòng focus: ảnh cho thấy nó vẽ tiêu đề thành ô nhập.</li>
   <li>e2e Electron đã viết, chưa chạy ở đây: Chromium chạy trong hộp của Keel.</li>
   <li>Một lượt trong hai mươi mốt lượt test đỏ một test rồi không lặp; flake đã biết đã sửa.</li>
+  <li>Gộp epic (W7) vào nhánh, giữ cả hai WU; prop covered của TerminalTabs nối vào cửa sổ, có test.</li>
 </ul>
 
 <h2 id="left">Còn lại</h2>
 <ul data-c="left">
-  <li>Anh ký commit luật (app-rules.html); sau đó worker ghi note distill, test, doc, preflight và verify-dod trên tip cuối.</li>
+  <li>Worker ghi note distill, test, doc, preflight và verify-dod trên tip cuối.</li>
   <li>Lượt anh xem browser mode: mười một view popup-…, ngày và đêm.</li>
-  <li>W7: khung chạy nấp sau cửa sổ đang mở. W8: e2e thật cho sign, waiver, merge, push, commit và bấm alert.</li>
+  <li>Đã gộp epic vào nhánh: W7 và W6 cùng đứng trên Board; khung terminal nấp sau cửa sổ mở. W8: e2e thật cho sign, waiver, merge, push, commit và bấm alert.</li>
 </ul>
 
 <p>Cho agent: xem tệp dữ liệu.</p>

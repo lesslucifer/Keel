@@ -197,3 +197,36 @@ test('every request the Board sends is one of the contract\'s, with its slots on
   expect(stub.names()).toContain('terminal.get');
   expect(stub.names()).not.toContain('run.dock');
 });
+
+test('E-APPBUILD.W6: an open popup covers the pane: its dock has no rectangle, and Escape or Close gives the room back', async () => {
+  const view: View = { ...VIEWS.graph, focus: { wu: null, seq: 0 } };
+  const stub = makeStub({
+    'state.get': () => ok(sampleState()),
+    'waiting.get': () => ok(view),
+    'router.status': () => ok({ state: 'not-running', outside: [] }),
+    'run.get': () => ok({ runs: [RUN] }),
+    'terminal.get': () => ok({ terminals: [SHELL] } as Terminals),
+    'terminal.dock': () => ok({ done: true }),
+    'terminal.focus': () => ok({ done: true }),
+  });
+  mount(stub.bridge);
+  const bottom = await waitFor(() => within(pane()).getByRole('group', { name: 'Terminal tabs' }));
+  await waitFor(() => expect(within(bottom).getByRole('button', { name: 'Shell keel' })).toBeInTheDocument());
+  await waitFor(() => expect(asks(stub, 'terminal.dock').at(-1)?.args.height).toBe('271'));
+  const tile = await waitFor(() => {
+    const found = document.querySelector('[data-tile="e-graph-w2"]');
+    expect(found).not.toBeNull();
+    return found as HTMLElement;
+  });
+  fireEvent.click(within(tile).getByRole('button', { name: /^Work unit e-graph-w2/ }));
+  await waitFor(() => expect(asks(stub, 'terminal.dock').at(-1)?.args).toEqual({ tab: '601', x: '0', y: '0', width: '0', height: '0' }));
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(asks(stub, 'terminal.dock').at(-1)?.args.height).toBe('271'));
+  fireEvent.click(within(tile).getByRole('button', { name: /^Work unit e-graph-w2/ }));
+  await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
+  await waitFor(() => expect(asks(stub, 'terminal.dock').at(-1)?.args.height).toBe('0'));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(asks(stub, 'terminal.dock').at(-1)?.args.height).toBe('271'));
+});

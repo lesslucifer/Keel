@@ -458,7 +458,7 @@ export function Board({ app, windowBuild = WINDOW_BUILD }: BoardProps) {
             onPin={pinTerminal}
             height={bounds.bottom.size}
             onStage={sendStage}
-            covered={false}
+            covered={open !== null}
             drawn={drawnByApp}
             problem={terminalProblem}
             busy={newTerminalBusy}

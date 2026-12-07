@@ -23,7 +23,10 @@ outcome: >-
   ProblemLine. An item that leaves the store while open stays as Gone at a
   time. Browser mode links eleven popup views, day and night. The design and
   its three part designs are built and retired; the rule book carries the new
-  words, keys and the dim chrome colour, staged for the owner's rule commit.
+  words, keys and the dim chrome colour. W7's terminal tabs merged in on top of
+  this WU: while the popup is open the Board covers the bottom pane (the shown
+  terminal's view docks no rectangle), and Escape and Close uncover it and give
+  the focus back to what opened the popup.
 deviations: >-
   (1) The plan's build order put the three parts one per commit; the action
   path, the tokens and the three parts landed as four commits with the parts
@@ -39,7 +42,11 @@ deviations: >-
   (app/e2e/frame.e2e.spec.ts); it was not run here, as Chromium runs in Keel's
   box, not the sandbox. (6) One window test run out of twenty-one failed one
   test transiently and was not reproduced; the one known flake (History (3)
-  read before history.item answered) was fixed at 054ee776.
+  read before history.item answered) was fixed at 054ee776. (7) W7 landed on the
+  epic before this WU: the epic was merged in (86789f45), Board.tsx and the
+  shared fixtures, index and rules page resolved by keeping both WUs, and
+  TerminalTabs' covered prop, built false by W7, is now wired to the open
+  popup and tested.
 evidence: >-
   Commits on wu/E-APPBUILD/w6-popup after the plan tip 8c25b743: 132396f2 the
   module table names the popup's parts; cdd8e911 the action path (acts.ts,
@@ -51,18 +58,20 @@ evidence: >-
   frame e2e; f9226295 and 416336e4 the title's ring and the popup world's rows;
   3e9a683b and a9bb5938 the design's kept fields, then the archive; 4ee9a030
   the dropped design leaving; 75180fbc the parts list test; 054ee776 the flake
-  fix; 355ef961 the answered box clearing; then this pair.
+  fix; 355ef961 the answered box clearing; then this pair; 86789f45 the epic
+  merged in with both WUs kept; and the covered wiring in Board.tsx with its
+  terminal test and these two docs.
   Tests: unit/acts.test.ts, unit/detail.test.ts, integration/popup.test.tsx,
-  integration/action-row.test.tsx, integration/item-detail.test.tsx, and the
+  integration/action-row.test.tsx, integration/item-detail.test.tsx, the
+  terminal suites, and the
   changed tile, graph, notice-card, notices, parts, madeof, fixtures, looks,
   tokens, classes, scheme, guarantee and browser suites, board.test.tsx with
   its popup block. Green: pnpm typecheck; pnpm lint (design: 0 red, 0 waived,
-  0 open, 0 stale waivers, 0 design docs); pnpm test:window 658 passed in 49
+  0 open, 0 stale waivers, 0 design docs); pnpm test:window 683 passed in 52
   files; pnpm test:main 1025 + 30 passed; app/design/waivers.json is [].
   Design --since epic/E-APPBUILD: green (details.design-since). $KEEL_EXCEPT
   shots: 74 pictures, 0 skipped, 0 reds, 0 waived, 0 stale (details.shots).
-  keel check: green - lint, the app stage and, on the earlier run, 840 Rust
-  tests (details.gates).
+  keel check: green (details.gates).
 distillation: >-
   The screen design and its three built part designs retired at a9bb5938, and
   the dropped one at 4ee9a030, each decision and fork carrying a kept that
@@ -71,18 +80,17 @@ distillation: >-
   and their code (T4), in acts.ts and detail.ts (T4), and in
   docs/decisions/app-rules.html (T2): the eighteen new words, the four key rows
   for opening, acting, closing and keeping the keyboard in the popup, and dim
-  in the colours table. That page is staged for the owner's keel mr commit; the
-  --distill note, the test and doc notes and preflight follow on the tip that
-  commit makes.
+  in the colours table. That page now also carries W7's terminal rows, within
+  its word cap: the merge resolution keeps both WUs. The --distill note, the
+  test and doc notes and preflight follow on this WU's final tip.
 follow-ups: >-
-  (a) The owner's keel mr commit of docs/decisions/app-rules.html (staged), then
-  keel notes write doc --distill for the archived files, the test and doc notes,
-  keel preflight wu and keel verify-dod wu on the final tip; this WU takes them
-  once the router gives that tip. (b) The owner's browser look:
+  (a) On this WU's final tip: keel notes write doc --distill for the archived
+  files, the test and doc notes, keel preflight wu and keel verify-dod wu. The
+  rule page landed at f3c8043e and W7's on the epic. (b) The owner's browser look:
   pnpm -C app dev:browser, the views popup-epic, popup-sign, popup-failed,
   popup-waived, popup-commit, popup-line, popup-running, popup-gone,
-  popup-broken, popup-question, popup-long. (c) W7: the bottom tab's run view
-  is hidden behind an open popup (the screen design's decision). (d) W8: the
+  popup-broken, popup-question, popup-long. (c) Done: the bottom pane is covered
+  while the popup is open and uncovered by Escape or Close. (d) W8: the
   real e2e of the sign, waiver, merge, push and commit paths and the alert press
   (flow-sign.e2e.spec.ts, flow-alerts.e2e.spec.ts, appbuild.e2e.spec.ts).
 details:
