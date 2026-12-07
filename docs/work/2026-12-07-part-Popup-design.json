@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W6",
     "design-doc": "2026-12-07-board-popup-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "a big box centred over the dimmed window, holding one thing in full; Escape, Close or a press outside closes it, and the keyboard stays inside while it is open",
   "tier": {
     "tier": "T1",

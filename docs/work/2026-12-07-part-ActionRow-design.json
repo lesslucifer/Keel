@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W6",
     "design-doc": "2026-12-07-board-popup-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "an item's buttons, one per action, each with its care in words; a running one shows a spinner and its time; a press runs the action or opens the popup at its step, as its holder decides",
   "tier": {
     "tier": "T2",

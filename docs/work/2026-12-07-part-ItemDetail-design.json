@@ -5,7 +5,7 @@
     "wu": "E-APPBUILD.W6",
     "design-doc": "2026-12-07-board-popup-design.json"
   },
-  "status": "ready",
+  "status": "built",
   "summary": "one item in full inside the popup, in the owner's order: what to do, its links, what it is, who works on it, then its history and related items folded",
   "tier": {
     "tier": "T3",

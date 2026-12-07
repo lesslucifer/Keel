@@ -16,3 +16,6 @@ export { Tile } from './Tile.tsx';
 export { Graph } from './Graph.tsx';
 export { NoticeCard } from './NoticeCard.tsx';
 export { Notices } from './Notices.tsx';
+export { Popup } from './Popup.tsx';
+export { ActionRow } from './ActionRow.tsx';
+export { ItemDetail } from './ItemDetail.tsx';

@@ -8,7 +8,12 @@ import { LIVE_STATUSES } from '../../shared/live.ts';
 import type { AnswerArgs, Delivery } from '../../shared/router.ts';
 import type { TileData } from '../graph.ts';
 import type { NoticeEntry } from '../notices.ts';
-import { Button, Card, Fold, Graph, Link, NoticeCard, Notices, Pill, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox, Tile } from '../ui/index.ts';
+import type { HistoryItem, Item, LiveAction, Run } from '../../shared/contract.ts';
+import type { ActionEntry, Care } from '../acts.ts';
+import type { Detail } from '../detail.ts';
+import type { HistoryItemView, UnitView } from '../hooks.ts';
+import { HISTORY_ITEMS } from './fixtures.ts';
+import { ActionRow, Button, Card, Fold, Graph, ItemDetail, Link, NoticeCard, Notices, Pill, Popup, ProblemLine, ProjectSwitch, RootCard, RouterChip, Section, Splitter, StatusPill, TextBox, Tile } from '../ui/index.ts';
 
 export interface Specimen {
   /** The state's name, from the part's design (default, hover, ...). */
@@ -203,6 +208,134 @@ const notices = (alerts: readonly NoticeEntry[], extra: { shown?: number; readin
     off={extra.off ?? false}
   />
 );
+
+
+// ---- E-APPBUILD.W6: the popup's three parts ----
+
+const RUN_AT = '2026-12-07T09:30:00+07:00';
+const POPUP_TIP = '0f1e2d3c4b5a69788796a5b4c3d2e1f001234567';
+
+const runOf = (state: Run['state'], over: Partial<Run> = {}): Run => ({
+  project: 'p0a1b2c3d',
+  item: 'e-appbuild-w6',
+  action: 'sign',
+  branch: 'wu/E-APPBUILD/w6-popup',
+  kind: 'sign',
+  line: 'keel mr confirm wu 0f1e2d3c4b5a69788796a5b4c3d2e1f001234567 --as you',
+  folder: '/Users/you/code/keel-w6',
+  startedAt: RUN_AT,
+  endedAt: state === 'running' ? null : '2026-12-07T09:32:05+07:00',
+  state,
+  code: state === 'done' ? 0 : state === 'failed' ? 2 : null,
+  output: '',
+  cut: false,
+  note: '',
+  needsInput: false,
+  ...over,
+});
+
+const SIGN_ACT: LiveAction = { id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: 'wu/E-APPBUILD/w6-popup', tip: POPUP_TIP };
+const MERGE_ACT: LiveAction = { id: 'merge', label: 'Merge', level: 'predefined', kind: 'merge', branch: 'wu/E-APPBUILD/w6-popup', tip: POPUP_TIP };
+const COMMIT_ACT: LiveAction = { id: 'commit', label: 'Commit the rule files', level: 'predefined', kind: 'rule-commit', branch: 'wu/E-APPBUILD/w6-popup' };
+const ANSWER_ACT: LiveAction = { id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Merge E-SANDTRIM first this time?', choices: ['Yes', 'No'], typed: true };
+const COMMAND_ACT: LiveAction = { id: 'test', label: 'Run the window tests', level: 'needs-review', line: 'pnpm -C app test:window', folder: '/Users/you/code/keel-w6', why: 'It reads the app once more.', limit: 30 };
+const NORMAL_ACT: LiveAction = { id: 'check', label: 'Check', level: 'normal', line: 'pnpm -C app typecheck', folder: '/Users/you/code/keel-w6', why: 'A quick check.' };
+
+const careOf = (act: LiveAction): Care => (act.level === 'predefined' ? 'none' : act.level === 'normal' ? 'types the line' : 'asks first');
+const entryOf = (act: LiveAction, over: Partial<ActionEntry> = {}): ActionEntry => ({ id: act.id, words: act.level === 'predefined' && (act.kind === 'sign-off' || act.kind === 'merge') ? `${act.label}…` : act.label, care: careOf(act), opens: false, run: null, running: false, off: false, ...over });
+
+const UNIT_ITEM: Item = { id: 'result/E-APPBUILD.W6@0f1e2d3', kind: 'result', group: 'yours', wu: 'E-APPBUILD.W6', epic: 'E-APPBUILD', title: 'Result to sign', branch: 'wu/E-APPBUILD/w6-popup', tip: '0f1e2d3', since: null, why: 'Its review did not pass.', open: 'page', markable: false, worker: null, line: null, text: [] };
+
+const unitView = (verdict: 'FAIL' | 'WAIVED' = 'FAIL'): UnitView => ({
+  answer: {
+    found: true,
+    unit: {
+      item: UNIT_ITEM,
+      tip: POPUP_TIP,
+      base: 'b'.repeat(40),
+      target: 'epic/E-APPBUILD',
+      gate: {
+        verdict: 'red',
+        problem: null,
+        checks: [
+          { id: '1·notes', name: 'notes', verdict: 'green', failures: [], waivers: [] },
+          { id: '3·review', name: 'review', verdict: 'red', failures: [{ what: 'no sign-off on this tip', fix: 'keel mr confirm wu <tip> --as <you>' }], waivers: [] },
+        ],
+      },
+      review: { verdict, blockers: 2, importants: 1 },
+      history: [],
+      rounds: [],
+      docs: [],
+      files: 3,
+    },
+  },
+  error: '',
+});
+
+const historyView = (over: Partial<HistoryItemView> = {}): HistoryItemView => ({ item: HISTORY_ITEMS['e-x-w1'] ?? null, error: '', ...over });
+
+const DETAIL_BASE: Detail = {
+  id: 'e-appbuild-w6',
+  kind: 'Work unit',
+  name: 'W6: the detail popup',
+  status: 'to-sign',
+  badges: [{ text: 'app', tone: 'info' }],
+  waits: true,
+  gone: null,
+  description: ['One item in full over the dimmed window.', 'Every button says how careful the app is.'],
+  dependsOn: [{ name: 'W5: the notices', outside: false }],
+  epic: 'E-APPBUILD: the app is rebuilt from parts',
+  workers: [{ name: 'e-appbuild-w6', word: 'Busy' }],
+  links: ['Result', 'Code changes'],
+  actions: [entryOf(MERGE_ACT)],
+  steps: [],
+  problem: null,
+  item: null,
+  catchingUp: false,
+};
+const detailOfSpec = (over: Partial<Detail> = {}): Detail => ({ ...DETAIL_BASE, ...over });
+
+const stepOf = (act: LiveAction, over: Partial<Detail['steps'][number]> = {}): Detail['steps'][number] => ({ act, entry: entryOf(act), unit: null, raised: null, ...over });
+
+const WAIVER_STEPS: Detail = detailOfSpec({
+  actions: [entryOf(MERGE_ACT)],
+  steps: [stepOf(SIGN_ACT, { unit: UNIT_ITEM.id }), stepOf(COMMIT_ACT), stepOf(COMMAND_ACT, { raised: 'it runs the app’s tests' })],
+  problem: 'The gate is red: 1 of 2 checks.',
+});
+
+const itemDetailProps = (detail: Detail, over: Partial<Parameters<typeof ItemDetail>[0]> = {}): Parameters<typeof ItemDetail>[0] => ({
+  detail,
+  history: historyView(),
+  unit: unitView(),
+  delivery: null,
+  note: '',
+  at: null,
+  now: new Date('2026-12-07T09:32:05+07:00'),
+  onAct: noop,
+  onOpenLink: noop,
+  onOpenItem: noop,
+  off: false,
+  ...over,
+});
+
+const itemDetail = (detail: Detail, over: Partial<Parameters<typeof ItemDetail>[0]> = {}) => {
+  const p = itemDetailProps(detail, over);
+  return <ItemDetail detail={p.detail} history={p.history} unit={p.unit} delivery={p.delivery} note={p.note} at={p.at} now={p.now} onAct={p.onAct} onOpenLink={p.onOpenLink} onOpenItem={p.onOpenItem} off={p.off} />;
+};
+
+const popup = (over: { title?: string; body?: ReactNode } = {}) => (
+  <Popup title={over.title ?? 'Work unit · W6: the detail popup'} onClose={noop}>
+    {over.body ?? <p className="m-0 break-words text-ui-sm text-ink">One item in full, over the dimmed Board.</p>}
+  </Popup>
+);
+
+const actionRow = (actions: readonly ActionEntry[], over: { lead?: boolean; off?: boolean } = {}) => <ActionRow actions={actions} now={new Date('2026-12-07T09:32:05+07:00')} lead={over.lead} onPress={noop} off={over.off} />;
+
+const ACTIONS_MANY: ActionEntry[] = [
+  entryOf(SIGN_ACT, { words: 'Sign off…' }),
+  entryOf(COMMAND_ACT, { words: 'Run the window tests…', care: 'asks first', opens: true }),
+  entryOf(NORMAL_ACT, { words: 'Check', care: 'types the line', opens: true }),
+];
 
 export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.freeze({
   Pill: [
@@ -447,5 +580,57 @@ export const SPECIMENS: Readonly<Record<string, readonly Specimen[]>> = Object.f
     { state: 'reading', draw: () => notices([], { reading: true }), span: 4 },
     { state: 'link refused', draw: () => notices(noticeList(3), { note: 'Not done: fake: the browser mode opens no link.' }), span: 4 },
     { state: 'long value wraps', draw: () => notices([...noticeList(1).map((a) => ({ ...a, headline: LONG, lines: [LONG], links: [LONG] })), ...noticeList(1).map((a) => ({ ...a, headline: LONG }))]), span: 4 },
+  ],
+
+  Popup: [
+    { state: 'open', draw: () => popup(), span: 4 },
+    { state: 'closed', draw: () => <p className="m-0 break-words text-legal text-ink-secondary">Closed: it draws nothing; the Board renders it only while an item is open.</p>, span: 4 },
+    { state: 'Escape closes', draw: () => popup({ body: <p className="m-0 break-words text-ui-sm text-ink">Escape anywhere in the box closes it and the focus returns to the tile.</p> }), span: 4 },
+    { state: 'press outside closes', draw: () => popup({ body: <p className="m-0 break-words text-ui-sm text-ink">A press that starts and ends on the dim layer closes it; one in the box does not.</p> }), span: 4 },
+    { state: 'focus kept inside', draw: () => popup({ body: <p className="m-0 break-words text-ui-sm text-ink">Tab past the last control comes back to the first; Shift-Tab before the first goes to the last.</p> }), span: 4 },
+    { state: 'focus returned', draw: () => popup({ body: <p className="m-0 break-words text-ui-sm text-ink">After a close, the tile or card that opened it has the focus again.</p> }), span: 4 },
+    { state: 'long value scrolls', draw: () => popup({ title: LONG, body: <p className="m-0 break-words text-ui-sm text-ink">{`${LONG}. ${LONG}. ${LONG}.`}</p> }), span: 4 },
+  ],
+  ActionRow: [
+    {
+      state: 'ended',
+      draw: () =>
+        actionRow(
+          [
+            entryOf(SIGN_ACT, { words: 'Sign off…', run: runOf('done') }),
+            entryOf(COMMAND_ACT, { words: 'Run the window tests…', care: 'asks first', opens: true, run: runOf('failed', { action: 'test', kind: 'line' }) }),
+          ],
+          { lead: true },
+        ),
+      span: 4,
+    },
+    { state: 'no action', draw: () => <p className="m-0 break-words text-legal text-ink-secondary">No action: it draws nothing; its holder says No actions where it lists the item.</p>, span: 4 },
+    { state: 'one action', draw: () => actionRow([entryOf(SIGN_ACT, { words: 'Sign off…' })]), span: 4 },
+    { state: 'many actions', draw: () => actionRow(ACTIONS_MANY), span: 4 },
+    { state: 'care: none', draw: () => actionRow([entryOf(MERGE_ACT, { words: 'Merge…', care: 'none' })]), span: 4 },
+    { state: 'care: types the line', draw: () => actionRow([entryOf(NORMAL_ACT, { care: 'types the line' })]), span: 4 },
+    { state: 'care: asks first', draw: () => actionRow([entryOf(COMMAND_ACT, { care: 'asks first' })]), span: 4 },
+    { state: 'opens the popup', draw: () => actionRow([entryOf(COMMIT_ACT, { words: 'Commit the rule files…', opens: true })]), span: 4 },
+    { state: 'lead', draw: () => actionRow(ACTIONS_MANY, { lead: true }), span: 4 },
+    { state: 'running', draw: () => actionRow([entryOf(SIGN_ACT, { words: 'Sign off…', running: true, run: runOf('running') })]), span: 4 },
+    { state: 'off', draw: () => actionRow(ACTIONS_MANY, { off: true }), span: 4 },
+    { state: 'long value wraps', draw: () => actionRow([entryOf(COMMAND_ACT, { words: `${LONG}…`, care: 'asks first' })]), span: 4 },
+  ],
+  ItemDetail: [
+    { state: 'waiver steps', draw: () => itemDetail(WAIVER_STEPS), span: 4 },
+    { state: 'epic', draw: () => itemDetail(detailOfSpec({ kind: 'Epic', name: 'E-APPBUILD: the app is rebuilt from parts', status: 'building', epic: null, dependsOn: [], actions: [entryOf(NORMAL_ACT, { opens: true })] })), span: 4 },
+    { state: 'work unit', draw: () => itemDetail(detailOfSpec()), span: 4 },
+    { state: 'step', draw: () => itemDetail(detailOfSpec({ kind: 'Step', name: 'S1: the last nit', status: 'building', epic: null, dependsOn: [] })), span: 4 },
+    { state: 'alert', draw: () => itemDetail(detailOfSpec({ kind: 'Question', name: 'Merge E-SANDTRIM first?', status: 'waiting', epic: null, dependsOn: [], actions: [], steps: [stepOf(ANSWER_ACT)] })), span: 4 },
+    { state: 'gone item', draw: () => itemDetail(detailOfSpec({ gone: 'Gone at 10:40', actions: [], steps: [], status: 'merged' })), span: 4 },
+    { state: 'with worker', draw: () => itemDetail(detailOfSpec({ workers: [{ name: 'e-appbuild-w6', word: 'Busy' }, { name: 'e-appbuild-w6-fix', word: 'Stuck? quiet 18m' }] })), span: 4 },
+    { state: 'no worker', draw: () => itemDetail(detailOfSpec({ workers: [] })), span: 4 },
+    { state: 'with a problem', draw: () => itemDetail(detailOfSpec({ kind: 'Item', name: 'e-broken', status: null, problem: 'An item could not be read: e-broken: its name is missing', actions: [], steps: [] })), span: 4 },
+    { state: 'running', draw: () => itemDetail(detailOfSpec({ steps: [stepOf(SIGN_ACT, { unit: UNIT_ITEM.id, entry: entryOf(SIGN_ACT, { running: true, run: runOf('running') }) })] })), span: 4 },
+    { state: 'ran', draw: () => itemDetail(detailOfSpec({ steps: [stepOf(SIGN_ACT, { unit: UNIT_ITEM.id, entry: entryOf(SIGN_ACT, { run: runOf('done') }) })] })), span: 4 },
+    { state: 'history reading', draw: () => itemDetail(detailOfSpec(), { history: { item: null, error: '' } }), span: 4 },
+    { state: 'history not read', draw: () => itemDetail(detailOfSpec(), { history: { item: null, error: 'The store is locked by another app.' } }), span: 4 },
+    { state: 'off', draw: () => itemDetail(WAIVER_STEPS, { off: true }), span: 4 },
+    { state: 'long value wraps', draw: () => itemDetail(detailOfSpec({ name: LONG, description: [LONG, LONG], links: [LONG], workers: [{ name: LONG, word: 'Busy' }], dependsOn: [{ name: LONG, outside: true }], actions: [entryOf(COMMAND_ACT, { words: `${LONG}…`, opens: true })] })), span: 4 },
   ],
 });
