@@ -1,0 +1,35 @@
+artifact: [epic-result, wu-result]
+status: ready
+id: E-WALKWU
+title: The epic walk checks only work-unit merges - result
+date: "2026-12-07"
+page: 2026-12-07-e-walkwu-result.html
+outcome: >-
+  Delivered, with two additions the owner asked for during the work. The epic walk and the epic-branch push judge
+  only merges; a plain commit is not a seam. A reference-transaction hook refuses a fast-forward, reset, branch -f
+  or update-ref that moves an epic onto its WU's commit or main onto an epic's. An owner waiver at sign-off takes
+  one run and --accept-waiver needs no code. router-app.sh no longer stats /dev/fd/3.
+wu-rollup:
+  - "E-WALKWU.W1: delivered (walk, ref hook, one-run waiver, router-app fix)."
+deviations:
+  - "Added the reference-transaction hook (owner, 2026-12-07): walking only merges let a fast-forwarded WU through, which the plan's expected list had wrongly kept red; the owner chose to stop it at the ref, for epics and main."
+  - "Added the one-run waiver, CLI only (owner, 2026-12-07); the app still sends a code, which is still checked."
+  - "The e2e is close_walk.rs through the real hooks and a bare remote, not seed3_e2e.rs."
+  - "The ref hook refuses only on keel's exit 3, so an older keel (the app's, until it is rebuilt) lets every move through."
+evidence:
+  tests: >-
+    cargo test: 249 unit, 841 suite, all green; clippy clean. router_items sweep 20 of 20 green (before: 7 of 10
+    on main). New or rewritten: close_walk a_plain_commit_with_no_notes_passes_the_push_and_the_walk,
+    a_fast_forward_reset_or_branch_force_onto_an_epic_or_main_is_refused_at_the_ref,
+    the_ref_hook_lets_a_move_through_when_no_keel_answers, an_epic_branch_pushed_mid_close_lands_and_the_merge_judges_the_epic;
+    walk_hooks epic_walk_catches_a_wu_merged_past_its_gate_unless_waived; the waiver tests one-step; unit tests
+    gate epic_seam, notes ff_sources, mr accept_code.
+  commits: [db32611c, 76f2c88d]
+  docs: [docs/use-cases/workflow.yaml, docs/use-cases/app.yaml, docs/decisions/workflow-gates.html, docs/decisions/review-docs.html, docs/architecture.html, skills/keel-workflow/SKILL.md]
+distillation: >-
+  UC-GATE-3, UC-MR-1 and UC-REV-2 in docs/use-cases/workflow.yaml; DEC-18 in docs/decisions/workflow-gates.html;
+  the waiver decision in docs/decisions/review-docs.html; the hook table in docs/architecture.html; check 7, the
+  hooks table and the waiver text in the keel-workflow skill.
+follow-ups:
+  - "The app's waiver screen: one step, no code to type - a new epic, backlog row to add at epic close."
+  - "Every existing clone runs keel hooks install once to get the reference-transaction hook - said in the epic result; the app's Add a project already runs it."
