@@ -313,7 +313,7 @@
     "off"
    ],
    "design-doc": "docs/work/2026-12-06-part-Graph-design.json",
-   "note": "Đồ thị của mục gốc đang chọn: một Tile mỗi mục, xếp theo cột (gốc bên trái, mỗi mục sau cha và sau mọi mục nó phụ thuộc), nét liền tới con, nét đứt từ phụ thuộc; kéo bằng chuột và phím mũi tên, vị trí giữ theo mã mục đến khi đóng cửa sổ. W4 chốt: tier T3 theo part design; bố cục là hàm thuần trong app/src/window/graph.ts; ô đặt bằng svg foreignObject (thuộc tính x, y, width) vì CSP cấm thuộc tính style."
+   "note": "Đồ thị của mục gốc đang chọn: một Tile mỗi mục, xếp theo cột (gốc bên trái, mỗi mục sau cha và sau mọi mục nó phụ thuộc), nét liền tới con, nét đứt từ phụ thuộc; kéo bằng chuột và phím mũi tên, vị trí giữ theo mã mục đến khi đóng cửa sổ. W6 chốt: mỗi ô đưa action của nó qua ActionRow ở foot, bấm là chạy hay mở popup. W4 chốt: tier T3 theo part design; bố cục là hàm thuần trong app/src/window/graph.ts; ô đặt bằng svg foreignObject (thuộc tính x, y, width) vì CSP cấm thuộc tính style."
   },
   {
    "name": "Tile",
@@ -343,7 +343,7 @@
     "long value wraps"
    ],
    "design-doc": "docs/work/2026-12-06-part-Tile-design.json",
-   "note": "Ô của một mục trong đồ thị: hiện mọi thứ mục có, không cắt (A41): loại, trạng thái, badge, Waits on you, tên, toàn bộ mô tả, Depends on bằng tên, worker, Checks –, link và action bằng chữ kèm mức cẩn trọng. W4 chốt: không vẽ mã cạnh loại (lời anh, W3); link nằm ở foot của Card; action là chữ, nút chạy được đến ở W6; dữ kiện chưa có thì gạch ngang (Checks –)."
+   "note": "Ô của một mục trong đồ thị: hiện mọi thứ mục có, không cắt (A41): loại, trạng thái, badge, Waits on you, tên, toàn bộ mô tả, Depends on bằng tên, worker, Checks –, link và action qua ActionRow kèm mức cẩn trọng. W6 chốt: action là nút thật ở foot; bấm một nút chạy được thì chạy, cần gõ hay cần đọc trước thì mở popup ở bước đó. W4 chốt: không vẽ mã cạnh loại (lời anh, W3); link nằm ở foot của Card; dữ kiện chưa có thì gạch ngang (Checks –)."
   },
   {
    "name": "ActionRow",
@@ -359,14 +359,19 @@
    "states": [
     "no action",
     "one action",
-    "many actions (more)",
+    "many actions",
     "care: none",
     "care: types the line",
     "care: asks first",
-    "busy"
+    "opens the popup",
+    "lead",
+    "running",
+    "ended",
+    "off",
+    "long value wraps"
    ],
-   "design-doc": "docs/work/<date>-part-ActionRow-design.json",
-   "note": "Hàng nút của một mục, mức cẩn trọng theo sàn của app. W4 chốt (câu 2 của kế hoạch W4): chuyển sang W6; ô ở W4 ghi action bằng chữ kèm mức cẩn trọng, nút chạy được đặt cả trên ô và trong popup bằng một đường hành động dựng một lần ở W6."
+   "design-doc": "docs/work/2026-12-07-part-ActionRow-design.json",
+   "note": "Hàng nút của một mục, mức cẩn trọng theo sàn của app. W6 chốt: một nút mỗi action, chữ kèm … khi có gì trước khi chạy (hộp xác nhận của Keel, hay bước trong popup); bấm trên ô hay thẻ thì chạy hay mở popup theo acts.ts; không có nút More, hàng tự xuống dòng. Một lần chạy hiện ngay trong nút: spinner, chữ và ' - <thời gian>' đếm từng giây; xong thì nút nghỉ và câu kết nằm sau nút (lỗi là ProblemLine)."
   },
   {
    "name": "Notices",
@@ -385,7 +390,7 @@
     "long value wraps"
    ],
    "design-doc": "docs/work/2026-12-06-part-Notices-design.json",
-   "note": "Khung phải: mọi điều router báo (alert của update log và notice của store) mới nhất trên cùng, 20 điều một lần với Show more; không ghim, không gập (Splitter của W3 thu khung), không mã cạnh loại (W3)."
+   "note": "Khung phải: mọi điều router báo (alert của update log và notice của store) mới nhất trên cùng, 20 điều một lần với Show more; không ghim, không gập (Splitter của W3 thu khung), không mã cạnh loại (W3). W6 chốt: action khác của thẻ đi qua ActionRow ở foot, bấm là chạy hay mở popup của mục."
   },
   {
    "name": "NoticeCard",
@@ -411,7 +416,7 @@
     "long value wraps"
    ],
    "design-doc": "docs/work/2026-12-06-part-NoticeCard-design.json",
-   "note": "Thẻ một alert của log hoặc một mục notice của store: loại Alert/Question đậm đầu dòng, giờ, trạng thái và badge dạng dấu gọn, New khi chưa đọc (app giữ, không báo router), Waits on you, tiêu đề và mọi dòng, rồi foot: câu hỏi trả lời ngay trên thẻ (live.act, live.copy), link, action khác bằng chữ; không nút Seen, không trạng thái Removed."
+   "note": "Thẻ một alert của log hoặc một mục notice của store: loại Alert/Question đậm đầu dòng, giờ, trạng thái và badge dạng dấu gọn, New khi chưa đọc (app giữ, không báo router), Waits on you, tiêu đề và mọi dòng, rồi foot: câu hỏi trả lời ngay trên thẻ (live.act, live.copy), link, action khác qua ActionRow ở foot; không nút Seen, không trạng thái Removed."
   },
   {
    "name": "Popup",
@@ -425,10 +430,14 @@
    "states": [
     "open",
     "closed",
-    "Esc closes"
+    "Escape closes",
+    "press outside closes",
+    "focus kept inside",
+    "focus returned",
+    "long value scrolls"
    ],
-   "design-doc": "docs/work/<date>-part-Popup-design.json",
-   "note": "Khung popup lớn giữa màn hình mờ; Esc đóng."
+   "design-doc": "docs/work/2026-12-07-part-Popup-design.json",
+   "note": "Khung popup lớn giữa màn hình mờ; Esc, Close hay bấm ra ngoài đóng, focus ở tiêu đề và Tab quay vòng bên trong; đóng thì focus về chỗ đã mở. W6 chốt: hộp cố định giữa cửa sổ, không kéo, không ghim, không portal; nền mờ là một token chrome."
   },
   {
    "name": "ItemDetail",
@@ -444,13 +453,22 @@
    "states": [
     "epic",
     "work unit",
+    "step",
+    "alert",
     "gone item",
     "with worker",
     "no worker",
-    "with problem"
+    "with a problem",
+    "waiver steps",
+    "running",
+    "ran",
+    "history reading",
+    "history not read",
+    "off",
+    "long value wraps"
    ],
-   "design-doc": "docs/work/<date>-part-ItemDetail-design.json",
-   "note": "Chi tiết một mục và các nút (Sign off, Merge, Code changes, ...)."
+   "design-doc": "docs/work/2026-12-07-part-ItemDetail-design.json",
+   "note": "Một mục trong popup, theo thứ tự của anh: dòng danh tính, Actions (nút chạy được rồi từng bước cho action cần gõ hay cần đọc trước: commit message, waiver của review không PASS, dòng lệnh, câu trả lời), Links, What it is, Who works on it, rồi History và Related items gập. W6 chốt: mục rời store vẫn mở, ghi Gone at <giờ>; history.item đọc khi mở; Attach để W7."
   },
   {
    "name": "NoticeDetail",
@@ -468,8 +486,9 @@
     "link",
     "no link"
    ],
-   "design-doc": "docs/work/<date>-part-NoticeDetail-design.json",
-   "note": "Chi tiết một thông báo. Đề xuất của W1: mockup vẽ nó riêng, nên là module riêng."
+   "design-doc": "docs/work/2026-12-07-part-NoticeDetail-design.json",
+   "note": "Chi tiết một thông báo. Đề xuất của W1: mockup vẽ nó riêng, nên là module riêng.",
+   "not-built": "Không dựng (câu 3 của kế hoạch W6 đã chốt): bấm thẻ alert thì đánh dấu đã đọc và mở popup của mục nó nêu; popup riêng cho alert chỉ lặp lại thẻ, nên part design của nó là dropped."
   },
   {
    "name": "TerminalTabs",

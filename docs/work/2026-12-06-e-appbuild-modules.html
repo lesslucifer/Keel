@@ -50,12 +50,12 @@
     <tr><td><code>Splitter</code></td><td>T1</td><td>W3</td><td>không có (thêm ở W3)</td><td>rest, hover, dragging, focused, at least, at most, vertical, horizontal</td></tr>
     <tr><td><code>Graph</code></td><td>T3</td><td>W4</td><td><code>renderMain</code></td><td>laid out, one moved, dragging, no parts, a dependency outside, long value wraps, off</td></tr>
     <tr><td><code>Tile</code></td><td>T2</td><td>W4</td><td><code>tile</code></td><td>picked, not picked, waits on you, with badges, with workers, no worker, with links, no links, with actions, no actions, depends on, with a problem, off, long value wraps</td></tr>
-    <tr><td><code>ActionRow</code></td><td>T2</td><td>W6</td><td><code>actionRow</code></td><td>no action, one action, many actions (more), care: none, care: types the line, care: asks first, busy</td></tr>
+    <tr><td><code>ActionRow</code></td><td>T2</td><td>W6</td><td><code>actionRow</code></td><td>no action, one action, many actions, care: none, care: types the line, care: asks first, opens the popup, lead, running, ended, off, long value wraps</td></tr>
     <tr><td><code>Notices</code></td><td>T3</td><td>W5</td><td><code>renderRight</code></td><td>list, empty, reading, more to show, link refused, long value wraps</td></tr>
     <tr><td><code>NoticeCard</code></td><td>T2</td><td>W5</td><td><code>noticeCard</code></td><td>alert from the log, alert from the store, question, unread, read, waits on you, sending, sent, not sent, with a problem, picked, off, long value wraps</td></tr>
-    <tr><td><code>Popup</code></td><td>T1</td><td>W6</td><td><code>popupShell</code></td><td>open, closed, Esc closes</td></tr>
-    <tr><td><code>ItemDetail</code></td><td>T3</td><td>W6</td><td><code>buildItemDetail</code></td><td>epic, work unit, gone item, with worker, no worker, with problem</td></tr>
-    <tr><td><code>NoticeDetail</code></td><td>T3</td><td>W6</td><td><code>buildNoticeDetail</code></td><td>question, notice, link, no link</td></tr>
+    <tr><td><code>Popup</code></td><td>T1</td><td>W6</td><td><code>popupShell</code></td><td>open, closed, Escape closes, press outside closes, focus kept inside, focus returned, long value scrolls</td></tr>
+    <tr><td><code>ItemDetail</code></td><td>T3</td><td>W6</td><td><code>buildItemDetail</code></td><td>epic, work unit, step, alert, gone item, with worker, no worker, with a problem, waiver steps, running, ran, history reading, history not read, off, long value wraps</td></tr>
+    <tr><td><code>NoticeDetail</code></td><td>T3</td><td>W6</td><td>không dựng (W6, câu 3: bấm thẻ mở popup của mục)</td><td>question, notice, link, no link</td></tr>
     <tr><td><code>TerminalTabs</code></td><td>T3</td><td>W7</td><td><code>renderBottom</code></td><td>tabs, add, active tab, run in progress with Stop, folded, pinned, typed line</td></tr>
   </tbody>
 </table>
@@ -67,7 +67,7 @@
   <tbody>
     <tr><td>1</td><td>Có dựng Toast (hộp nhỏ hiện sau khi bấm nút) không?</td><td><b>Không.</b> Toast của mockup chỉ nói “mockup không chạy gì”. Ở app thật, main part đã hiện hộp xác nhận dòng lệnh; kết quả hiện thành một dòng chữ trên mục.</td></tr>
     <tr><td>2</td><td>Có dựng popup Project settings (tool, thử alert, số đếm) không?</td><td><b>Không.</b> Màn Projects đã bỏ theo lời anh; chọn tool và thử alert đi theo. Chọn và thêm project vẫn ở ProjectSwitch.</td></tr>
-    <tr><td>3</td><td>Có thêm Section, StatusPill (W2) và NoticeDetail (W6) so với bản nháp kế hoạch không?</td><td><b>Có.</b> Mockup vẽ chúng riêng; gộp vào mảnh khác làm mảnh đó biết hai việc.</td></tr>
+    <tr><td>3</td><td>Có thêm Section, StatusPill (W2) và NoticeDetail (W6) so với bản nháp kế hoạch không?</td><td><b>Có với Section và StatusPill; NoticeDetail thì W6 không dựng</b> (câu 3 của kế hoạch W6: bấm thẻ alert mở popup của mục nó nêu). Mockup vẽ chúng riêng; gộp vào mảnh khác làm mảnh đó biết hai việc.</td></tr>
     <tr><td>4</td><td>Anh duyệt bảng này để W2 bắt đầu?</td><td><b>Đã duyệt tạm</b> (2026-12-06). Chốt hẳn khi từng WU có hình để xem.</td></tr>
   </tbody>
 </table>
