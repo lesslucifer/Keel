@@ -13,8 +13,10 @@ import { readParts } from '../../design/registry.js';
 import { Box } from '../design-fixtures/Box.tsx';
 import { Card } from '../design-fixtures/Card.tsx';
 import { Liar } from '../design-fixtures/Liar.tsx';
+import { ActionRow } from '../../src/window/ui/ActionRow.tsx';
 import { Button } from '../../src/window/ui/Button.tsx';
 import { Card as CardPart } from '../../src/window/ui/Card.tsx';
+import { Fold } from '../../src/window/ui/Fold.tsx';
 import { Link } from '../../src/window/ui/Link.tsx';
 import { NoticeCard } from '../../src/window/ui/NoticeCard.tsx';
 import { Pill } from '../../src/window/ui/Pill.tsx';
@@ -50,6 +52,10 @@ vi.mock('../../src/window/ui/ProblemLine.tsx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/window/ui/ProblemLine.tsx')>();
   return { ...actual, ProblemLine: vi.fn(actual.ProblemLine) };
 });
+vi.mock('../../src/window/ui/Fold.tsx', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/window/ui/Fold.tsx')>();
+  return { ...actual, Fold: vi.fn(actual.Fold) };
+});
 vi.mock('../../src/window/ui/Section.tsx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/window/ui/Section.tsx')>();
   return { ...actual, Section: vi.fn(actual.Section) };
@@ -57,6 +63,10 @@ vi.mock('../../src/window/ui/Section.tsx', async (importOriginal) => {
 vi.mock('../../src/window/ui/StatusPill.tsx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/window/ui/StatusPill.tsx')>();
   return { ...actual, StatusPill: vi.fn(actual.StatusPill) };
+});
+vi.mock('../../src/window/ui/ActionRow.tsx', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/window/ui/ActionRow.tsx')>();
+  return { ...actual, ActionRow: vi.fn(actual.ActionRow) };
 });
 vi.mock('../../src/window/ui/Button.tsx', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/window/ui/Button.tsx')>();
@@ -100,9 +110,9 @@ test('SPECIMENS names exactly the contracted parts of the real ui folder', () =>
 
 test('every real part renders each part its @madeof names, and a leaf names none', () => {
   const parts = readParts(path.join(REPO, 'app', 'src', 'window', 'ui'));
-  const spies = { Pill: vi.mocked(Pill), Link: vi.mocked(Link), Tile: vi.mocked(Tile), Button: vi.mocked(Button), Card: vi.mocked(CardPart), ProblemLine: vi.mocked(ProblemLine), Section: vi.mocked(Section), StatusPill: vi.mocked(StatusPill), TextBox: vi.mocked(TextBox), NoticeCard: vi.mocked(NoticeCard) };
+  const spies = { ActionRow: vi.mocked(ActionRow), Fold: vi.mocked(Fold), Pill: vi.mocked(Pill), Link: vi.mocked(Link), Tile: vi.mocked(Tile), Button: vi.mocked(Button), Card: vi.mocked(CardPart), ProblemLine: vi.mocked(ProblemLine), Section: vi.mocked(Section), StatusPill: vi.mocked(StatusPill), TextBox: vi.mocked(TextBox), NoticeCard: vi.mocked(NoticeCard) };
   const made = parts.entries.filter((part) => part.madeof.length > 0).map((part) => part.name);
-  expect(made.sort()).toEqual(['Fold', 'Graph', 'NoticeCard', 'Notices', 'ProjectSwitch', 'RootCard', 'RouterChip', 'StatusPill', 'TerminalTabs', 'Tile']);
+  expect(made.sort()).toEqual(['ActionRow', 'Fold', 'Graph', 'ItemDetail', 'NoticeCard', 'Notices', 'Popup', 'ProjectSwitch', 'RootCard', 'RouterChip', 'StatusPill', 'TerminalTabs', 'Tile']);
   for (const part of parts.entries) {
     vi.clearAllMocks();
     const draw = SPECIMENS[part.name];

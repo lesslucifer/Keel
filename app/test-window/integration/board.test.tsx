@@ -8,13 +8,14 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { KeelBridge } from '../../src/preload/bridge.ts';
-import type { RouterInfo, View } from '../../src/shared/contract.ts';
+import type { HistoryItem, Item, RouterInfo, Run, Unit, UnitAnswer, View } from '../../src/shared/contract.ts';
 import { workerRows } from '../../src/shared/workers.ts';
 import { rootCards } from '../../src/window/board.ts';
 import { alertsOf } from '../../src/window/notices.ts';
 import { BridgeProvider } from '../../src/window/bridge.ts';
 import { makeFakeBridge, type FakeOptions } from '../../src/window/fake/fake.ts';
-import { VIEWS, type ScenarioName } from '../../src/window/fake/fixtures.ts';
+import { POPUP_HISTORY, VIEWS, popupStore, type ScenarioName } from '../../src/window/fake/fixtures.ts';
+import { buildLive } from '../../src/shared/live.ts';
 import { useAppState } from '../../src/window/hooks.ts';
 import { Board } from '../../src/window/screens/Board.tsx';
 import { deferred, makeStub, ok, sampleState } from '../support/stub-bridge.ts';
@@ -774,4 +775,275 @@ test('a build mismatch turns every notice control off while a press still picks'
   const card = right.getByRole('button', { name: /^Alert .*n-link:/ });
   await user.click(card);
   expect(card).toHaveAttribute('aria-current', 'true');
+});
+
+
+// ---- E-APPBUILD.W6: the popup over the Board ----
+
+const dialog = () => screen.getByRole('dialog');
+const findDialog = (name: RegExp) => screen.findByRole('dialog', { name });
+
+function runOf(state: Run['state'], over: Partial<Run> = {}): Run {
+  return {
+    project: 'p0a1b2c3d',
+    item: 'e-appbuild-w4',
+    action: 'sign',
+    branch: 'wu/E-APPBUILD/w4-graph',
+    kind: 'sign',
+    line: 'keel mr confirm wu a --as you',
+    folder: '/Users/owner/code/keel',
+    startedAt: '2026-12-07T09:30:00Z',
+    endedAt: state === 'running' ? null : '2026-12-07T09:32:05Z',
+    state,
+    code: state === 'done' ? 0 : state === 'failed' ? 2 : null,
+    output: '',
+    cut: false,
+    note: '',
+    needsInput: false,
+    ...over,
+  };
+}
+
+function unitAnswer(verdict: 'FAIL' | 'WAIVED', id: string): UnitAnswer {
+  const item: Item = { id, kind: 'result', group: 'yours', wu: 'E-POPUP.W2', epic: 'E-POPUP', title: 'Result to sign', branch: 'wu/E-POPUP/w1-sign', tip: '2222222', since: null, why: 'Its review did not pass.', open: 'page', markable: false, worker: null, line: null, text: [] };
+  const unit: Unit = {
+    item,
+    tip: '2'.repeat(40),
+    base: 'b'.repeat(40),
+    target: 'epic/E-POPUP',
+    gate: { verdict: 'red', problem: null, checks: [{ id: '1', name: 'notes', verdict: 'green', failures: [], waivers: [] }, { id: '2', name: 'review', verdict: 'red', failures: [{ what: 'x', fix: 'y' }], waivers: [] }] },
+    review: { verdict, blockers: 2, importants: 1 },
+    history: [],
+    rounds: [],
+    docs: [],
+    files: 2,
+  };
+  return { found: true, unit };
+}
+
+test('a tile press opens its item\'s popup: the sections in the owner\'s order, and Escape closes it with the focus back on the tile', async () => {
+  const user = userEvent.setup();
+  onFake();
+  await findCards();
+  await pickEpic();
+  const tile = tileButton('e-appbuild-w4');
+  await user.click(tile);
+  const box = await findDialog(/^Work unit · W4: the graph/);
+  const text = box.textContent ?? '';
+  const order = ['Actions', 'Links', 'What it is', 'Who works on it', 'History (', 'Related items ('].map((part) => text.indexOf(part));
+  expect(order.every((at) => at >= 0)).toBe(true);
+  expect([...order].sort((a, b) => a - b)).toEqual(order);
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(tile).toHaveFocus();
+});
+
+test('Close and a press that starts and ends on the dim layer close the popup too', async () => {
+  const user = userEvent.setup();
+  onFake();
+  await findCards();
+  await pickEpic();
+  await user.click(tileButton('e-appbuild-w4'));
+  await findDialog(/^Work unit · W4/);
+  await user.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await user.click(tileButton('e-appbuild-w4'));
+  const box = await findDialog(/^Work unit · W4/);
+  const dim = box.parentElement as HTMLElement;
+  fireEvent.pointerDown(dim, { pointerType: 'mouse' });
+  fireEvent.pointerUp(dim, { pointerType: 'mouse' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('Sign off… in the popup sends live.act; its button runs with a spinner and a time, then rests with the end words', async () => {
+  const user = userEvent.setup();
+  let runs: Run[] = [];
+  const stub = stubFor(sampleState(), VIEWS.graph);
+  stub.answer('run.get', () => ok({ runs }));
+  stub.answer('live.act', () => {
+    runs = [runOf('running', { item: 'e-graph-w2', action: 'sign', startedAt: new Date().toISOString() })];
+    return ok({ done: true });
+  });
+  show(stub.bridge);
+  await findCards();
+  await user.click(await findCardNamed(/^Epic e-graph:/));
+  await user.click(within(tileIn('e-graph-w2')).getByRole('button', { name: /^Work unit e-graph-w2/ }));
+  const box = await findDialog(/^Work unit · W2: links/);
+  await user.click(within(box).getByRole('button', { name: 'Sign off…' }));
+  await waitFor(() => expect(stub.names()).toContain('live.act'));
+  expect(stub.asks.find((a) => a.name === 'live.act')?.args).toEqual({ item: 'e-graph-w2', action: 'sign' });
+  act(() => {
+    stub.push('run.changed');
+  });
+  const busy = await within(box).findByRole('button', { name: /^Sign off… - \d+ s$/ });
+  expect(busy).toHaveAttribute('aria-busy', 'true');
+  runs = [runOf('done', { item: 'e-graph-w2', action: 'sign' })];
+  act(() => {
+    stub.push('run.changed');
+  });
+  expect(await within(box).findByText(/^Ended after .+: exit 0\.$/)).toBeInTheDocument();
+});
+
+test('a review that did not pass goes through Show the waiver…, Confirm the waiver… and Sign off…, each naming the git unit', async () => {
+  const user = userEvent.setup();
+  const stub = stubFor(sampleState(), VIEWS['popup-failed']);
+  stub.answer('unit.get', () => ok(unitAnswer('FAIL', 'result/E-POPUP.W2@2222222')));
+  stub.answer('run.waive', () => ok({ done: true }));
+  stub.answer('run.waive-confirm', () => ok({ done: true }));
+  stub.answer('run.sign', () => ok({ done: true }));
+  show(stub.bridge);
+  const box = await findDialog(/^Work unit · W2: to sign, the review did not pass/);
+  expect(await within(box).findByText('The review did not pass: 2 blockers, 1 importants.')).toBeInTheDocument();
+  await user.type(within(box).getByRole('textbox', { name: 'Why the review is waived' }), 'Markup only');
+  await user.click(within(box).getByRole('button', { name: 'Show the waiver…' }));
+  await waitFor(() => expect(stub.names()).toContain('run.waive'));
+  expect(stub.asks.find((a) => a.name === 'run.waive')?.args).toMatchObject({ reason: 'Markup only' });
+  expect(stub.asks.find((a) => a.name === 'run.waive')?.args.item ?? '').toMatch(/^result\/E-POPUP\.W2@2{12}$/);
+  expect(await within(box).findByText('Started: keel shows the waiver and its code under the item. Type the code to confirm it.')).toBeInTheDocument();
+  await user.type(within(box).getByRole('textbox', { name: 'The code keel showed' }), 'abcdef123456');
+  await user.click(within(box).getByRole('button', { name: 'Confirm the waiver…' }));
+  await waitFor(() => expect(stub.names()).toContain('run.waive-confirm'));
+  expect(stub.asks.find((a) => a.name === 'run.waive-confirm')?.args).toMatchObject({ reason: 'Markup only', code: 'abcdef123456' });
+  expect(await within(box).findByText('Started: its words show under the item as they come.')).toBeInTheDocument();
+  await user.click(within(box).getByRole('button', { name: 'Sign off…' }));
+  await waitFor(() => expect(stub.names()).toContain('run.sign'));
+});
+
+test('a review that waived it accepts the waiver with the code the owner types', async () => {
+  const user = userEvent.setup();
+  const stub = stubFor(sampleState(), VIEWS['popup-waived']);
+  stub.answer('unit.get', () => ok(unitAnswer('WAIVED', 'result/E-POPUP.W3@3333333')));
+  stub.answer('run.accept', () => ok({ done: true }));
+  show(stub.bridge);
+  const box = await findDialog(/^Work unit · W3: to sign, the review waived it/);
+  expect(await within(box).findByText('The review waived it.')).toBeInTheDocument();
+  expect(within(box).queryByRole('button', { name: 'Show the waiver…' })).not.toBeInTheDocument();
+  await user.type(within(box).getByRole('textbox', { name: 'The code keel showed' }), 'abcdef123456');
+  await user.click(within(box).getByRole('button', { name: 'Accept the waiver…' }));
+  await waitFor(() => expect(stub.names()).toContain('run.accept'));
+  expect(stub.asks.find((a) => a.name === 'run.accept')?.args).toMatchObject({ code: 'abcdef123456' });
+});
+
+test('a tile\'s Commit… opens the popup at its box, with the message box focused', async () => {
+  const user = userEvent.setup();
+  show(makeFakeBridge('one-project', { wait: now, view: 'popup-commit' }));
+  await findCards();
+  const opened = await findDialog(/^Work unit · W4: a rule commit to type/);
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  const tile = tileIn('e-popup-w4');
+  await user.click(within(tile).getByRole('button', { name: 'Commit the rule files…' }));
+  const box = await findDialog(/^Work unit · W4: a rule commit to type/);
+  expect(within(box).getByRole('textbox', { name: 'Commit message' })).toHaveFocus();
+  await user.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(within(tile).getByRole('button', { name: 'Commit the rule files…' })).toHaveFocus();
+  void opened;
+});
+
+test('text typed for one item never shows in the next: a related item opens with its boxes empty', async () => {
+  const user = userEvent.setup();
+  const store = popupStore();
+  store['e-popup-q2'] = {
+    n: 20,
+    at: '2026-12-07T09:20:00+07:00',
+    item: {
+      schema: 'item/v2',
+      type: 'notice',
+      code: 'e-popup-q2',
+      name: 'Another question',
+      status: 'waiting',
+      description: [],
+      badges: [],
+      links: [],
+      actions: [{ id: 'answer', label: 'Answer', level: 'predefined', kind: 'answer', prompt: 'Which one?', choices: ['Yes', 'No'], typed: true }],
+      'needs-user': true,
+    },
+  };
+  const view: View = structuredClone(VIEWS['popup-question']);
+  view.live = buildLive(store, null);
+  view.focus = { wu: null, seq: 1, item: 'e-popup-q' };
+  const first = POPUP_HISTORY['e-popup-q'] as HistoryItem;
+  const histories: Record<string, HistoryItem> = {
+    'e-popup-q': { ...first, related: [{ code: 'e-popup-q2', name: 'Another question', status: 'waiting', left: false, how: 'related' }] },
+    'e-popup-q2': { ...first, code: 'e-popup-q2', name: 'Another question', related: [] },
+  };
+  const stub = makeStub({
+    'state.get': () => ok(sampleState()),
+    'waiting.get': () => ok(view),
+    'router.status': () => ok(NOT_RUNNING),
+    'history.item': (args) => ok(histories[args.item ?? ''] as HistoryItem),
+  });
+  show(stub.bridge);
+  const box = await findDialog(/^Question · Merge E-SANDTRIM first\?/);
+  await user.type(within(box).getByRole('textbox', { name: 'Answer' }), 'For the first item');
+  await user.click(within(box).getByRole('button', { name: 'Related items (1)' }));
+  await user.click(within(box).getByRole('button', { name: 'Another question' }));
+  const next = await findDialog(/^Question · Another question/);
+  expect(within(next).getByRole('textbox', { name: 'Answer' })).toHaveValue('');
+});
+
+test('an item that leaves the store with its popup open stays open as Gone at its time', async () => {
+  const user = userEvent.setup();
+  let view: View = structuredClone(VIEWS.graph);
+  const left: HistoryItem = {
+    found: true, why: null, code: 'e-graph-w2', type: 'wu', name: 'W2: links, actions and a worker', status: 'building', description: [], badges: [], links: [], actions: [], unreadable: null, created: null,
+    left: '2026-12-07T10:40:00+07:00',
+    timeline: [{ at: '2026-12-07T09:00:00+07:00', kind: 'left', by: null, text: 'Taken off the store', lines: [] }],
+    related: [], message: null, cut: false, relatedCut: false, problem: null,
+  };
+  let history: HistoryItem | null = null;
+  const stub = makeStub({ 'state.get': () => ok(sampleState()), 'waiting.get': () => ok(structuredClone(view)), 'router.status': () => ok(NOT_RUNNING), 'history.item': () => ok(history as HistoryItem) });
+  show(stub.bridge);
+  await findCards();
+  await user.click(await findCardNamed(/^Epic e-graph:/));
+  await user.click(within(tileIn('e-graph-w2')).getByRole('button', { name: /^Work unit e-graph-w2/ }));
+  const box = await findDialog(/^Work unit · W2/);
+  view = { ...view, live: { ...view.live, rows: view.live.rows.filter((r) => r.id !== 'e-graph-w2' && r.id !== 'e-graph-w2') } };
+  history = left;
+  act(() => {
+    stub.push('waiting.changed');
+  });
+  expect(await within(box).findByText(/^Gone at /)).toBeInTheDocument();
+  expect(within(box).getByText('No actions: the item is gone.')).toBeInTheDocument();
+});
+
+test('a store alert card press marks it read and opens its item; a log alert naming a work unit the store holds opens it, one naming nothing opens nothing', async () => {
+  const user = userEvent.setup();
+  const view: View = structuredClone(VIEWS.live);
+  view.alerts = [
+    { n: 41, at: '2026-11-22T08:41:00+08:00', headline: 'Plan to read: E-APPBUILD.W5', lines: ['The plan is committed.'], wu: 'E-APPBUILD.W5', link: null, shown: true },
+    { n: 42, at: '2026-11-22T08:42:00+08:00', headline: 'A line naming nothing', lines: ['Nothing to open.'], wu: null, link: null, shown: true },
+  ];
+  show(stubFor(sampleState(), view).bridge);
+  const right = within(await screen.findByLabelText('Right pane'));
+  const store = await right.findByRole('button', { name: /^Alert .*n-merged:/ });
+  await user.click(store);
+  expect(await findDialog(/^Alert · Review passed for W2/)).toBeInTheDocument();
+  expect(store.parentElement).not.toHaveTextContent('New');
+  await user.click(within(dialog()).getByRole('button', { name: 'Close' }));
+  await user.click(right.getByRole('button', { name: /^Alert .*E-APPBUILD.W5/ }));
+  expect(await findDialog(/^Work unit · W5: the notices/)).toBeInTheDocument();
+  await user.keyboard('{Escape}');
+  await user.click(right.getByRole('button', { name: /^Alert .*A line naming nothing/ }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('a focus on an item opens its popup', async () => {
+  const view: View = { ...structuredClone(VIEWS.live), focus: { wu: null, seq: 1, item: 'e-keelfix-w1' } };
+  show(stubFor(sampleState(), view).bridge);
+  expect(await findDialog(/^Work unit · W1: the gate reads notes/)).toBeInTheDocument();
+});
+
+test('a build mismatch opens the popup with every control in it off, and the folds still open', async () => {
+  const user = userEvent.setup();
+  show(makeFakeBridge('build-mismatch', { wait: now, view: 'popup-sign' }), 'this-window @ ffffffff');
+  const box = await screen.findByRole('dialog');
+  for (const button of within(box).getAllByRole('button')) {
+    if (button.textContent === 'Close' || button.textContent?.startsWith('History') || button.textContent?.startsWith('Related')) continue;
+    expect(button).toBeDisabled();
+  }
+  expect(box.querySelectorAll('[style]')).toHaveLength(0);
+  await user.click(await within(box).findByRole('button', { name: 'History (3)' }));
+  expect(within(box).getByText(/Put on the router/)).toBeInTheDocument();
 });

@@ -1,0 +1,147 @@
+artifact: wu-result
+status: ready
+id: E-APPBUILD.W6
+epic: E-APPBUILD
+title: "E-APPBUILD.W6: kết quả - cửa sổ chi tiết: một mục đầy đủ và các nút chạy được"
+date: "2026-12-07"
+page: 2026-12-07-e-appbuild-w6-result.html
+outcome: >-
+  Delivered: a press on a tile, on an alert that names an item, on a related
+  item's name or on a macOS alert opens that item in a popup centred over the
+  dimmed Board. The popup has an identity line (kind, status, badges, Waits on
+  you, Gone), then Actions, Links, What it is, Who works on it, and History and
+  Related items as folds; Escape, Close and a press that starts and ends on the
+  dim layer close it and the focus returns to what opened it; Tab and Shift-Tab
+  stay inside while it is open. Every action is a button with its care in words
+  on the tile, the store alert card and the popup (ActionRow), all built from
+  one action path (acts.ts): a press runs at once when nothing must be typed or
+  read first, else opens the popup at its step - a commit message box, a
+  needs-review command's line, the waiver steps (run.waive, run.waive-confirm,
+  run.accept, run.sign with unit.get and unit.changes), or an answer. A running
+  action's button shows a spinner and the time it has run, counting; after the
+  end the button rests and its end follows in words, a failure as a
+  ProblemLine. An item that leaves the store while open stays as Gone at a
+  time. Browser mode links eleven popup views, day and night. The design and
+  its three part designs are built and retired; the rule book carries the new
+  words, keys and the dim chrome colour. W7's terminal tabs merged in on top of
+  this WU: while the popup is open the Board covers the bottom pane (the shown
+  terminal's view docks no rectangle), and Escape and Close uncover it and give
+  the focus back to what opened the popup.
+deviations: >-
+  (1) The plan's build order put the three parts one per commit; the action
+  path, the tokens and the three parts landed as four commits with the parts
+  together (cdd8e911, b21f3167, 4a63965b). (2) The dropped NoticeDetail design
+  was removed with the screen design, not separately: its for.design-doc named
+  the retired screen doc and pnpm lint held it red; its reason stays in the
+  module table's not-built note. (3) The popup's title lost its focus ring
+  (focus:outline-none): the pictures showed the script focus drawing the
+  heading as a text box; the title is focusable by script only, and the
+  dialog's name announces it. (4) The screen design moved to built on the
+  owner's plan comment as its one review row; his browser look at the eleven
+  views is still to come. (5) The real-Electron e2e was added and compiles
+  (app/e2e/frame.e2e.spec.ts); it was not run here, as Chromium runs in Keel's
+  box, not the sandbox. (6) One window test run out of twenty-one failed one
+  test transiently and was not reproduced; the one known flake (History (3)
+  read before history.item answered) was fixed at 054ee776. (7) W7 landed on the
+  epic before this WU: the epic was merged in (86789f45), Board.tsx and the
+  shared fixtures, index and rules page resolved by keeping both WUs, and
+  TerminalTabs' covered prop, built false by W7, is now wired to the open
+  popup and tested.
+evidence: >-
+  Commits on wu/E-APPBUILD/w6-popup after the plan tip 8c25b743: 132396f2 the
+  module table names the popup's parts; cdd8e911 the action path (acts.ts,
+  detail.ts) and their unit tests; b21f3167 the tokens (dim, z-popup, popup
+  size, one spin); 4a63965b Popup, ActionRow and ItemDetail with contracts, specimens and
+  integration tests, the three part designs built; 59023f1f Tile, Graph,
+  NoticeCard and Notices take ActionRow, the Board opens the popup; 23a5c8e6
+  eleven popup views in browser mode; 712833c8 the Board's popup tests and the
+  frame e2e; f9226295 and 416336e4 the title's ring and the popup world's rows;
+  3e9a683b and a9bb5938 the design's kept fields, then the archive; 4ee9a030
+  the dropped design leaving; 75180fbc the parts list test; 054ee776 the flake
+  fix; 355ef961 the answered box clearing; then this pair; 86789f45 the epic
+  merged in with both WUs kept; and the covered wiring in Board.tsx with its
+  terminal test and these two docs.
+  Tests: unit/acts.test.ts, unit/detail.test.ts, integration/popup.test.tsx,
+  integration/action-row.test.tsx, integration/item-detail.test.tsx, the
+  terminal suites, and the
+  changed tile, graph, notice-card, notices, parts, madeof, fixtures, looks,
+  tokens, classes, scheme, guarantee and browser suites, board.test.tsx with
+  its popup block. Green at cf20dfb1, before the fix round: pnpm typecheck;
+  pnpm lint (design: 0 red, 0 waived, 0 open, 0 stale waivers, 0 design docs);
+  pnpm test:window 683 passed in 52 files; pnpm test:main 1025 + 30 passed;
+  app/design/waivers.json is []. 4e12f6de fixes round 1's five importants
+  (Cmd-J quiet under the popup, the opener's focus read at render, Escape and
+  Tab held on the document with a pressable box, ItemDetail keyed by item id,
+  notes matching the open item's git unit), each with its failing-first test;
+  targeted vitest green: board 69, popup 9, terminal 9, item-detail 17, parts
+  8, madeof 4; targeted eslint clean.
+  Design --since epic/E-APPBUILD: green (details.design-since). $KEEL_EXCEPT
+  shots: 80 pictures, 0 skipped, 0 reds, 0 waived, 0 stale (details.shots).
+  keel check: green - lint, the Rust stage with 840 tests and the app stage (details.gates).
+distillation: >-
+  The screen design and its three built part designs retired at a9bb5938, and
+  the dropped one at 4ee9a030, each decision and fork carrying a kept that
+  names the DEC, contract tag or rule slug it now lives in; history keeps them.
+  The durable truth now lives in the Popup, ItemDetail and ActionRow contracts
+  and their code (T4), in acts.ts and detail.ts (T4), and in
+  docs/decisions/app-rules.html (T2): the eighteen new words, the four key rows
+  for opening, acting, closing and keeping the keyboard in the popup, and dim
+  in the colours table. That page now also carries W7's terminal rows, within
+  its word cap: the merge resolution keeps both WUs. The --distill note, the
+  test and doc notes, preflight and verify-dod are on the WU's last tip.
+follow-ups: >-
+  (a) Done on the WU's last tip: keel notes write doc --distill for the archived
+  files, the test and doc notes, keel preflight wu and keel verify-dod wu; the
+  fix-PASS review and the owner's sign-off remain. The rule page landed at
+  f3c8043e and W7's on the epic. (b) The owner's browser look:
+  pnpm -C app dev:browser, the views popup-epic, popup-sign, popup-failed,
+  popup-waived, popup-commit, popup-line, popup-running, popup-gone,
+  popup-broken, popup-question, popup-long. (c) Done: the bottom pane is covered
+  while the popup is open and uncovered by Escape or Close. (d) W8: the
+  real e2e of the sign, waiver, merge, push and commit paths and the alert press
+  (flow-sign.e2e.spec.ts, flow-alerts.e2e.spec.ts, appbuild.e2e.spec.ts).
+details:
+  design-since: |
+      $ pnpm -C app design --since epic/E-APPBUILD
+      since epic/E-APPBUILD: 8 screen or part files changed, 5 design files
+      design  2026-12-07-board-popup-design.json  screen-design  built  retired
+      design  2026-12-07-part-ActionRow-design.json  part-design  built  retired
+      design  2026-12-07-part-ItemDetail-design.json  part-design  built  retired
+      design  2026-12-07-part-NoticeDetail-design.json  part-design  dropped  retired
+      design  2026-12-07-part-Popup-design.json  part-design  built  retired
+      changed  app/src/window/screens/Board.tsx  built by 2026-12-07-board-popup-design.json
+      new  app/src/window/ui/ActionRow.tsx  built by 2026-12-07-board-popup-design.json
+      changed  app/src/window/ui/Graph.tsx  built by 2026-12-07-board-popup-design.json
+      new  app/src/window/ui/ItemDetail.tsx  built by 2026-12-07-board-popup-design.json
+      changed  app/src/window/ui/NoticeCard.tsx  built by 2026-12-07-board-popup-design.json
+      changed  app/src/window/ui/Notices.tsx  built by 2026-12-07-board-popup-design.json
+      new  app/src/window/ui/Popup.tsx  built by 2026-12-07-board-popup-design.json
+      changed  app/src/window/ui/Tile.tsx  built by 2026-12-07-board-popup-design.json
+      design --since epic/E-APPBUILD: green
+  shots: |
+      $KEEL_EXCEPT shots (app/.vite/shots/20261207-215343/, not tracked): 80 pictures,
+      0 skipped, 0 reds, 0 waived, 0 stale.
+      The merge added W7's terminal views beside W6's eleven popup views. Read, day and
+      night: popup-running (the popup over the dimmed Board; W7's bottom bar sits behind
+      it and no terminal room is docked, so the view is covered), terminals (three tabs,
+      New terminal, Pin, Fold, the browser-mode room), terminals-empty and terminals-long;
+      and the popup views' titles, rows and folds as before. Not pictures: typing, Return,
+      IME, Tab order, the waiver requests, the covered and uncovered dock (the integration
+      test drives it), and the e2e.
+  gates: |
+      keel check: green, run with this session's KEEL_EXCEPT_ROOT/TOKEN/KEEL_EXCEPT/
+      KEEL_EXCEPTIONS/KEEL_APPROVED unset: lint green (cargo fmt --check, clippy
+      --all-targets -D warnings); the Rust stage green with 840 tests, 0 failed; the app
+      stage green (every window and main test); the result cached.
+      pnpm test:window: 683 passed in 52 files; pnpm test:main: 1025 + 30 passed;
+      pnpm -C app design --since epic/E-APPBUILD: green; shots: 80, 0 red.
+      keel verify-dod wu --target epic/E-APPBUILD --no-receipt: red on exactly 1·notes
+      (no cr/v1 note) and 8·manual-review (no mr/v1 note), as expected; a fresh review
+      session writes the cr note and the owner signs off.
+  owner-steps:
+    browser-look: "from the worktree root: pnpm -C app dev:browser ; open http://localhost:5173/browser.html . Press a tile: its popup opens over the dimmed Board; Escape, Close or a press outside closes it and the tile has the focus again. Views: popup-epic, popup-sign, popup-failed, popup-waived, popup-commit, popup-line, popup-running, popup-gone, popup-broken, popup-question, popup-long. Type in Sign off…'s boxes, press Show the waiver…, then Sign off…: the button shows the spinner and its time (the fake answers, so it ends). Scenario build-mismatch: every control in the popup off, the folds still open."
+  for-review:
+    - "acts.ts opensOf and entriesOf: one call decides words, care, run or open for the tile, the card and the popup; the care is the floor's (predefined none, normal types the line, needs-review asks first); the per-item lock is itemRunCode plus runCode(action.id, 25)."
+    - "Board.tsx: the popup is absolute over a relative root, no portal and no fixed, so it covers the Board and the parts page alike; the open item is the screen's state; the focus it returns to is remembered before the popup; a project reset closes the popup only when nothing is focused."
+    - "ItemDetail.tsx: the answer step clears its box when the delivery is sent or read with the same words (the notice card's rule); the sign-off step's unit is the sign-off's branch and tip from view.git.reviews, because LiveAct.unit is never set."
+    - "Popup.tsx: the title takes the focus at open unless the content already focused a control; the title's ring is gone because it drew the heading as a box."

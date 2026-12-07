@@ -26,6 +26,10 @@ export interface GraphProps {
   onPick: (id: string) => void;
   /** A link pressed on a tile: the item and the link's index. */
   onOpenLink: (id: string, index: number) => void;
+  /** An action's button pressed on a tile: the item and the action. */
+  onPressAction: (id: string, act: string) => void;
+  /** The clock a running action counts from. */
+  now: Date;
   /** The answer of the last link press, in words, or ''. */
   note: string;
   /** The item an alert or a link focused: its tile is scrolled into view. */
@@ -98,7 +102,7 @@ function Slot({ id, place, height, dragging, onHeight, onElement, handlers, chil
   );
 }
 
-export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLink, note, focus, off }: GraphProps) {
+export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLink, onPressAction, now, note, focus, off }: GraphProps) {
   const [heights, setHeights] = useState<Record<string, number>>({});
   const [held, setHeld] = useState<Held | null>(null);
   const holding = useRef<Held | null>(null);
@@ -258,6 +262,8 @@ export function Graph({ tiles, moved, onMove, onLayOut, picked, onPick, onOpenLi
                 picked={t.id === picked}
                 onPick={() => onPick(t.id)}
                 onOpenLink={(index) => onOpenLink(t.id, index)}
+                onPressAction={(act) => onPressAction(t.id, act)}
+                now={now}
                 off={off}
               />
             </Slot>

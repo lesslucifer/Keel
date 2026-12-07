@@ -28,6 +28,10 @@ export interface NoticesProps {
   onCopy: (alert: NoticeEntry) => void;
   /** A link on a card, with the item and the index. */
   onOpenLink: (alert: NoticeEntry, index: number) => void;
+  /** Another action pressed on a card, with the item and the action. */
+  onPressAction: (alert: NoticeEntry, id: string) => void;
+  /** The clock a running action counts from. */
+  now: Date;
   /** The answer of the last link press in the pane, in words. */
   note: string;
   /** The picked card's key. */
@@ -38,7 +42,7 @@ export interface NoticesProps {
   off?: boolean;
 }
 
-export function Notices({ alerts, shown = PAGE_SIZE, onShowMore, reading, deliveries, onAnswer, onCopy, onOpenLink, note, picked, onPick, off = false }: NoticesProps) {
+export function Notices({ alerts, shown = PAGE_SIZE, onShowMore, reading, deliveries, onAnswer, onCopy, onOpenLink, onPressAction, now, note, picked, onPick, off = false }: NoticesProps) {
   const cards = page(alerts, shown);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-half">
@@ -60,6 +64,8 @@ export function Notices({ alerts, shown = PAGE_SIZE, onShowMore, reading, delive
               onAnswer={(answer) => onAnswer(alert, answer)}
               onCopy={() => onCopy(alert)}
               onOpenLink={(index) => onOpenLink(alert, index)}
+              onPressAction={(id) => onPressAction(alert, id)}
+              now={now}
               picked={picked === alert.key}
               onPick={() => onPick(alert.key)}
               off={off}

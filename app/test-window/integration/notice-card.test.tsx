@@ -8,11 +8,13 @@ import { userEvent } from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import type { AnswerArgs, Delivery } from '../../src/shared/router.ts';
 import type { NoticeEntry } from '../../src/window/notices.ts';
+import type { ActionEntry } from '../../src/window/acts.ts';
 import { NoticeCard } from '../../src/window/ui/index.ts';
 
 const AT = '2026-12-06T10:12:00+07:00';
 const ARGS: AnswerArgs = { item: 'n-question', action: 'answer', choice: 'Yes' };
 const LONG = 'A headline, a line, a choice and a line to type long enough to wrap over several lines, never cut and never ending in dots';
+const act = (id: string, words: string, care: ActionEntry['care'], over: Partial<ActionEntry> = {}): ActionEntry => ({ id, words, care, opens: false, run: null, running: false, off: false, ...over });
 
 function alert(over: Partial<NoticeEntry> = {}): NoticeEntry {
   return {
@@ -47,7 +49,7 @@ const QUESTION: Partial<NoticeEntry> = {
   badges: [{ text: 'app', tone: 'info' }],
   waits: true,
   links: ['Plan', 'Changes'],
-  actions: [{ label: 'Merge later', care: 'types the line' }],
+  actions: [act('later', 'Merge later', 'types the line', { opens: true })],
   answer: { id: 'answer', prompt: 'Merge E-SANDTRIM first this time?', choices: ['Yes', 'No'], typed: true },
 };
 
@@ -59,6 +61,7 @@ interface Props {
   onCopy?: () => void;
   onOpenLink?: () => void;
   onPick?: () => void;
+  onPressAction?: (id: string) => void;
 }
 
 function draw(over: Partial<NoticeEntry> = {}, props: Props = {}) {
@@ -68,9 +71,10 @@ function draw(over: Partial<NoticeEntry> = {}, props: Props = {}) {
   const onCopy = vi.fn(props.onCopy);
   const onOpenLink = vi.fn(props.onOpenLink);
   const onPick = vi.fn(props.onPick);
-  render(<NoticeCard alert={a} unread={a.unread} delivery={props.delivery ?? null} onAnswer={onAnswer} onCopy={onCopy} onOpenLink={onOpenLink} picked={props.picked ?? false} onPick={onPick} off={props.off ?? false} />);
+  const onPressAction = vi.fn(props.onPressAction);
+  render(<NoticeCard alert={a} unread={a.unread} delivery={props.delivery ?? null} onAnswer={onAnswer} onCopy={onCopy} onOpenLink={onOpenLink} onPressAction={onPressAction} now={new Date('2026-12-07T09:30:00Z')} picked={props.picked ?? false} onPick={onPick} off={props.off ?? false} />);
   const card = screen.getByRole('button', { name: new RegExp(`^${a.kind} `) });
-  return { a, card, onAnswer, onCopy, onOpenLink, onPick };
+  return { a, card, onAnswer, onCopy, onOpenLink, onPressAction, onPick };
 }
 
 test('the card reads in one order: kind heavy, the time, status, badges, New, Waits on you, then the headline and every line', () => {
@@ -202,9 +206,12 @@ test('a link calls onOpenLink with its index; with no link and no other action t
   expect(screen.queryByText('No actions')).not.toBeInTheDocument();
 });
 
-test('another action is its label and its care in words', () => {
-  draw({ actions: [{ label: 'Merge later', care: 'asks first' }] });
-  expect(screen.getByText('Merge later: asks first')).toBeInTheDocument();
+test('another action is a button with its care after it, and its press reports the action', async () => {
+  const user = userEvent.setup();
+  const { onPressAction } = draw({ actions: [act('later', 'Merge later', 'asks first', { opens: true })] });
+  expect(screen.getByText('asks first')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Merge later' }));
+  expect(onPressAction).toHaveBeenCalledWith('later');
 });
 
 test('with a problem the row\'s ProblemLine takes the headline\'s place', () => {
@@ -216,7 +223,7 @@ test('with a problem the row\'s ProblemLine takes the headline\'s place', () => 
 test('off turns every choice, the box, Send, Copy and each link off; the press still picks', async () => {
   const user = userEvent.setup();
   const { onPick, onCopy } = draw(QUESTION, { off: true, delivery: { state: 'not-sent', answer: 'Yes', args: ARGS, why: 'a router outside the app', line: 'Owner (app): n-question answer: Yes' } });
-  for (const name of ['Yes', 'No', 'Send', 'Copy']) expect(screen.getByRole('button', { name })).toBeDisabled();
+  for (const name of ['Yes', 'No', 'Send', 'Copy', 'Merge later']) expect(screen.getByRole('button', { name })).toBeDisabled();
   expect(screen.getByRole('textbox', { name: 'Answer' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'Plan' })).not.toBeInTheDocument();
   expect(screen.getByText('Plan')).toBeInTheDocument();
@@ -231,7 +238,7 @@ test('a picked card says so to a screen reader', () => {
 });
 
 test('every long text wraps and nothing ends in dots', () => {
-  const { card } = draw({ headline: LONG, lines: [LONG], links: [LONG], actions: [{ label: LONG, care: 'asks first' }], badges: [{ text: LONG, tone: 'info' }], answer: { id: 'answer', prompt: LONG, choices: [LONG], typed: true } });
+  const { card } = draw({ headline: LONG, lines: [LONG], links: [LONG], actions: [act('long', LONG, 'asks first')], badges: [{ text: LONG, tone: 'info' }], answer: { id: 'answer', prompt: LONG, choices: [LONG], typed: true } });
   for (const text of within(card).getAllByText(new RegExp(`^${LONG.slice(0, 20)}`))) expect(text.className).toContain('break-words');
   expect(card.querySelectorAll('.truncate')).toHaveLength(0);
   expect(card.textContent?.endsWith('…')).toBe(false);

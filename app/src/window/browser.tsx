@@ -18,7 +18,7 @@ import { App } from './App.tsx';
 import { BridgeProvider } from './bridge.ts';
 import { makeFakeBridge } from './fake/fake.ts';
 import { PartsPage } from './fake/parts.tsx';
-import { ROUTER_NAMES, SCENARIO_NAMES, VIEW_NAMES, routerOf, scenarioOf, viewOf, type RouterName, type ScenarioName, type ViewName } from './fake/fixtures.ts';
+import { ROUTER_NAMES, SCENARIO_NAMES, VIEW_NAMES, VIEW_RUNS, routerOf, scenarioOf, viewOf, type RouterName, type ScenarioName, type ViewName } from './fake/fixtures.ts';
 import { REGION_WORDS, ROUTER_LOOKS, SCENARIO_LOOKS, SCHEME_LOOKS, VIEW_LOOKS, type Look } from './fake/looks.ts';
 
 const SCHEMES = ['light', 'dark'] as const;
@@ -110,7 +110,7 @@ export function BrowserApp({ search }: { search: string }) {
   const [changed, setChanged] = useState<{ group: Group; stamp: number } | null>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
   const { scenario, view, router, scheme } = choice;
-  const bridge = useMemo(() => makeFakeBridge(scenario, { view, router }), [scenario, view, router]);
+  const bridge = useMemo(() => makeFakeBridge(scenario, { view, router, runs: view === null ? undefined : VIEW_RUNS[view] }), [scenario, view, router]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;

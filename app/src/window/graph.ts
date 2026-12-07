@@ -3,9 +3,11 @@
 // line. Logic lives where its inputs live: the rows and the worker rows are the screen's, the tile heights are measured
 // by the Graph part, so the parts take these results and compute nothing.
 
-import type { GitWorktree, LiveItem, LiveLevel, LiveRow, LiveTone, View } from '../shared/contract.ts';
+import type { GitWorktree, LiveItem, LiveRow, LiveTone, Run, View } from '../shared/contract.ts';
 import { tiedTo, type WorkerRow } from '../shared/workers.ts';
+import { entriesOf, unitOfSignOff, type ActionEntry } from './acts.ts';
 import { kindWord, waitsOn } from './board.ts';
+
 
 /** A tile's fixed width, in px: its height is its content's. */
 export const TILE_WIDTH = 288;
@@ -17,10 +19,6 @@ export const GUESS_HEIGHT = 160;
 /** One arrow press moves a tile this far, and one with Shift this far (Splitter's steps). */
 export const STEP = 16;
 export const BIG_STEP = 64;
-
-export type Care = 'none' | 'types the line' | 'asks first';
-
-const CARE: Record<LiveLevel, Care> = { predefined: 'none', normal: 'types the line', 'needs-review': 'asks first' };
 
 export interface Dependency {
   /** The dependency's name; its code when the store does not hold it. */
@@ -52,18 +50,17 @@ export interface TileData {
   workers: Array<{ name: string; word: string }>;
   /** The label of each link, in the item's order; a press sends its index. */
   links: string[];
-  actions: Array<{ label: string; care: Care }>;
+  /** Each action as the action path draws it: its words, care, whether a press opens the popup, and its run. */
+  actions: ActionEntry[];
   problem: string | null;
 }
-
-const careOf = (row: LiveRow, id: string, level: LiveLevel): Care => CARE[row.acts.find((a) => a.id === id)?.level ?? level];
 
 /**
  * One tile for the root item and one for each row under it, in the store's order. A row hangs from the nearest row
  * before it that is one level up; a dependency is a tile of the graph when its code is a row under the root.
  * Empty when `rootId` names no row of its own.
  */
-export function tilesOf(view: View, rootId: string, workers: readonly WorkerRow[]): TileData[] {
+export function tilesOf(view: View, rootId: string, workers: readonly WorkerRow[], runs: readonly Run[] = []): TileData[] {
   const all = view.live.rows;
   const group = all.filter((row) => row.top === rootId);
   if (!group.some((row) => row.id === rootId && row.depth === 0)) return [];
@@ -91,7 +88,7 @@ export function tilesOf(view: View, rootId: string, workers: readonly WorkerRow[
       dependsOn: deps.map((dep) => ({ name: names.get(dep) ?? dep, outside: !inGraph.has(dep) })),
       workers: item === null ? [] : tiedTo(item, workers, worktrees).map((w) => ({ name: w.name, word: w.word })),
       links: item === null ? [] : item.links.map((l) => l.label),
-      actions: item === null ? [] : item.actions.map((a) => ({ label: a.label, care: careOf(row, a.id, a.level) })),
+      actions: entriesOf(row, runs, view.live.catchingUp, 'tile', (act) => row.acts.find((a) => a.id === act.id)?.unit ?? unitOfSignOff(view, act)),
       problem: row.problem,
     };
   });

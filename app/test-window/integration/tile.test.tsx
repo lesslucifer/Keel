@@ -5,7 +5,10 @@
 import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
+import type { ActionEntry } from '../../src/window/acts.ts';
 import { Tile } from '../../src/window/ui/index.ts';
+
+const act = (id: string, words: string, care: ActionEntry['care'] = 'none', over: Partial<ActionEntry> = {}): ActionEntry => ({ id, words, care, opens: false, run: null, running: false, off: false, ...over });
 
 type Props = Parameters<typeof Tile>[0];
 
@@ -25,6 +28,8 @@ const BASE: Props = {
   picked: false,
   onPick: () => undefined,
   onOpenLink: () => undefined,
+  onPressAction: () => undefined,
+  now: new Date('2026-12-07T09:30:00Z'),
 };
 
 const draw = (change: Partial<Props> = {}) => render(<Tile {...BASE} {...change} />);
@@ -108,10 +113,10 @@ test('the parts come in their order: identity, name, description, Depends on, wo
     dependsOn: [{ name: 'W2', outside: false }],
     workers: [{ name: 'w-three', word: 'Busy' }],
     links: ['Plan'],
-    actions: [{ label: 'Sign off', care: 'none' }],
+    actions: [act('sign', 'Sign off…', 'none')],
   });
   const text = (press().parentElement as HTMLElement).textContent ?? '';
-  const order = ['Work unit', 'W3: the board', 'A line.', 'Depends on', 'w-three · Busy', 'Checks –', 'Plan', 'Sign off: none'].map((part) => text.indexOf(part));
+  const order = ['Work unit', 'W3: the board', 'A line.', 'Depends on', 'w-three · Busy', 'Checks –', 'Plan', 'Sign off…'].map((part) => text.indexOf(part));
   expect(order.every((at) => at >= 0)).toBe(true);
   expect([...order].sort((a, b) => a - b)).toEqual(order);
 });
@@ -136,25 +141,23 @@ test('no link says No links', () => {
   expect(screen.getByText('No links')).toBeInTheDocument();
 });
 
-test('each action is its label and its care in words; none says No actions', () => {
+test('each action is a button with its care after it; none says No actions', async () => {
+  const user = userEvent.setup();
+  const onPressAction = vi.fn();
   const { rerender } = draw({
-    actions: [
-      { label: 'Sign off', care: 'none' },
-      { label: 'Run the tests', care: 'types the line' },
-      { label: 'Remove the scratch', care: 'asks first' },
-    ],
+    actions: [act('sign', 'Sign off…', 'none'), act('test', 'Run the tests', 'types the line'), act('clean', 'Remove the scratch…', 'asks first', { opens: true })],
+    onPressAction,
   });
-  expect(screen.getByText('Sign off: none')).toBeInTheDocument();
-  expect(screen.getByText('Run the tests: types the line')).toBeInTheDocument();
-  expect(screen.getByText('Remove the scratch: asks first')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Sign off…' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Run the tests' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove the scratch…' })).toBeInTheDocument();
+  expect(screen.getByText('types the line')).toBeInTheDocument();
+  expect(screen.getByText('asks first')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Run the tests' }));
+  expect(onPressAction).toHaveBeenCalledWith('test');
   expect(screen.queryByText('No actions')).not.toBeInTheDocument();
   rerender(<Tile {...BASE} />);
   expect(screen.getByText('No actions')).toBeInTheDocument();
-});
-
-test('an action is words in W4: no button runs it', () => {
-  draw({ actions: [{ label: 'Sign off', care: 'none' }] });
-  expect(screen.queryByRole('button', { name: /Sign off/ })).not.toBeInTheDocument();
 });
 
 test('a press on the surface calls onPick once; picked sets aria-current', async () => {
@@ -172,7 +175,8 @@ test('off turns the links into words and nothing else: the press still picks, th
   const user = userEvent.setup();
   const onOpenLink = vi.fn();
   const onPick = vi.fn();
-  draw({ links: ['Plan'], off: true, onOpenLink, onPick });
+  draw({ links: ['Plan'], actions: [act('sign', 'Sign off…', 'none')], off: true, onOpenLink, onPick });
+  expect(screen.getByRole('button', { name: 'Sign off…' })).toBeDisabled();
   expect(screen.queryByRole('button', { name: 'Plan' })).not.toBeInTheDocument();
   await user.click(screen.getByText('Plan'));
   expect(onOpenLink).not.toHaveBeenCalled();
@@ -196,7 +200,7 @@ test('a long name, description line, link, dependency and worker wrap: no class 
     dependsOn: [{ name: long, outside: true }],
     workers: [{ name: long, word: 'Busy' }],
     links: [long],
-    actions: [{ label: long, care: 'asks first' }],
+    actions: [act('long', long, 'asks first')],
   });
   for (const el of container.querySelectorAll('*')) expect(String(el.getAttribute('class') ?? ''), el.tagName).not.toMatch(/truncate|overflow-hidden|text-ellipsis|whitespace-nowrap|line-clamp/);
   expect(container.textContent ?? '').not.toMatch(/…|\.\.\./);

@@ -17,7 +17,7 @@ function Box({ part, specimen }: { part: string; specimen: Specimen }) {
   return (
     <figure className={`m-0 flex flex-col gap-xs ${WIDTH[specimen.span ?? 1]}`}>
       <figcaption className="text-legal text-ink-secondary">{specimen.state}</figcaption>
-      <div data-specimen={`${part}:${specimen.state}`} className="flex flex-1 items-start rounded-card border border-line bg-card px-md py-md">
+      <div data-specimen={`${part}:${specimen.state}`} className="relative flex flex-1 items-start overflow-hidden rounded-card border border-line bg-card px-md py-md">
         {specimen.draw()}
       </div>
     </figure>

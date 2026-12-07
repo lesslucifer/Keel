@@ -86,8 +86,8 @@ test('a notice with an answer action is a Question: its prompt, choices and type
   expect(alert?.kind).toBe('Question');
   expect(alert?.answer).toEqual({ id: 'answer', prompt: 'Merge E-SANDTRIM first this time?', choices: ['Yes', 'No'], typed: true });
   expect(alert?.actions).toEqual([
-    { label: 'Merge later', care: 'types the line' },
-    { label: 'Remove the scratch', care: 'asks first' },
+    { id: 'merge', words: 'Merge later…', care: 'types the line', opens: true, run: null, running: false, off: false },
+    { id: 'clean', words: 'Remove the scratch…', care: 'asks first', opens: true, run: null, running: false, off: false },
   ]);
   expect(alert?.headline).toBe('Merge E-SANDTRIM first?');
   expect(alert?.lines).toEqual(['Both change the same files.', 'W5 and E-SANDTRIM touch the same paths.']);

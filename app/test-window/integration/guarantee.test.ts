@@ -29,8 +29,8 @@ test('pnpm lint\'s CSS step exits 0 on the real tree and prints nothing', () => 
 });
 
 test('the CSS step exits 1 naming each class when the content ships one outside the vocabulary', async () => {
-  const out = await offVocabulary({ content: tsx('<p className="p-[13px] dark:bg-ink z-50 bg-card" />') });
-  expect(out).toEqual(['dark:bg-ink', 'p-[13px]', 'z-50']);
+  const out = await offVocabulary({ content: tsx('<p className="p-[13px] dark:bg-ink duration-150 bg-card" />') });
+  expect(out).toEqual(['dark:bg-ink', 'duration-150', 'p-[13px]']);
 });
 
 test('one list: Tailwind\'s content is the source list, and ESLint reads its script files', async () => {
@@ -46,10 +46,10 @@ const PROBES: Array<[string, string, string[]]> = [
   ['eslint.config.js:10 a nested config turning the rule off: the CSS step reads no ESLint config', '<p className="text-sm p-[3px] dark:bg-ink" />', ['dark:bg-ink', 'p-[3px]']],
   ['classes.js:408 identifier, computed and spread keys in cx', "const EXTRA = { 'p-[15px]': true };\nconst A = ({ on, n }) => <i className={cx({ transition: on, blur: on, grow: on, [`p-${n}`]: on, ...EXTRA })} />;", ['blur', 'grow', 'p-[15px]', 'transition']],
   ['classes.js:309 a shadowing destructured local', "const cls = 'flex';\nconst useLook = () => ({ cls: 'text-sm p-[25px]' });\nconst A = () => { const { cls } = useLook(); return <i className={cls} />; };", ['p-[25px]']],
-  ['classes.js:321 member writes, push, Object.assign', "const LOOK = {};\nLOOK.a = 'bg-red-500 p-[21px]';\nLOOK['b'] = 'dark:bg-ink';\nconst parts = ['flex'];\nparts.push('p-[22px]');\nconst o = {};\nObject.assign(o, { k: 'z-10' });", ['dark:bg-ink', 'p-[21px]', 'p-[22px]', 'z-10']],
+  ['classes.js:321 member writes, push, Object.assign', "const LOOK = {};\nLOOK.a = 'bg-red-500 p-[21px]';\nLOOK['b'] = 'dark:bg-ink';\nconst parts = ['flex'];\nparts.push('p-[22px]');\nconst o = {};\nObject.assign(o, { k: 'duration-150' });", ['dark:bg-ink', 'duration-150', 'p-[21px]', 'p-[22px]']],
   ['classes.js:195 this. chains', "class B extends Component { look = 'text-sm p-[23px]'; render() { return <i className={this.look} />; } }", ['p-[23px]']],
   ['classes.js:330 props by reference and style in props', "const p = { className: 'p-[24px]' };\nconst A = () => createElement('div', p);", ['p-[24px]']],
-  ['eslint.config.js:14 classes in the shipped html', '<body class="z-50 p-[13px] dark:bg-ink grid-cols-3"></body>', ['dark:bg-ink', 'grid-cols-3', 'p-[13px]', 'z-50']],
+  ['eslint.config.js:14 classes in the shipped html', '<body class="duration-150 p-[13px] dark:bg-ink grid-cols-3"></body>', ['dark:bg-ink', 'duration-150', 'grid-cols-3', 'p-[13px]']],
 ];
 
 for (const [route, raw, caught] of PROBES) {

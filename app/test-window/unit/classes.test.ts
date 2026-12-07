@@ -35,7 +35,7 @@ test('classify: Keel\'s tokens and structural utilities are legal', () => {
 });
 
 test('classify: an off-list class from a closed scale or from Tailwind\'s default is refused as off-list', () => {
-  for (const cls of ['text-sm', 'bg-red-500', 'p-5', 'p-2', 'rounded-2xl', 'font-bold', 'font-semibold', 'leading-7', 'border-2', 'opacity-50', 'z-10', 'duration-150', 'shadow-lg', 'text-blue', 'text-ok', 'bg-surface', 'bg-gradient-to-r', 'from-primary', 'eyebrow', 'text-eyebrow', 'bg-tint']) {
+  for (const cls of ['text-sm', 'bg-red-500', 'p-5', 'p-2', 'rounded-2xl', 'font-bold', 'font-semibold', 'leading-7', 'border-2', 'opacity-40', 'z-10', 'duration-150', 'shadow-lg', 'text-blue', 'text-ok', 'bg-surface', 'bg-gradient-to-r', 'from-primary', 'eyebrow', 'text-eyebrow', 'bg-tint']) {
     expect(classify(cls), cls).toMatchObject({ legal: false, kind: 'offlist' });
   }
 });
@@ -46,7 +46,9 @@ test('classify: an arbitrary value is refused as arbitrary, with its value', () 
 });
 
 test('classify: a modifier step not on its owner\'s scale is refused as modifier, naming the steps', () => {
-  expect(classify('bg-ink/50')).toMatchObject({ legal: false, kind: 'modifier', value: '50', owner: 'bg-ink', steps: ['disabled', 'hover'] });
+  const modifier = classify('bg-ink/40');
+  expect(modifier).toMatchObject({ legal: false, kind: 'modifier', value: '40', owner: 'bg-ink' });
+  expect(modifier.legal === false && modifier.kind === 'modifier' ? modifier.steps : []).toEqual(expect.arrayContaining(['disabled', 'hover', '50']));
 });
 
 test('classify: the dark: variant is refused anywhere in the variant chain, even on a legal utility', () => {
@@ -59,10 +61,13 @@ test('classify: a variant the closed config does not have (a breakpoint, an arbi
   expect(classify('[&>*]:p-2')).toMatchObject({ legal: false, kind: 'variant', value: '[&>*]' });
 });
 
-test('the closed context empties every scale Keel does not declare: no z-, duration- or shadow- class is emittable', () => {
+test('the closed context empties every scale Keel does not declare: only Keel\'s z step, no duration or shadow class is emittable', () => {
   const list: string[] = emittableClasses;
   expect(list).toContain('p-xs');
-  expect(list.some((c) => /^(z|duration|delay|blur|scale|rotate)-/.test(c))).toBe(false);
+  expect(list).toContain('z-popup');
+  expect(list.some((c) => /^(duration|delay|blur|scale|rotate)-/.test(c))).toBe(false);
+  expect(list).not.toContain('z-10');
+  expect(list).not.toContain('z-50');
   for (const cls of ['shadow', 'shadow-lg', 'shadow-md']) expect(list).not.toContain(cls);
   expect(closedContext({ spacing: {} }).getClassList()).not.toContain('p-xs');
 });

@@ -35,6 +35,18 @@ test('the page says it runs on fixtures, names the scenario and links each one',
   expect(within(nav).getByRole('link', { name: 'tool-missing' })).toHaveAttribute('aria-current', 'page');
 });
 
+test('a popup view opens its item in the popup over the Board', async () => {
+  render(<BrowserApp search="?state=one-project&view=popup-sign" />);
+  expect(await screen.findByRole('dialog', { name: /Work unit · W1: to sign, the review passed/ })).toBeInTheDocument();
+});
+
+test('the gone popup view opens an item the store no longer holds: Gone at its time, no actions', async () => {
+  render(<BrowserApp search="?state=one-project&view=popup-gone" />);
+  const dialog = await screen.findByRole('dialog', { name: /Work unit · A work unit that left the store/ });
+  expect(within(dialog).getByText(/^Gone at /)).toBeInTheDocument();
+  expect(within(dialog).getByText('No actions: the item is gone.')).toBeInTheDocument();
+});
+
 test('?page=parts draws the parts page in place of the banner and the app', () => {
   render(<BrowserApp search="?page=parts" />);
   expect(screen.getByRole('heading', { level: 1, name: 'Parts' })).toBeInTheDocument();

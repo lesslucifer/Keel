@@ -59,6 +59,8 @@ export default {
       'on-warn': token('on-warn'),
       // A problem, a fallback or an error, always in words.
       problem: token('problem'),
+      // E-APPBUILD.W6: the dim layer under the popup; chrome, no state meaning (one-meaning-per-colour).
+      dim: token('dim'),
     },
     // An 8px scale, a 4px half step for tight inline gaps, mx3a's 14px row, and two heights.
     spacing: {
@@ -108,6 +110,8 @@ export default {
       grip: '6px',
       // E-APPBUILD.W4: the dot of a compact pill (its height is the 8px spacing step).
       dot: '8px',
+      // E-APPBUILD.W6: the popup, as wide as most of the window.
+      popup: '88%',
     },
     // A button's least width, so a short label or a lone icon never makes a speck: normal and small.
     minWidth: {
@@ -134,6 +138,24 @@ export default {
       none: 'none',
       full: '100%',
       column: '720px',
+      // E-APPBUILD.W6: the popup's most width (the design's 960 px).
+      popup: '960px',
+    },
+    // E-APPBUILD.W6: the popup is at most most of the window tall; its body scrolls.
+    maxHeight: {
+      popup: '88%',
+    },
+    // E-APPBUILD.W6: the popup's one z step.
+    zIndex: {
+      popup: '30',
+    },
+    // E-APPBUILD.W6: a running action's spinner; motion-reduce:animate-none holds it still.
+    animation: {
+      spin: 'spin 1s linear infinite',
+      none: 'none',
+    },
+    keyframes: {
+      spin: { to: { transform: 'rotate(360deg)' } },
     },
     fontFamily: {
       // The Mac's own font (DEC-72): no font file ships. The system sans stands in for Inter and DM Sans.
@@ -198,6 +220,8 @@ export default {
       disabled: '0.45',
       // An outline pill's hover, a wash of ink: 6% by day, 10% by night (styles.css).
       hover: 'var(--hover-alpha)',
+      // E-APPBUILD.W6: the dim layer's strength, on the dim chrome colour.
+      50: '0.5',
     },
     // Scales with no magnitude, declared anyway: an undeclared scale is emptied by the lint rule, so
     // each holds exactly the members the window draws from.
