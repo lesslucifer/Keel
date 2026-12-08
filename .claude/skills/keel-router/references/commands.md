@@ -60,7 +60,7 @@ cd $WT && keel mr confirm wu $T --as $ID --target epic/$E --report docs/work/<da
 # epic: the owner signs (key-backed for the router to merge); the router merges into main and pushes
 cd $EWT && keel mr confirm epic $T --as $ID --report docs/.archive/<date>-<slug>-epic-result.html
 <launcher> merge epic/$E $T           # router; a non-key sign-off: the owner merges
-<launcher> push main                  # router
+<launcher> push main                  # router; after the owner's hand merge too (ruling of 2026-12-08)
 # a task into its WU, main into an epic: the router, no sign-off
 <launcher> merge wu/$E/${W}_<task> <tip>
 <launcher> sync epic/$E
@@ -513,7 +513,9 @@ its branch.
 
 ### Push
 
-main is ahead of origin after the owner's own epic merge: the predefined push, a `notice`.
+After the owner's own epic merge you push main yourself (`<launcher> push main`), with no item. This item is
+only for a push the launcher could not finish (a key needing a touch, a timeout): main is ahead of origin and the
+push is his. The predefined push, a `notice`.
 
 <!-- app-mode-example -->
 ```json

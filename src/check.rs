@@ -1,5 +1,5 @@
 //! `keel check` (UC-GATE-4): lint alone, then the named stages side by side, each cached by the
-//! paths it reads (E-APPCHECK.W2).
+//! paths it reads (E-APPCHECK.W2); the push gate runs them one after the other (E-PUSHGATE.W1).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -37,6 +37,15 @@ pub(crate) struct Stage {
     pub(crate) run: String,
     pub(crate) budget: Option<Duration>,
     pub(crate) paths: Option<Vec<String>>,
+}
+
+/// How the stages that need a run share the machine. The push gate runs while other work goes on (a
+/// router, workers, the owner's apps) and two whole suites at once starve under that load; a commit,
+/// a merge and `keel check` keep the faster side-by-side run.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) enum Order {
+    SideBySide,
+    OneByOne,
 }
 
 /// `"25s"`, `"1.5s"`, `"2m"`, `"500ms"` - a time budget.
@@ -198,10 +207,10 @@ fn run_stage(repo: &Path, s: &Stage, spool: &Path) -> Result<bool, String> {
     Ok(ok)
 }
 
-/// `keel check`: lint alone, then every stage whose key is not cached green, all at once. `full`
+/// `keel check`: lint alone, then every stage whose key is not cached green, in `order`. `full`
 /// (the merge into main, an epic's preflight) keys every stage on the whole tree, so a wrong path
 /// list can skip a stage on a branch but never on main.
-pub(crate) fn check(repo: &Path, cfg: &Config, full: bool) -> Result<i32, String> {
+pub(crate) fn check(repo: &Path, cfg: &Config, full: bool, order: Order) -> Result<i32, String> {
     use std::io::Write;
     let stages = stages(&cfg.check).map_err(|e| format!("keel: bad .keel/config.toml: {e}"))?;
     let lint_budget =
@@ -255,16 +264,20 @@ pub(crate) fn check(repo: &Path, cfg: &Config, full: bool) -> Result<i32, String
     }
     let _ = std::io::stdout().flush();
     ran |= !todo.is_empty();
-    let results: Vec<_> = std::thread::scope(|sc| {
-        let handles: Vec<_> = todo
-            .iter()
-            .map(|(s, _, _)| {
-                let spool = dir.join(format!("{}.out", s.name));
-                sc.spawn(move || run_stage(repo, s, &spool))
-            })
-            .collect();
-        handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("keel: a stage thread panicked".into()))).collect()
-    });
+    let spool = |s: &Stage| dir.join(format!("{}.out", s.name));
+    let results: Vec<_> = match order {
+        Order::OneByOne => todo.iter().map(|(s, _, _)| run_stage(repo, s, &spool(s))).collect(),
+        Order::SideBySide => std::thread::scope(|sc| {
+            let handles: Vec<_> = todo
+                .iter()
+                .map(|(s, _, _)| {
+                    let spool = spool(s);
+                    sc.spawn(move || run_stage(repo, s, &spool))
+                })
+                .collect();
+            handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err("keel: a stage thread panicked".into()))).collect()
+        }),
+    };
     for ((s, file, key), r) in todo.iter().zip(results) {
         match r {
             Ok(true) => save(file, key)?,

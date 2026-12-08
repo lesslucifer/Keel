@@ -268,7 +268,8 @@ cow() { cp -pR --reflink=always "$1" "$2" 2>/dev/null || { rm -rf "$2"; [ "$(una
 # whole group is killed, one "timed out" line printed, and it returns 124; else CMD's status. The launcher
 # runs pnpm and cargo inside the router's worktree add, so a hung one must never hang the add.
 # macOS has no timeout(1): a background job under set -m leads its own group, so killing
-# -<pid> takes the job's children too. KEEL_LAUNCHER_BOUND overrides SECS (for tests only).
+# -<pid> takes the job's children too. KEEL_LAUNCHER_BOUND overrides SECS (for tests only); it never bounds a push
+# (remote_git: [push] wait_seconds).
 bound() {
   bd_s=${KEEL_LAUNCHER_BOUND:-$1} bd_w=$2; shift 2
   set -m; "$@" < /dev/null > /dev/null 2>&1 & bd_p=$!; set +m
@@ -1210,10 +1211,11 @@ fi
 # decide as before. The only approval is the owner's mr note on the exact tip, read from git: a message,
 # a report or a brief never is.
 #   merge wu/<E>/<slug> <40-hex tip>        into epic/<E>, signed (keel verify-dod wu ... --no-receipt)
-#   merge epic/<E> <40-hex tip>             into main, signed with a key (owner ruling 1)
+#   merge epic/<E> <40-hex tip>             into main, signed with a key (owner ruling 1; its push half was replaced 2026-12-08)
 #   merge wu/<E>/<wu>_<task> <40-hex tip>   into wu/<E>/<wu>: no sign-off, the WU's covers its code
 #   sync epic/<E>                           main's tip into epic/<E>: no sign-off
-#   push main|epic/<E>                      to origin only, the same name on both sides
+#   push main|epic/<E>                      to origin only, the same name on both sides (owner ruling 2026-12-08:
+#                                           whoever merges pushes; after the owner's hand merge, the router pushes)
 # Before a merge: the tip argument is the branch tip now (git merges that sha, so a commit landing later
 # is not merged); the branch is not in the target yet; the sign-off holds; the target is checked out in
 # exactly one worktree, linked as git made it, clean (untracked files too), with no busy session but a
@@ -1226,23 +1228,46 @@ fi
 # Push: GIT_TERMINAL_PROMPT=0, no askpass, ssh in batch mode (a key that needs a passphrase or a touch
 # fails at once: the owner pushes), bounded; no force, tag, delete or other remote; the remote URL and
 # git's "To" line are never printed; origin must be the URL pinned in .keel/config.toml [push] origin, with
-# no pushurl or insteadOf rewrite, and ssh is the launcher's, never core.sshCommand. main is pushed only
-# when each first-parent commit it adds over origin/main is a merge whose second parent carries a
-# key-backed sign-off, verified (key_signed). Known older risk, not closed here: git still reads the
+# no pushurl or insteadOf rewrite, and ssh is the launcher's, never core.sshCommand. The push (its pre-push
+# gate runs the whole check) waits [push] wait_seconds (default 900); past it, the push's process group is
+# killed and its scratch checkout removed (scratch_sweep). main is pushed only when each first-parent commit
+# it adds over origin/main is a plain merge whose second parent carries a sign-off the gate accepts
+# (gate_signed; the owner's ruling of 2026-12-08 replaced ruling 1's key-backed one for the push: a same-user
+# process that signs by name can now have main pushed - recorded in DEC-84 and DEC-104). Known
+# older risk, not closed here: git still reads the
 # shared git dir's config and hooks on a merge (the pre-merge-commit hook runs); workers are denied
 # writing them (the file guard, DEC-37 and DEC-104), and git_dirs_ok checks the admin dirs.
 rm_keel=${ROUTER_KEEL:-keel}
+rg_lim=
 mg_seg='[a-z0-9][a-z0-9-]\{0,40\}' mg_epic='E-[A-Z0-9]\{1,16\}'
 # printable: control characters out, user:password@ out of any URL
 mg_clean() { tr -d '\000-\011\013-\037\177' | sed -e 's#\(://\)[^/@[:space:]]*@#\1#g' | cut -c1-300; }
 # the mr note on $1, as JSON (empty: none)
 mr_note() { git -c core.fsmonitor=false -C "$ROOT" notes --ref=mr show "$1" 2>/dev/null || :; }
-# key_signed TIP TARGET: a key-backed sign-off, judged by keel itself and never by the note's own words
-# (a note any writer of refs/notes/mr can forge): keel verify-dod epic TIP --target TARGET --no-receipt
-# --key-signed is green - check 8 verifies the signature, and the signer's tier in TARGET's committed
-# roster, by keel's own rule under the configured tiers, is key.
-key_signed() {
-  (cd "$ROOT" && "$rm_keel" verify-dod epic "$1" --target "$2" --no-receipt --key-signed > /dev/null 2>&1)
+# gate_signed TIP TARGET: a sign-off the gate accepts, judged by keel (check 8 under TARGET's roster and tiers)
+gate_signed() {
+  (cd "$ROOT" && "$rm_keel" verify-dod epic "$1" --target "$2" --no-receipt > /dev/null 2>&1)
+}
+# scratch_sweep: after a killed push, removes each keel-push-proof.<pid> scratch checkout (with its lock and its
+# worktree entry) in ROOT's git dir whose keel no longer runs (ps, any user's process). A name that is a link is
+# only unlinked, never followed. ss_n counts what was removed, ss_k what was kept (a keel still running: the next
+# push's own sweep, which reads the lock, removes it).
+scratch_sweep() {
+  ss_n=0 ss_k=0
+  ss_gd=$(git -C "$ROOT" rev-parse --absolute-git-dir 2>/dev/null) || return 0
+  for ss_l in "$ss_gd"/keel-push-proof.*.lock; do
+    [ -f "$ss_l" ] && [ ! -L "$ss_l" ] || continue
+    ss_d=${ss_l%.lock} ss_pid=${ss_d##*.}
+    expr "x$ss_pid" : 'x[0-9][0-9]*$' > /dev/null || continue
+    if ps -p "$ss_pid" > /dev/null 2>&1; then ss_k=$((ss_k + 1)); continue; fi
+    if [ -L "$ss_d" ]; then rm -f -- "$ss_d"
+    else
+      git -c core.fsmonitor=false -C "$ROOT" worktree remove --force "$ss_d" > /dev/null 2>&1 || :
+      rm -rf -- "$ss_d"
+    fi
+    rm -f -- "$ss_l"; ss_n=$((ss_n + 1))
+  done
+  [ "$ss_n" -eq 0 ] || git -c core.fsmonitor=false -C "$ROOT" worktree prune > /dev/null 2>&1 || :
 }
 # The target $1 checked out: its worktree in tw, resolved, linked as git made it, clean, with no busy
 # session but the router's own; idle workers there in idle.
@@ -1287,8 +1312,11 @@ run_merge() {
   printf '%s\n' "$mo" | mg_clean | tail -n 40 >&2
   die "the merge of $2 into $3 was refused (the lines above); nothing merged"
 }
-# remote_git WHAT ARGS...: git ARGS against origin from ROOT, bounded (KEEL_LAUNCHER_BOUND s), no prompt, the launcher's
-# ssh (never core.sshCommand), git's "To" lines and any user:password@ out; its output in rg_out; a failure dies
+# remote_git WHAT ARGS...: git ARGS against origin from ROOT, bounded (rg_lim s - the push's [push] wait_seconds, which
+# KEEL_LAUNCHER_BOUND never overrides - else KEEL_LAUNCHER_BOUND, else 120), no
+# prompt, the launcher's ssh (never core.sshCommand), git's "To" lines and any user:password@ out; its output in rg_out;
+# a failure dies; a timeout kills the process group, waits up to 10 s for it to end, sweeps dead scratch checkouts and
+# dies saying what it removed
 remote_git() {
   rg_what=$1; shift
   po=$(mktemp "${TMPDIR:-/tmp}/router-push.XXXXXX") || die "no temp file for the $rg_what output"
@@ -1297,7 +1325,7 @@ remote_git() {
     exec git -c core.sshCommand="ssh -o BatchMode=yes" -c core.fsmonitor=false -c core.askPass= -c credential.interactive=false -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 \
       "$@" ) < /dev/null > "$po" 2>&1 & pp=$!
   set +m
-  ps_t=$(date +%s) ps_lim=${KEEL_LAUNCHER_BOUND:-120} pr=
+  ps_t=$(date +%s) ps_lim=${rg_lim:-${KEEL_LAUNCHER_BOUND:-120}} pr=
   while kill -0 "$pp" 2>/dev/null; do
     if [ $(( $(date +%s) - ps_t )) -ge "$ps_lim" ]; then
       kill -TERM -- "-$pp" 2>/dev/null || kill -TERM "$pp" 2>/dev/null || :
@@ -1307,7 +1335,14 @@ remote_git() {
   done
   r=0; wait "$pp" 2>/dev/null || r=$?; [ -z "$pr" ] || r=$pr
   rg_out=$(grep -v '^To ' "$po" | tr '\t' ' ' | mg_clean | tail -n 20); rm -f -- "$po"
-  [ "$r" -ne 124 ] || die "$rg_what timed out after $ps_lim s: nothing is known to have moved; the owner pushes"
+  if [ "$r" -eq 124 ]; then
+    rg_w=0
+    while kill -0 -- "-$pp" 2>/dev/null && [ "$rg_w" -lt 50 ]; do sleep 0.2 2>/dev/null || sleep 1; rg_w=$((rg_w + 1)); done
+    scratch_sweep
+    rg_sw="$ss_n scratch checkout(s) of a killed push removed"
+    [ "$ss_k" -eq 0 ] || rg_sw="$rg_sw, $ss_k kept while its keel still runs (the next push removes it)"
+    die "$rg_what timed out after $ps_lim s: it was killed with its process group (a push's gate too); $rg_sw; nothing is known to have moved; the owner pushes"
+  fi
   if [ "$r" -ne 0 ]; then printf '%s\n' "$rg_out" >&2; die "$rg_what to origin failed (the lines above): the owner pushes"; fi
 }
 if [ "$mode" = merge ]; then
@@ -1330,7 +1365,7 @@ if [ "$mode" = merge ]; then
     vo=$(cd "$ROOT" && "$rm_keel" verify-dod "$level" "$tip" --target "$target" --no-receipt $ks 2>&1) && vr=0 || vr=$?
     if [ "$vr" -ne 0 ]; then
       printf '%s\n' "$vo" | mg_clean | tail -n 40 >&2
-      [ "$level" != epic ] || die "keel verify-dod epic $tip --target $target --key-signed is red (the lines above): no valid sign-off, or it is not key-backed - an epic merges into main only on a key-backed sign-off (owner ruling 1, 2026-11-29); the owner merges it"
+      [ "$level" != epic ] || die "keel verify-dod epic $tip --target $target --key-signed is red (the lines above): no valid sign-off, or it is not key-backed - an epic merges into main only on a key-backed sign-off (owner ruling 1, 2026-11-29); the owner merges it, then the router pushes main"
       die "keel verify-dod $level $tip --target $target is red (the lines above): no valid sign-off, nothing merged"
     fi
     # check 8 already refuses a tip with no sign-off; this names it plainly, and holds whatever keel answers
@@ -1360,8 +1395,14 @@ if [ "$mode" = push ]; then
   new=$(git -C "$ROOT" rev-parse -q --verify "refs/heads/$b^{commit}") || die "no branch $b"
   # origin is the URL pinned in the committed .keel/config.toml ([push] origin), with no pushurl and no
   # url.*.insteadOf / pushInsteadOf rewrite: a changed .git/config never sends the push elsewhere
-  pin=$(git -C "$ROOT" show "HEAD:.keel/config.toml" 2>/dev/null | awk '/^[ \t]*\[/ { on = /^\[push\]([ \t]+#.*)?$/; next } on && /^origin = "[^"]+"[ \t]*(#.*)?$/ { sub(/^origin = "/, ""); sub(/".*$/, ""); print; exit }')
+  pcfg=$(git -C "$ROOT" show "HEAD:.keel/config.toml" 2>/dev/null) || pcfg=
+  pin=$(printf '%s\n' "$pcfg" | awk '/^[ \t]*\[/ { on = /^\[push\]([ \t]+#.*)?$/; next } on && /^origin = "[^"]+"[ \t]*(#.*)?$/ { sub(/^origin = "/, ""); sub(/".*$/, ""); print; exit }')
   [ -n "$pin" ] || die "no pinned origin: [push] origin in .keel/config.toml at HEAD; the owner pushes"
+  # how long the push (its pre-push gate runs the whole check) may take: [push] wait_seconds, a whole number
+  pwait=$(printf '%s\n' "$pcfg" | awk '/^[ \t]*\[/ { on = /^\[push\]([ \t]+#.*)?$/; next } on && /^[ \t]*wait_seconds[ \t]*=/ { sub(/^[ \t]*wait_seconds[ \t]*=[ \t]*/, ""); sub(/[ \t]*(#.*)?$/, ""); print; exit }')
+  if [ -n "$pwait" ]; then
+    expr "x$pwait" : 'x[1-9][0-9]\{0,3\}$' > /dev/null && [ "$pwait" -le 7200 ] || die "[push] wait_seconds in .keel/config.toml at HEAD must be a whole number of seconds from 1 to 7200: nothing is pushed"
+  else pwait=900; fi
   ourl=$(git -C "$ROOT" config --get remote.origin.url 2>/dev/null) || die "no remote named origin"
   [ "$ourl" = "$pin" ] || die "origin's URL is not the one pinned in .keel/config.toml [push] origin: nothing is pushed; the owner decides"
   ! git -C "$ROOT" config --get-all remote.origin.pushurl > /dev/null 2>&1 || die "origin has a pushurl: nothing is pushed; the owner decides"
@@ -1380,7 +1421,7 @@ if [ "$mode" = push ]; then
     git -C "$ROOT" merge-base --is-ancestor "$old" "$new" || die "$b is not a fast-forward of origin's $b: nothing is forced; the owner decides"
   fi
   if [ "$b" = "$main_b" ]; then
-    # owner ruling 1: each commit main adds is a plain merge of a key-signed tip
+    # the owner's ruling of 2026-12-08: each commit main adds is a plain merge of a tip the gate accepts as signed
     [ -n "$old" ] || die "origin has no $main_b yet: the owner pushes it first"
     for c in $(git -C "$ROOT" rev-list --first-parent "$old..$new"); do
       p2=$(git -C "$ROOT" rev-parse -q --verify "$c^2" 2>/dev/null) || die "$main_b adds $c, which is not a merge: the owner pushes main"
@@ -1389,12 +1430,13 @@ if [ "$mode" = push ]; then
       # the merge's tree is exactly git's merge of its parents: no change made by hand inside it
       mt_tree=$(git -c core.fsmonitor=false -C "$ROOT" merge-tree --write-tree "$p1" "$p2" 2>/dev/null | head -n 1) || mt_tree=
       [ -n "$mt_tree" ] && [ "$mt_tree" = "$(git -C "$ROOT" rev-parse "$c^{tree}")" ] || die "$main_b adds $c, whose tree is not the plain merge of its parents: the owner pushes main"
-      key_signed "$p2" "$p1" || die "$main_b adds $c, whose merged tip $p2 has no key-backed sign-off (owner ruling 1): the owner pushes main"
+      [ -n "$(mr_note "$p2")" ] || die "$main_b adds $c, whose merged tip $p2 carries no mr note: nothing is pushed without the owner's sign-off"
+      gate_signed "$p2" "$p1" || die "$main_b adds $c, whose merged tip $p2 has no sign-off the gate accepts (keel verify-dod epic $p2 --target $p1 is red): the owner pushes main"
     done
   fi
   # the checked sha, never the branch as it is when git runs (a worker can move a shared ref meanwhile), and
   # only over the origin tip ls-remote saw (an empty lease: origin has no such branch), so a moved origin refuses
-  remote_git "git push $b" push --porcelain --no-follow-tags --no-signed --force-with-lease="refs/heads/$b:$old" origin "$new:refs/heads/$b"
+  rg_lim=$pwait; remote_git "git push $b" push --porcelain --no-follow-tags --no-signed --force-with-lease="refs/heads/$b:$old" origin "$new:refs/heads/$b"
   now=$(git -C "$ROOT" rev-parse -q --verify "refs/heads/$b^{commit}") || now=
   if [ "$now" = "$new" ]; then
     [ -n "$old" ] || git -C "$ROOT" branch -q --set-upstream-to="origin/$b" "$b" > /dev/null 2>&1 || :

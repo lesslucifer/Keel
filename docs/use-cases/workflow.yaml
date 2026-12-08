@@ -154,7 +154,9 @@ areas:
           main, or a push. A tree whose content already passed under the same commands is skipped. Keel finds the
           repository from its working directory: git's local environment (an absolute `GIT_DIR` from a linked worktree's
           hook, for one) never reaches the lint and test commands, and a pushed sha other than HEAD is proven in a
-          scratch worktree at that sha (DEC-41). Keel's own `[check] lint` runs `cargo fmt --check` first, then clippy,
+          scratch worktree at that sha (DEC-41), one per push (`<git dir>/keel-push-proof.<pid>`, beside a lock its keel
+          holds; the next push removes any whose lock is free, so a killed push leaves none behind). A push runs the
+          stages one after the other (DEC-80). Keel's own `[check] lint` runs `cargo fmt --check` first, then clippy,
           so a formatted tree is part of what lint proves.
       - id: UC-GATE-5
         title: "docs/infra-only diffs are exempt from evidence"

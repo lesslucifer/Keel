@@ -174,7 +174,7 @@ flowchart LR
   <li>On that archive commit, write the epic's test (e2e) and doc notes, with no <code>--target</code>.</li>
   <li>Write the epic result pair into <code>docs/.archive/</code>.</li>
   <li><code>keel preflight epic</code>, the epic code review, then <code>keel verify-dod epic</code>: only check 8 is red.</li>
-  <li>The owner signs (<code>keel mr confirm epic</code>). On a key-backed one the router merges it into main and pushes; otherwise the owner does (DEC-84).</li>
+  <li>The owner signs (<code>keel mr confirm epic</code>). On a key-backed one the router merges it into main; otherwise the owner does. Either way the router pushes main (DEC-84).</li>
 </ol>
 <h3 id="close-notes">A close commit is judged by its epic-range notes</h3>
 <p>A plain commit whose notes name the epic's base is judged at the close level (checks 1, 2 with e2e, and 6) when it is the pushed tip or changes no code. That makes the archive commit pushable (skill <code>keel-workflow</code> §3, §4).</p>

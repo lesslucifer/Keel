@@ -1,0 +1,69 @@
+artifact: wu-result
+status: ready
+id: E-PUSHGATE.W1
+epic: E-PUSHGATE
+title: "E-PUSHGATE.W1: result - the push gate runs one stage at a time, each push has its own scratch, the launcher waits for it, and the router pushes main"
+date: "2026-12-08"
+page: 2026-12-08-e-pushgate-w1-result.html
+outcome: >-
+  Delivered, all four parts the owner approved on 2026-12-08 ("Fix b to e"). (b) The pre-push hook's check runs
+  the stages one after the other in config order (src/check.rs Order::OneByOne); a commit, a merge, preflight and
+  keel check keep them side by side (Order::SideBySide). (c) Each push proves a non-HEAD sha in its own
+  <git dir>/keel-push-proof.<pid>, beside a lock file its keel holds; the next push removes every scratch whose
+  lock is free, so a killed push leaves nothing behind; a scratch name that is a link is only unlinked, a lock
+  that is not a plain file is never opened, and a free .lock.new over 60 s old is removed (src/main.rs
+  PushScratch). (d) The launcher's push waits [push] wait_seconds (900 s by default, 1 to 7200, an indented key
+  counts); past it the push's process group is killed, the launcher waits up to 10 s for it to end, removes the
+  scratch checkouts of dead keels and says how many it removed and kept (scripts/router-worker.sh remote_git,
+  scratch_sweep); ls-remote keeps the 120 s bound. (e) push main needs each plain merge it adds to have an mr note
+  on its second parent that keel verify-dod epic accepts; the owner's ruling of 2026-12-08 (whoever merges
+  pushes; after his hand merge the router pushes) replaces ruling 1 for the push; the launcher's own epic merge
+  stays key-backed. The accepted risk (a worker running as the owner can build a merge on local main, sign it
+  by name and have it pushed) is recorded in DEC-84 and DEC-104 on the owner's word ("Accept, record it").
+deviations: >-
+  (1) The epic has no plan page and this WU no plan pair: the owner waived them for a hotfix ("no plan, no
+  ceremony beyond the gates"); this result pair is the one governed doc. (2) An independent read-only review of
+  the staged change found one blocker (the accepted risk above, recorded rather than closed on the owner's
+  ruling) and seven smaller points; all were fixed before the owner's rule commit (dde90ef1, 7ab27032,
+  39ccf461), none skipped. (3) The launcher judges a dead scratch by its pid (ps), not by the lock: macOS has
+  no flock(1); a scratch whose keel still runs is kept and the next push's lock-based sweep removes it.
+  (4) Backlog R84 (a push reaching the launcher's bound) closed with part d. (5) Code review round 1 (FAIL on
+  8fc73a25) found one important point: the launcher's push main was tested only with a stub keel. A test now runs
+  the real keel through gate_signed (a by-name epic sign-off ends PUSHED with no receipt note; an unsigned merge and
+  a sign-off bound to another tip are refused); dropping --target or --no-receipt from gate_signed turns it red, so
+  the launcher had no defect and stays unchanged. Of the reviewer's waived nits, those in src/ and tests/ are fixed
+  (a scratch the Rust sweep cannot remove keeps its lock; the two-pushes test holds its stages until released; the
+  launcher test's planted pid is checked dead); the launcher-side ones go to backlog R88.
+evidence: >-
+  Commits on wu/E-PUSHGATE/gate-fix: 59801468 part b; 1a48ba01 part c; 42964e6f the launcher tests for d and e;
+  e42523ce DEC-80, DEC-84, UC-ROUTE-9, UC-GATE-4, R84; dde90ef1 the sweep hardening; 7ab27032 its launcher
+  tests; 39ccf461 the accepted risk in DEC-84 and DEC-104; 3e704a18 the owner's rule commit (11 files:
+  scripts/router-worker.sh, both copies of the keel-router and keel-workflow skills, project-router,
+  .keel/config.toml, templates/config.toml, docs/architecture.html). Tests: tests/suite/cli/push_gate.rs (4:
+  stage order under the push hook in scratch and in place, two pushes at once, a killed push swept by the next);
+  src/main.rs units the_push_scratch_sweep_removes_only_unheld_scratches_and_a_claim_holds_its_own and
+  the_push_scratch_sweep_never_follows_a_link_or_opens_a_fifo_and_sweeps_an_old_orphan; tests/suite/router/
+  launcher.rs PushFixture with 4 tests (waits the key, a push past its wait killed with its gate leaving no
+  scratch and a planted link unfollowed, bad wait values refused, push main over a plain-signed merge and never
+  over an unsigned or refused one) and the existing merge/push test's message. After review round 1: 080ff168 (the
+  Rust sweep keeps the lock of a scratch it cannot remove, unit
+  a_scratch_the_sweep_cannot_remove_keeps_its_lock_for_the_next_push), 26b4f81d (launcher.rs
+  push_main_runs_the_real_gate_on_a_by_name_sign_off_and_writes_no_receipt; push_gate.rs hold-based stages; the
+  dead pid checked), and the backlog commit with R88. Full keel check on the tip: see
+  details.
+distillation: >-
+  DEC-80 (workflow-gates.html): the push gate's order and the load numbers behind it. DEC-84 (router-merge.html):
+  whoever merges pushes, the push's wait and clean-up, the accepted risk. DEC-104 (worker-bounds.html): the risk in
+  Not closed. UC-GATE-4 (use-cases/workflow.yaml): one scratch per push. UC-ROUTE-9 and the app-mode text
+  (use-cases/router.yaml). The skills, project-router, architecture page and templates in the rule commit.
+  Backlog R84 closed; R88 opened for the launcher-side review nits.
+follow-ups: >-
+  The app's serial tests' timeouts under load stay with backlog B54 (out of scope here). The real git hooks run
+  the app's installed keel ($HOME/.keel/bin/keel), so parts b and c reach a real push only after an app build
+  ships this keel: the owner's next app release (no row needed; it ships with any build). The launcher's push
+  clean-up gaps the review waived: backlog R88, the next router epic.
+details: >-
+  Full keel check on 3e704a18 with this tree's keel (target/debug/keel check; the PATH keel is 0.3.0), machine quiet
+  at the start (load 5.6, 55 at the end): lint green 0.5 s, app green 84.5 s, rust green 114.0 s (815 tests), wall
+  114.6 s, check green - cached. keel check runs the stages side by side by design; the one-at-a-time order is the
+  push hook's, proven by tests/suite/cli/push_gate.rs, not by a real push (a worker never pushes).
