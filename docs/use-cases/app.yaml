@@ -98,9 +98,11 @@ areas:
           they arrive, with the time it has run and how it ended; Stop… asks once, then interrupts it as Ctrl-C would,
           and a merge stopped half-way says git is mid-merge. A run that needs a passphrase, a password or a PIN fails
           at once and keeps its checked line for a terminal; a key he touches signs. The reason and the code are what
-          he typed, never read from keel's output or a worker's text. Quitting during a run asks first. Tests:
+          he typed, never read from keel's output or a worker's text. The waiver steps take a review that failed as
+          well as one to sign, on the result's own unit. A run shows on the button it was pressed on, running and
+          ended, a router item's too. Quitting during a run asks first. Tests:
           app/test/integration/run-buttons.test.ts (real keel and git), bridge.test.ts; app/test/unit/run-values.test.ts,
-          guards.test.ts; E-APPBUILD.W6: the sign-off and its waiver steps run from the popup's Actions, one button each. Tests: app/test-window/integration/flows.test.tsx (F7), item-detail.test.tsx, popup.test.tsx; the owner's flow-sign.e2e.spec.ts.
+          guards.test.ts; E-APPBUILD.W6: the sign-off and its waiver steps run from the popup's Actions, one button each. Tests: app/test-window/integration/flows.test.tsx (F7), item-detail.test.tsx, popup.test.tsx; the owner's flow-sign.e2e.spec.ts. E-APPBUILD.W9: app/test/unit/waiver-unit.test.ts, run-values.test.ts, app/test-window/unit/acts.test.ts.
         failure: >-
           A run on a moved tip, in a dirty or unlisted folder, for a signer the target's roster does not list, or
           without his confirm; a line, path or commit taken from the window; a reason or code filled in by the app; a

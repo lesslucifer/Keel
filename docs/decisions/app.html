@@ -47,7 +47,7 @@
 
     <h3 id="dec-75">DEC-75 · The window's end-to-end test is Playwright on an unpackaged build</h3>
     <table data-c="dec-75">
-      <tr><th>Choice</th><td>The epic test drives the real window with Playwright's Electron launcher (<code>_electron.launch</code>) on an unpackaged build, on temp repos with the real router scripts. It is part of E-APPLIST's epic test, never a backlog item. What no test reaches (the macOS alert on a signed build, its click, Launch Services) is checked live at the epic's close and recorded in its result.</td></tr>
+      <tr><th>Choice</th><td>The epic test drives the real window with Playwright's Electron launcher (<code>_electron.launch</code>) on an unpackaged build, on temp repos with the real router scripts. It is part of E-APPLIST's epic test, never a backlog item. What no test reaches (the macOS alert on a signed build, its click, Launch Services) is checked live at the epic's close and recorded in its result. <b>E-APPBUILD.W9</b> (owner, 2026-12-08): it runs hidden (DEC-78); each world puts its own git, keel, fake claude and Keel folder first, inheriting no <code>KEEL_*</code>.</td></tr>
       <tr><th>Why</th><td>The window is where the owner sees every item. A test of the main part alone never shows that a router line reaches the screen. The Electron launcher drives the app with no package built.</td></tr>
       <tr><th>Rejected</th><td>Trawler's WebdriverIO run on a built app. An epic test with no window.</td></tr>
     </table>
@@ -77,7 +77,7 @@
     <h3 id="dec-79">DEC-79 · Open asks keel for a doc's roles; the app reads no YAML</h3>
     <table data-c="dec-79">
       <tr><th>Choice</th><td>To find the page to open, Open asks keel each data file's roles, id and page. It runs one read-only command, <code>keel doc-roles &lt;data file&gt;…</code>: no shell, from <code>/</code>, git's locked environment and read timeout, at most 100 files a run. It reads only a <code>doc-roles/v1</code> answer. Any other answer gives no role. A keel with no <code>doc-roles</code> makes Open say "update keel". No keel found makes it ask you to choose one. The app keeps no YAML reader.</td></tr>
-      <tr><th>Why</th><td>Exact agreement with <code>keel verify-doc</code>: Open finds the page keel checks and the sign-off attests, and refuses what keel refuses. A copy of keel's reading in the app disagreed on valid YAML. It missed 9 of this repository's historic data files, and nothing tied it to a role keel adds. Owner ruling of 2026-11-23, after E-APPLIST.W12's review round 1.</td></tr>
+      <tr><th>Why</th><td>Exact agreement with <code>keel verify-doc</code>: Open finds the page keel checks and the sign-off attests, and refuses what keel refuses. A copy of keel's reading in the app disagreed on valid YAML. Owner ruling of 2026-11-23, after E-APPLIST.W12's review round 1.</td></tr>
       <tr><th>Rejected</th><td>The app's own YAML reader, held to keel by a shared case table. A YAML package in the app: another reader that can drift, and an install. Finding a doc's role from its file name.</td></tr>
     </table>
 
