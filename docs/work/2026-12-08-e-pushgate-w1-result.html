@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keel — E-PUSHGATE.W1 result: a push that survives a busy machine</title>
+</head>
+<body>
+  <header class="doc-hero">
+    <div class="inner">
+      <h1>E-PUSHGATE.W1 · Result: a push that survives a busy machine</h1>
+      <p>The push gate runs one suite at a time, each push has its own scratch copy, the launcher waits long enough and cleans up when it gives up, and the router pushes main after any merge the gate accepts.</p>
+      <div class="meta">Ready v1 · 2026-12-08 · Keel · T3 work unit result · data file beside it</div>
+    </div>
+  </header>
+  <main>
+
+<h2 id="happened">What happened</h2>
+<p data-c="happened">Pushes failed because the gate ran the Rust and app suites side by side on a machine already at load 22-33, so each took far longer than its 2-4 minutes alone. Now the push gate runs them one after the other. Each push checks its commit in a scratch copy of its own, and a killed push's copy is removed by the next push. The launcher waits up to 15 minutes by default (the <code>[push] wait_seconds</code> setting). When it gives up, it kills the push with its gate, removes the scratch copy and says what it removed. The router now pushes main after any merge whose sign-off the gate accepts, your hand merges too. A worker could abuse this (it can sign a merge by name); you accepted that risk, and DEC-84 records it.</p>
+
+<h2 id="checks">Know it is done when</h2>
+<table data-c="checks">
+  <thead><tr><th>Your check (the brief)</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>The push gate's stages run in order and never overlap</td><td>Met: tested in the scratch copy and in place.</td></tr>
+    <tr><td>Two pushes never share a scratch copy; a killed push leaves none</td><td>Met: tested with two pushes at once and a killed one.</td></tr>
+    <tr><td>The push waits the setting; on timeout nothing is left behind</td><td>Met: a slow gate ends PUSHED; a gate past its wait is killed and leaves nothing.</td></tr>
+    <tr><td>Main pushes over a merge signed by name; an unsigned one is refused</td><td>Met: both tested in a temp repo.</td></tr>
+  </tbody>
+</table>
+
+<h2 id="example">One run, for real</h2>
+<ol data-c="example">
+  <li>The full check on the tip, with the machine quiet: lint, then the app suite (84.5 s) and the Rust suite (114.0 s, 815 tests), all green.</li>
+  <li>The push tests start the real pre-push hook on a temp repo: the stages log start and end, and the log reads rust start, rust end, app start, app end.</li>
+</ol>
+
+<h2 id="diff">Differences from the plan</h2>
+<ul data-c="diff">
+  <li>No plan: you waived it for this hotfix.</li>
+  <li>An independent review found the push risk and seven smaller points; all were fixed before your rule commit.</li>
+  <li>The launcher can only see whether a push's process is still alive, not its lock, so a copy it cannot remove waits for the next push.</li>
+</ul>
+
+<h2 id="left">What is left</h2>
+<ul data-c="left">
+  <li>The review, then your sign-off and the merge; the router stages them.</li>
+  <li>Your real pushes get this only once an app build ships this keel; the git hooks run the app's copy.</li>
+  <li>The app tests' timeouts under load stay with backlog B54.</li>
+</ul>
+
+<p>For an agent: see the data file.</p>
+
+  </main>
+  <script type="module" src="https://htmldoc.wfomobile.com/htmldoc.js"></script>
+</body>
+</html>
