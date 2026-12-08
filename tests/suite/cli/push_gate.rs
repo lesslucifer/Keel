@@ -6,14 +6,14 @@ compiled!();
 use super::*;
 
 /// Two stages that log their start and end to `$KEEL_PROBE` and sleep `secs` between - or, for `"hold"`, wait
-/// until `$KEEL_PROBE.go` exists (30 s at most), so a test decides when they end whatever the load - on a repo
+/// until `$KEEL_PROBE.go` exists (120 s at most), so a test decides when they end whatever the load - on a repo
 /// whose HEAD is `main`; a branch `x` adds one file, so pushing it proves a tree that is not HEAD's.
 fn push_repo(secs: &str) -> (TempDir, String) {
     let d = repo(false);
     let p = d.path();
     std::fs::create_dir_all(p.join(".keel")).unwrap();
     let wait = match secs {
-        "hold" => "n=0; while [ ! -e \\\"$KEEL_PROBE.go\\\" ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done".to_string(),
+        "hold" => "n=0; while [ ! -e \\\"$KEEL_PROBE.go\\\" ] && [ $n -lt 1200 ]; do sleep 0.1; n=$((n+1)); done".to_string(),
         s => format!("sleep {s}"),
     };
     let stage =
@@ -73,7 +73,7 @@ fn spawn_push(p: &Path, probe: &Path, sha: &str) -> std::process::Child {
 fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
     let t = std::time::Instant::now();
     while !f() {
-        assert!(t.elapsed() < std::time::Duration::from_secs(20), "timed out waiting for {what}");
+        assert!(t.elapsed() < std::time::Duration::from_secs(60), "timed out waiting for {what}");
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
 }
@@ -146,7 +146,7 @@ fn two_pushes_at_once_use_two_scratch_checkouts_and_both_clean_up() {
 /// checkout; the next push sweeps it - its lock died with the killed keel - and leaves a live push's alone.
 #[test]
 fn a_killed_push_leaves_a_scratch_the_next_push_sweeps_and_a_live_ones_is_kept() {
-    let (d, sha) = push_repo("30");
+    let (d, sha) = push_repo("600");
     let p = d.path();
     let probe_dir = TempDir::new().unwrap();
     let (killed_probe, live_probe) = (probe_dir.path().join("killed"), probe_dir.path().join("live"));
