@@ -7,7 +7,7 @@
 import type { LiveAction, LiveLevel, LiveRow, Run, View } from '../shared/contract.ts';
 import { resultItemId } from '../shared/items.ts';
 import { epicOfBranch, wuOfBranch } from '../shared/names.ts';
-import { itemRunCode, runCode } from '../shared/run.ts';
+import { actionRunCode, itemRunCode, runCode } from '../shared/run.ts';
 import type { Request } from './bridge.ts';
 import { elapsedText, runStateText } from './hooks.ts';
 
@@ -70,23 +70,27 @@ export function opensOf(row: LiveRow, act: LiveAction, where: ActWhere, unitOf: 
   return act.kind === 'sign-off' && unitOf(act) !== null;
 }
 
-/** The newest run of the action `id` started from the item `code`, by the one shared run code. */
 /** Whether `run` was started on the item `item` (a run code): its own item, or the router item it was pressed on (E-APPBUILD.W9). */
 const onItem = (run: Run, item: string): boolean => run.item === item || run.from?.item === item;
 
+/** The run kinds of a sign-off and its waiver steps: the only runs on its git unit that are the sign-off's own. */
+const SIGN_KINDS: ReadonlySet<Run['kind']> = new Set(['sign', 'waive', 'waive-confirm', 'accept']);
+
 /**
- * The newest run of an action: its own (item and action), one pressed on it (a git item's run, E-APPBUILD.W9), or one
- * on its git unit (a sign-off's waiver steps run there from the popup, naming the unit).
+ * The newest run of an action: its own (item and action), one pressed on it (a git item's run, E-APPBUILD.W9), or a
+ * sign-off or waiver-step run on its git unit (the waiver steps run there from the popup, naming the unit). A merge
+ * on the same result is never the sign-off's.
  */
 function runOf(runs: readonly Run[], code: string, id: string, unit: string | null = null): Run | null {
   const item = itemRunCode(code);
-  const action = runCode(id, 25);
+  const action = actionRunCode(id);
   const onUnit = unit === null ? null : itemRunCode(unit);
   let newest: Run | null = null;
   for (const run of runs) {
     const own = run.item === item && run.action === action;
     const pressed = run.from?.item === item && run.from.action === action;
-    if (!own && !pressed && run.item !== onUnit) continue;
+    const onItsUnit = run.item === onUnit && SIGN_KINDS.has(run.kind);
+    if (!own && !pressed && !onItsUnit) continue;
     if (newest === null || Date.parse(run.startedAt) >= Date.parse(newest.startedAt)) newest = run;
   }
   return newest;

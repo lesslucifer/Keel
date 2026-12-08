@@ -3,7 +3,7 @@
 // a real Mac's. Never part of the shipped page: only browser.tsx and the window's tests import fake/.
 
 import type { AppState, GitFacts, HistoryItem, HistoryRow, Item, RouterInfo, Run, Terminal, Tool, ToolState, Unit, View } from '../../shared/contract.ts';
-import { itemRunCode, runCode } from '../../shared/run.ts';
+import { actionRunCode, itemRunCode, runCode } from '../../shared/run.ts';
 import { WINDOW_BUILD } from '../build.ts';
 import { countsOf, itemId, itemsOf } from '../../shared/items.ts';
 import { buildLive, emptyLive, type Leveller } from '../../shared/live.ts';
@@ -548,7 +548,7 @@ const popupView = (item: string): View =>
 export const POPUP_RUN: Run = {
   project: 'p0a1b2c3d',
   item: itemRunCode('e-popup-w6'),
-  action: runCode('sign', 25),
+  action: actionRunCode('sign'),
   branch: 'wu/E-POPUP/w1-sign',
   kind: 'sign',
   line: 'keel mr confirm wu 1111111111111111111111111111111111111111 --as you',

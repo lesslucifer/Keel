@@ -48,7 +48,7 @@ import { Runs, folderOfBranch, headOfFolder, runsOfMain, terminalFolder, type Co
 import { RunTerminals } from './terminal/views.ts';
 import { Dock } from './terminal/dock.ts';
 import { RunPoster } from './run/poster.ts';
-import { itemRunCode, runCode } from '../shared/run.ts';
+import { actionRunCode, itemRunCode, runCode } from '../shared/run.ts';
 import { runRouter } from './router/client.ts';
 import { psStartAsync } from './router/run-file.ts';
 import { inboxArmed, writeInbox } from './router/inbox.ts';
@@ -599,7 +599,7 @@ async function start(): Promise<void> {
   const runCommand = async (kind: RunKind, item: Item, view: View, typed: { reason?: string; code?: string; message?: string }, from?: PressFrom) => {
     const u = await unitParts(view);
     if (typeof u === 'string') return { done: false, why: u };
-    const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne, log, command: commandStarter, main: u.project.path, ...(from === undefined ? {} : { pressed: { item: itemRunCode(from.code), action: runCode(from.action, 25) } }) };
+    const runParts: RunParts = { appDir, project: u.project, git: u.git, keel: u.keel, runOptions: parts.runOptions, ...(u.runner === undefined ? {} : { runner: u.runner }), confirm: confirmRun, choose: chooseOne, log, command: commandStarter, main: u.project.path, ...(from === undefined ? {} : { pressed: { item: itemRunCode(from.code), action: actionRunCode(from.action) } }) };
     return recordRun(presses, u.project.path, kind, item, from, (onEnd) => runs.start(kind, item, view, typed, runParts, onEnd));
   };
   // E-APPRUN.W3: every run in a run terminal: the line's words are checked, then the view, output file and lines.

@@ -178,6 +178,9 @@ test('E-APPBUILD.W9: a waiver step runs on the sign-off\'s git unit, and the sig
   expect(entries[0]?.run?.kind).toBe('waive');
   expect(entries[1]?.run).toBeNull();
   expect(entriesOf(rowOf([SIGN, MERGE]), [waive], null, 'popup')[0]?.run).toBeNull();
+  // A merge on the same result (a waived review, signed, now to merge) is never the sign-off's run (review lead a).
+  const merge: Run = { ...runOf('running', 'merge'), item: itemRunCode(unit), action: runCode('merge', 25), kind: 'merge' };
+  expect(entriesOf(row, [merge], null, 'popup')[0]).toMatchObject({ id: 'sign', run: null, running: false });
 });
 
 test('a command is off while the router catches up; a predefined action is not', () => {

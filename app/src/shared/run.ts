@@ -22,3 +22,12 @@ export function runCode(text: string, cap: number): string {
  * every layer names a run the same way and no site re-derives the 41 (epic review round 2, finding 2).
  */
 export const itemRunCode = (text: string): string => runCode(text, RUN_CODE_CAP);
+
+/** The cap of an action's run code: an action id or a run kind (E-APPRUN.W3). */
+export const ACTION_CODE_CAP = 25;
+
+/**
+ * The run code of an action (an action id, or a run kind): `runCode` at ACTION_CODE_CAP, so the main part that stores
+ * a run and the window that finds it for a button never derive the cap twice (E-APPBUILD.W9 review lead).
+ */
+export const actionRunCode = (text: string): string => runCode(text, ACTION_CODE_CAP);
