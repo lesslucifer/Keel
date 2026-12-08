@@ -5,15 +5,19 @@ compiled!();
 
 use super::*;
 
-/// Two stages that log their start and end to `$KEEL_PROBE` and sleep `secs` between, on a repo whose
-/// HEAD is `main`; a branch `x` adds one file, so pushing it proves a tree that is not HEAD's.
+/// Two stages that log their start and end to `$KEEL_PROBE` and sleep `secs` between - or, for `"hold"`, wait
+/// until `$KEEL_PROBE.go` exists (30 s at most), so a test decides when they end whatever the load - on a repo
+/// whose HEAD is `main`; a branch `x` adds one file, so pushing it proves a tree that is not HEAD's.
 fn push_repo(secs: &str) -> (TempDir, String) {
     let d = repo(false);
     let p = d.path();
     std::fs::create_dir_all(p.join(".keel")).unwrap();
-    let stage = |n: &str| {
-        format!("[[check.stage]]\nname = \"{n}\"\nrun = \"echo start-{n} >> \\\"$KEEL_PROBE\\\"; sleep {secs}; echo end-{n} >> \\\"$KEEL_PROBE\\\"\"\n")
+    let wait = match secs {
+        "hold" => "n=0; while [ ! -e \\\"$KEEL_PROBE.go\\\" ] && [ $n -lt 300 ]; do sleep 0.1; n=$((n+1)); done".to_string(),
+        s => format!("sleep {s}"),
     };
+    let stage =
+        |n: &str| format!("[[check.stage]]\nname = \"{n}\"\nrun = \"echo start-{n} >> \\\"$KEEL_PROBE\\\"; {wait}; echo end-{n} >> \\\"$KEEL_PROBE\\\"\"\n");
     std::fs::write(
         p.join(".keel/config.toml"),
         format!("[check]\nlint = \"true\"\n{}{}[branches]\nmain = \"main\"\n[docs]\nroot = \"docs/\"\n", stage("rust"), stage("app")),
@@ -116,7 +120,7 @@ fn the_push_gate_proving_the_clean_head_in_place_also_runs_one_stage_at_a_time()
 /// second remove the first's), both end green, and neither leaves its checkout behind.
 #[test]
 fn two_pushes_at_once_use_two_scratch_checkouts_and_both_clean_up() {
-    let (d, sha) = push_repo("2");
+    let (d, sha) = push_repo("hold");
     let p = d.path();
     let probe_dir = TempDir::new().unwrap();
     let (pa, pb) = (probe_dir.path().join("a"), probe_dir.path().join("b"));
@@ -125,6 +129,9 @@ fn two_pushes_at_once_use_two_scratch_checkouts_and_both_clean_up() {
     let b = spawn_push(p, &pb, &sha);
     wait_for("both pushes in a stage", || !probe_lines(&pa).is_empty() && !probe_lines(&pb).is_empty());
     let live = scratches(p);
+    for go in [&pa, &pb] {
+        std::fs::write(go.with_extension("go"), "").unwrap();
+    }
     let (oa, ob) = (a.wait_with_output().unwrap(), b.wait_with_output().unwrap());
 
     assert_eq!(live.len(), 2, "two live pushes shared one scratch checkout: {live:?}");

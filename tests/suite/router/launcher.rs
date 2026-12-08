@@ -1417,9 +1417,16 @@ fn a_push_past_its_wait_is_killed_with_its_gate_and_leaves_no_scratch_behind() {
     let victim = f.d.join("victim");
     f.g(&f.repo, &["worktree", "add", "-q", "--detach", victim.to_str().unwrap(), "main"]);
     std::fs::write(victim.join("keep"), "k").unwrap();
-    let mut gone = common::cmd("true").spawn().unwrap();
-    gone.wait().unwrap();
-    let dead = format!("keel-push-proof.{}", gone.id());
+    // a pid that is dead now: spawned and reaped, and checked free (ps finds no process) just before use
+    let dead_pid = || loop {
+        let mut gone = common::cmd("true").spawn().unwrap();
+        gone.wait().unwrap();
+        let pid = gone.id().to_string();
+        if !common::cmd("ps").args(["-p", &pid]).stdout(Stdio::null()).status().unwrap().success() {
+            break pid;
+        }
+    };
+    let dead = format!("keel-push-proof.{}", dead_pid());
     std::os::unix::fs::symlink(&victim, gd.join(&dead)).unwrap();
     std::fs::write(gd.join(format!("{dead}.lock")), "").unwrap();
     let t = Instant::now();
@@ -1480,4 +1487,128 @@ fn push_main_takes_a_plain_signed_merge_and_refuses_an_unsigned_or_refused_one()
     let (c, _, e) = f.run(&["push", "main"]);
     assert!(c == 2 && e.contains("no sign-off the gate accepts"), "a sign-off the gate refuses: {e}");
     assert_eq!(f.origin_has("main"), Some(pushed), "main reached origin over an ungated merge");
+}
+
+/// E-PUSHGATE.W1 review round 1: `push main` through the real keel, never a stub. The owner's hand merge of an
+/// epic signed by name (username tier) reaches origin, and the gate run leaves no receipt note; a merge whose tip
+/// has no sign-off, or whose sign-off sits on another commit, is refused and origin keeps what it had.
+#[test]
+fn push_main_runs_the_real_gate_on_a_by_name_sign_off_and_writes_no_receipt() {
+    let t = TempDir::new().unwrap();
+    let d = t.path().canonicalize().unwrap();
+    let (repo, origin) = (d.join("r"), d.join("origin.git"));
+    std::fs::create_dir_all(repo.join("scripts")).unwrap();
+    std::fs::copy(root().join("scripts/router-worker.sh"), repo.join("scripts/router-worker.sh")).unwrap();
+    std::fs::write(d.join("claude"), "#!/bin/sh\necho '[]'\n").unwrap();
+    std::fs::set_permissions(d.join("claude"), std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    let path = common::path_with(Path::new(env!("CARGO_BIN_EXE_keel")).parent().unwrap());
+    let run = |prog: &str, dir: &Path, a: &[&str]| -> Output {
+        common::cmd(prog)
+            .args(a)
+            .current_dir(dir)
+            .env("PATH", &path)
+            .env("ROUTER_CLAUDE", d.join("claude"))
+            .env("ROUTER_KEEL", env!("CARGO_BIN_EXE_keel"))
+            .env("KEEL_LAUNCHER_BOUND", "30")
+            .env("HOME", d.join("home"))
+            .env("GIT_AUTHOR_NAME", "t")
+            .env("GIT_AUTHOR_EMAIL", "t@t")
+            .env("GIT_COMMITTER_NAME", "t")
+            .env("GIT_COMMITTER_EMAIL", "t@t")
+            .stdin(Stdio::null())
+            .output()
+            .unwrap()
+    };
+    let g = |dir: &Path, a: &[&str]| -> String {
+        let o = run("git", dir, &[&["-c", "core.hooksPath=/dev/null"][..], a].concat());
+        assert!(o.status.success(), "git {a:?}: {}", String::from_utf8_lossy(&o.stderr));
+        String::from_utf8_lossy(&o.stdout).trim().to_string()
+    };
+    let keel = |a: &[&str]| {
+        let o = run(env!("CARGO_BIN_EXE_keel"), &repo, a);
+        assert!(o.status.success(), "keel {a:?}: {}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    };
+    let push_main = || {
+        let o = run("sh", &repo, &[repo.join("scripts/router-worker.sh").to_str().unwrap(), "push", "main"]);
+        (o.status.code().unwrap_or(-1), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
+    };
+    g(&d, &["init", "-q", "-b", "main", repo.to_str().unwrap()]);
+    g(&repo, &["config", "user.name", "t"]);
+    g(&repo, &["config", "user.email", "t@t"]);
+    std::fs::create_dir_all(repo.join(".keel")).unwrap();
+    std::fs::write(
+        repo.join(".keel/config.toml"),
+        format!(
+            "code_paths = [\"src/\"]\n[check]\nlint = \"true\"\ntest = \"true\"\n[branches]\nmain = \"main\"\n[docs]\nroot = \"docs/\"\n[mr]\ntiers = [\"username\", \"key\"]\nreport = \"none\"\n[push]\norigin = \"{}\"\n",
+            origin.display()
+        ),
+    )
+    .unwrap();
+    std::fs::write(repo.join(".keel/mr-allowed"), "username: t\n").unwrap();
+    g(&repo, &["add", "-A"]);
+    g(&repo, &["commit", "-qm", "base"]);
+    g(&d, &["init", "-q", "--bare", origin.to_str().unwrap()]);
+    g(&repo, &["remote", "add", "origin", origin.to_str().unwrap()]);
+    g(&repo, &["push", "-q", "origin", "main"]);
+    // the gate is off without keel's hooks; HOME is empty, so they run this build's keel, never an installed one
+    std::fs::create_dir_all(d.join("home")).unwrap();
+    keel(&["hooks", "install"]);
+    let epic = |name: &str, file: &str| -> String {
+        g(&repo, &["switch", "-q", "-c", name, "main"]);
+        std::fs::write(repo.join(file), "x\n").unwrap();
+        g(&repo, &["add", file]);
+        g(&repo, &["commit", "-qm", file]);
+        g(&repo, &["rev-parse", "HEAD"])
+    };
+    let merge = |name: &str| {
+        g(&repo, &["switch", "-q", "main"]);
+        g(&repo, &["merge", "-q", "--no-ff", "--no-edit", name]);
+    };
+
+    // the owner signs epic/E-A by name and merges it by hand; the router's push runs the real gate and lands it
+    // a code change (a docs-only one is exempt and never gets a receipt), with its notes, as at an epic's close
+    std::fs::create_dir_all(repo.join("src")).unwrap();
+    let a = epic("epic/E-A", "src/a.py");
+    let keel_in = |a: &[&str], input: &str| {
+        use std::io::Write;
+        let mut c = common::cmd(env!("CARGO_BIN_EXE_keel"))
+            .args(a)
+            .current_dir(&repo)
+            .env("PATH", &path)
+            .env("HOME", d.join("home"))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        c.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        let o = c.wait_with_output().unwrap();
+        assert!(o.status.success(), "keel {a:?}: {}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr));
+    };
+    keel_in(&["notes", "write", "test"], r#"{"e2e":{"waived":"the fixture has no e2e harness"}}"#);
+    keel_in(&["notes", "write", "doc"], "");
+    keel_in(&["notes", "write", "cr", "--verdict", "PASS"], "");
+    keel(&["mr", "confirm", "epic", "--as", "t"]);
+    assert!(g(&repo, &["notes", "--ref=mr", "show", &a]).contains("\"tier\":\"username\""));
+    merge("epic/E-A");
+    let (c, o, e) = push_main();
+    assert!(c == 0 && o.starts_with("PUSHED branch=main"), "a by-name sign-off: {o}{e}");
+    assert_eq!(g(&origin, &["rev-parse", "main"]), g(&repo, &["rev-parse", "main"]));
+    let receipts = run("git", &repo, &["notes", "--ref=dod", "list"]);
+    assert!(String::from_utf8_lossy(&receipts.stdout).trim().is_empty(), "the push's gate run wrote a receipt");
+    let pushed = g(&repo, &["rev-parse", "main"]);
+
+    // an epic merged with no sign-off: refused
+    epic("epic/E-B", "b.txt");
+    merge("epic/E-B");
+    let (c, _, e) = push_main();
+    assert!(c == 2 && e.contains("no mr note"), "an unsigned merge: {e}");
+
+    // a sign-off on another commit (the tip's parent), copied onto the merged tip: the real gate refuses it
+    let note = g(&repo, &["notes", "--ref=mr", "show", &a]);
+    let b = g(&repo, &["rev-parse", "main^2"]);
+    g(&repo, &["notes", "--ref=mr", "add", "-m", &note, &b]);
+    let (c, _, e) = push_main();
+    assert!(c == 2 && e.contains("no sign-off the gate accepts"), "a sign-off bound to another tip: {e}");
+    assert_eq!(g(&origin, &["rev-parse", "main"]), pushed, "an ungated merge reached origin");
 }
