@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { APP_PAGE, CSP, csp, pages, withCsp, devServerOf, webPreferences, windowOptions, mayNavigate, openWindow, mayAttachWebview, permissionRequest, permissionCheck, quitWhenAllClosed, onActivate, onMainClosed, windowLife } from '../../src/main/window-options.ts';
+import { APP_PAGE, CSP, csp, pages, withCsp, devServerOf, webPreferences, windowOptions, mayShow, mayNavigate, openWindow, mayAttachWebview, permissionRequest, permissionCheck, quitWhenAllClosed, onActivate, onMainClosed, windowLife } from '../../src/main/window-options.ts';
 
 test('webPreferences pin every security value of Electron\'s checklist', () => {
   assert.deepEqual(webPreferences('/app/.vite/build/preload.cjs'), {
@@ -31,6 +31,16 @@ test('the window options carry those webPreferences, open hidden, and set no ena
   assert.equal(o.title, 'Keel');
   assert.ok(!('enableBlinkFeatures' in o.webPreferences));
   assert.ok(!('enableBlinkFeatures' in o));
+});
+
+test('E-APPBUILD.W9: a hidden window keeps every pinned webPreference and only stops background throttling; it is never shown', () => {
+  const o = windowOptions('/app/preload.cjs', true);
+  assert.deepEqual(o.webPreferences, { ...webPreferences('/app/preload.cjs'), backgroundThrottling: false });
+  assert.equal(o.show, false);
+  assert.deepEqual(windowOptions('/app/preload.cjs', false), windowOptions('/app/preload.cjs'));
+  assert.ok(!('backgroundThrottling' in windowOptions('/app/preload.cjs').webPreferences));
+  assert.equal(mayShow({ hidden: true }), false);
+  assert.equal(mayShow({ hidden: false }), true);
 });
 
 test('the packaged CSP is exactly the plan\'s: nothing but the app\'s own script, style and images, and no font-src', () => {

@@ -154,9 +154,19 @@ export function webPreferences(preload: string): WebPrefs {
   };
 }
 
-/** The BrowserWindow options: hidden until ready to show, the pinned webPreferences. */
-export function windowOptions(preload: string) {
-  return { width: 760, height: 560, minWidth: 520, minHeight: 400, title: 'Keel', show: false, webPreferences: webPreferences(preload) };
+/**
+ * The BrowserWindow options: hidden until ready to show, the pinned webPreferences. `hidden` (the e2e's
+ * KEEL_APP_HIDDEN seam, never packaged) keeps the window unshown for good, so its page must not be throttled
+ * as a background page: timers, animation frames and the visibility state run as in a shown window.
+ */
+export function windowOptions(preload: string, hidden = false) {
+  const prefs = webPreferences(preload);
+  return { width: 760, height: 560, minWidth: 520, minHeight: 400, title: 'Keel', show: false, webPreferences: hidden ? { ...prefs, backgroundThrottling: false } : prefs };
+}
+
+/** Whether the app shows and focuses its window: never under the e2e's hidden seam. */
+export function mayShow(seams: { hidden: boolean }): boolean {
+  return !seams.hidden;
 }
 
 /** will-navigate and will-frame-navigate: the window never leaves its page. */

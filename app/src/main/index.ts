@@ -17,7 +17,7 @@ import path from 'node:path';
 import { ASK_CHANNEL, type Item, type RunKind, type Tool, type View } from '../shared/contract.ts';
 import { dispatcher, pusher, type Expected } from './bridge.ts';
 import { resolveAsset, TERMINAL_PREFIX } from './assets.ts';
-import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayNavigate, onActivate, onMainClosed, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages } from './window-options.ts';
+import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayShow, mayNavigate, onActivate, onMainClosed, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages } from './window-options.ts';
 import { readLoginPath } from './login-path.ts';
 import { keelOf, makeHandlers, prepare, readerParts, type HistoryParts } from './handlers.ts';
 import { routerFolder, type KeelParts } from './router/args.ts';
@@ -104,6 +104,8 @@ if (seams.appDir !== null) {
   mkdirSync(seams.appDir, { recursive: true, mode: 0o700 });
   app.setPath('userData', seams.appDir);
 }
+// E-APPBUILD.W9: under the e2e's hidden seam the app takes no Dock icon, so it is never brought forward.
+if (seams.hidden) app.dock?.hide();
 
 /** The unpackaged run's trace on stdout (log.ts); the owner's live check found two silent paths. */
 const log = makeLog(app.isPackaged, process.env, (text) => process.stdout.write(text));
@@ -183,6 +185,14 @@ function refusePermissions(): void {
   s.setDevicePermissionHandler(() => false);
 }
 
+/** The window restored, shown and focused; under the e2e's hidden seam it stays unshown and takes no focus. */
+function bringForward(w: BrowserWindow): void {
+  if (!mayShow(seams)) return;
+  if (w.isMinimized()) w.restore();
+  w.show();
+  w.focus();
+}
+
 function openMain(): void {
   const open = liveWindow();
   const now = mainLife.state();
@@ -196,9 +206,7 @@ function openMain(): void {
     }
     if (action === 'show') {
       focus.opened(false);
-      if (open.isMinimized()) open.restore();
-      open.show();
-      open.focus();
+      bringForward(open);
       return;
     }
     // 'replace': its renderer is gone, so it would stay hidden or blank for ever; a new window takes its place.
@@ -207,13 +215,13 @@ function openMain(): void {
   }
   // A new window keeps the focus only when a click or a link opened it (alerts.ts Focus.opened).
   focus.opened(true);
-  const win = new BrowserWindow(windowOptions(path.join(__dirname, 'preload.cjs')));
+  const win = new BrowserWindow(windowOptions(path.join(__dirname, 'preload.cjs'), seams.hidden));
   const life = windowLife();
   mainWindow = win;
   mainLife = life;
   win.once('ready-to-show', () => {
     life.painted();
-    win.show();
+    if (mayShow(seams)) win.show();
   });
   win.webContents.on('render-process-gone', () => life.gone());
   // A new renderer has the page again (Reload from the View menu after a crash): the window is alive. A
@@ -271,11 +279,7 @@ async function confirmRun(c: Confirm): Promise<boolean> {
     detail: plain(`Folder:\n${c.folder}\n\nLine:\n${c.line}${c.detail === '' ? '' : `\n\n${c.detail}`}`, 4000),
   };
   // The sheet hangs on the main window: brought forward first, so it is never behind a terminal window.
-  if (w !== null) {
-    if (w.isMinimized()) w.restore();
-    w.show();
-    w.focus();
-  }
+  if (w !== null) bringForward(w);
   log(`dialog: "${c.title}" opened ${w !== null ? 'as a sheet on the main window' : 'on its own (no main window)'}; folder ${c.folder}; line ${c.line}`);
   const r = w !== null ? await dialog.showMessageBox(w, options) : await dialog.showMessageBox(options);
   log(`dialog: "${c.title}" answered ${r.response === 1 ? c.title : 'Cancel'}`);
@@ -286,11 +290,7 @@ async function confirmRun(c: Confirm): Promise<boolean> {
 async function inform(title: string, text: string): Promise<void> {
   const w = liveWindow();
   const options = { type: 'info' as const, buttons: ['OK'], defaultId: 0, noLink: true, title, message: plain(title, 200), detail: plain(text, 4000) };
-  if (w !== null) {
-    if (w.isMinimized()) w.restore();
-    w.show();
-    w.focus();
-  }
+  if (w !== null) bringForward(w);
   log(`dialog: message "${title}" opened`);
   if (w !== null) await dialog.showMessageBox(w, options);
   else await dialog.showMessageBox(options);
@@ -300,11 +300,7 @@ async function inform(title: string, text: string): Promise<void> {
 async function chooseOne(title: string, message: string, choices: readonly string[]): Promise<number | null> {
   const w = liveWindow();
   const options = { type: 'question' as const, buttons: ['Cancel', ...choices.map((x) => plain(x, 200))], defaultId: 0, cancelId: 0, noLink: true, title, message: plain(message, 500) };
-  if (w !== null) {
-    if (w.isMinimized()) w.restore();
-    w.show();
-    w.focus();
-  }
+  if (w !== null) bringForward(w);
   log(`dialog: choice "${title}" opened with ${choices.length} options`);
   const r = w !== null ? await dialog.showMessageBox(w, options) : await dialog.showMessageBox(options);
   log(`dialog: choice "${title}" answered ${r.response === 0 ? 'Cancel' : `option ${r.response}`}`);
@@ -349,6 +345,7 @@ function makeTerminalView(tag: string, title: string, closed: () => void, loaded
       contextIsolation: true,
       nodeIntegration: false,
       webviewTag: false,
+      ...(seams.hidden ? { backgroundThrottling: false } : {}),
     },
   });
   const win = liveWindow();
