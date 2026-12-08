@@ -45,8 +45,8 @@ files:
       E-PROFENV close: the app's Sign off offers no work unit whose review is waived to its epic (A38). From the
       E-APPRUN close: what the run terminals still leave undrawn (A39), the CLI's own short id for Attach (A40). From the
       E-APPUI close: the main board's tile shows all of an item (A41); from the E-RUNFIX close: a working automatic
-      restart for the dev main part under pnpm start (A42). From the E-APPBUNDLE close: the shots step's fake build (A43), two typecheck errors (A44). From E-APPBUILD's W8: History, Workers, Projects and the message box (A45), a link inside the app's text (A46), the window's old requests (A47); A41 and L10 closed by E-APPBUILD.
-    next-free: A48
+      restart for the dev main part under pnpm start (A42). From the E-APPBUNDLE close: the shots step's fake build (A43), two typecheck errors (A44). From E-APPBUILD's W8: History, Workers, Projects and the message box (A45), a link inside the app's text (A46), the window's old requests (A47); A41 and L10 closed by E-APPBUILD. From the E-APPBUILD close: a router management popup (A48), the retire check's unlisted part designs (A49), the window's default size (A50), a run tab's display name (A51).
+    next-free: A52
   - letter: L
     file: local-app.yaml
     scope: >-
@@ -65,6 +65,10 @@ files:
 # orders them. Ranks 1 - 2 drafted by E-LOCALTOOL.W5, after E-GHREVERT, E-KEELFIX and E-APPLIST (its first three,
 # closed). Rank 3 holds the four proposed epics, unordered among themselves.
 order:
+  - rank: none
+    epic: E-APPBUILD · the app's four-pane screen, rebuilt from parts
+    status: "closed 2026-12-08: eight parts W1 - W8; the window is the four-pane screen - left root cards, the picked item's graph, the notices, a popup over the Board and bottom terminal tabs - built from parts each designed before its code (DEC-101 and DEC-87 amended, DEC-97; UC-APP-1 - 8, 11, 12); the window's flows F1 - F18 are in docs/local-app.html; six e2e specs are written, typechecked and not run, the owner's pnpm -C app e2e being the open live check"
+    rows: "local-app A41 and L10 closed; A45 - A51 added"
   - rank: none
     epic: E-APPBUNDLE · the app is the one Keel install
     status: "closed 2026-12-06: five parts W1 - W5; the app carries Keel's folder (keel, skills, scripts, router settings), a project keeps only its policy, signer list, CLAUDE.md line and docs, and a policy's pin refuses an older keel (DEC-102, DEC-103; UC-INST-1, UC-APP-13, UC-ROUTE-16)"
