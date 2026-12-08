@@ -82,6 +82,8 @@ export function makeItemsWorld(tag = 'items'): ItemsWorld {
           parent: 'e-a',
           name: TITLES.plan,
           status: 'to-read',
+          // Its unit's id as a badge, as a router's unit item carries it: a desk alert naming E-A.W1 opens this item (detail.ts itemOfAlert).
+          badges: [{ text: 'E-A.W1', tone: 'neutral' }],
           actions: [{ id: 'answer', label: 'Approve or change', level: 'predefined', kind: 'answer', prompt: 'Approve the W1 plan?', choices: ['Approve', 'Change'], typed: true }],
           'needs-user': true,
           alert: { headline: 'A plan to read', lines: ['E-A.W1: the items screen'] },

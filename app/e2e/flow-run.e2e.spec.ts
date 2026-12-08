@@ -9,7 +9,7 @@
 import { test, expect, type ElectronApplication } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { launchApp } from './launch.ts';
+import { answerConfirms, launchApp } from './launch.ts';
 import { makeItemsWorld } from './items-world.ts';
 import { PROJECTS_FILE } from '../src/main/projects.ts';
 
@@ -72,6 +72,7 @@ test('F15: a needs-review command runs in a bottom tab, Running, and Fold, Show 
     listed(w);
     const app = await launchApp(appEnvOf(w));
     try {
+      await answerConfirms(app);
       const page = await app.firstWindow();
       expect(page.url()).toMatch(PAGE);
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
@@ -84,16 +85,23 @@ test('F15: a needs-review command runs in a bottom tab, Running, and Fold, Show 
       await expect(dialog).toBeVisible({ timeout: 30_000 });
       await dialog.getByRole('button', { name: 'Run the slow check…' }).click();
       const bottom = page.getByRole('region', { name: 'Bottom pane' });
-      const tab = bottom.getByRole('button', { name: /^Run the slow check/ });
+      // A run's tab is its button word and its item's code (src/window/terminals.ts runLabel, E-APPBUILD.W7).
+      const tab = bottom.getByRole('button', { name: 'Run e-a-w1-slow', exact: true });
       await expect(tab).toBeVisible({ timeout: 30_000 });
       await expect(bottom.getByText('Running', { exact: true })).toBeVisible({ timeout: 30_000 });
+      // The popup is modal (E-APPBUILD.W6): its backdrop covers the bottom pane, so it is closed before the pane is used
+      // and opened again to read how the run ended.
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
       await bottom.getByRole('button', { name: 'Fold' }).click();
       await expect(bottom.getByRole('button', { name: 'Show' })).toBeVisible();
       await bottom.getByRole('button', { name: 'Show' }).click();
       await expect(bottom.getByRole('button', { name: 'Fold' })).toBeVisible();
       await bottom.getByRole('button', { name: 'Stop…' }).click();
       await expect(tab).toHaveCount(0, { timeout: 30_000 });
-      await expect(dialog.getByText(/^Ended after /)).toBeVisible({ timeout: 30_000 });
+      await tile.click();
+      // Stop… interrupts it, and the run's note says so on its action (src/window/acts.ts runLine: a run's note first).
+      await expect(dialog.getByText('You stopped it.', { exact: true })).toBeVisible({ timeout: 30_000 });
     } finally {
       await app.close();
     }
@@ -122,8 +130,12 @@ test('F16: New terminal opens a shell in the main folder, and an item\'s Termina
     listed(w);
     const app = await launchApp(appEnvOf(w));
     try {
+      await answerConfirms(app);
       const page = await app.firstWindow();
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
+      // The main part opens a terminal only on the project it has read (index.ts terminalProject): the press waits for
+      // the board's first read, or it is refused as not the listed project (the owner's run of 2026-12-08).
+      await expect(page.getByRole('complementary', { name: 'Left pane' }).getByRole('button', { name: /^Epic e-a:/ })).toBeVisible({ timeout: 30_000 });
       const bottom = page.getByRole('region', { name: 'Bottom pane' });
       await bottom.getByRole('button', { name: 'New terminal' }).click();
       await expect.poll(async () => (await screens(app)).length, { timeout: 30_000 }).toBe(1);
@@ -143,6 +155,11 @@ test('F16: New terminal opens a shell in the main folder, and an item\'s Termina
       await expect(dialog).toBeVisible({ timeout: 30_000 });
       await dialog.getByRole('button', { name: 'Terminal' }).click();
       await expect.poll(async () => (await screens(app)).length, { timeout: 30_000 }).toBe(2);
+      // The popup is modal and covers the bottom pane, whose views are then hidden and draw nothing (W7's dock): closed.
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      // As for the first shell: its prompt is drawn before a key is typed, or the line can reach a shell not yet reading.
+      await expect.poll(async () => /[%$#❯>]/.test(flat((await screens(app))[1] ?? '')), { timeout: 30_000 }).toBe(true);
       await typeInLast(app, 'pwd');
       await expect.poll(async () => {
         const s = await screens(app);

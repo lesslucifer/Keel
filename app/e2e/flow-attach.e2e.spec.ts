@@ -69,14 +69,23 @@ test('F14: Attach opens an Attach tab with claude attach and the session\'s firs
       await dialog.getByRole('button', { name: 'Attach' }).click();
 
       const bottom = page.getByRole('region', { name: 'Bottom pane' });
-      const tab = bottom.getByRole('button', { name: `Attach ${BUSY.name}` });
+      const tab = bottom.getByRole('button', { name: `Attach ${BUSY.name}`, exact: true });
       await expect(tab).toBeVisible({ timeout: 30_000 });
+      // The popup is modal (E-APPBUILD.W6) and a terminal view shows only where nothing covers the bottom pane (W7's
+      // dock): an unshown view draws no rows, so the popup is closed before the screen is read.
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
       await expect.poll(async () => (await screens(app)).some((s) => flat(s).endsWith(`${PROMPT}claude attach ${SHORT}`)), { timeout: 30_000 }).toBe(true);
       const typed = (await screens(app)).map(flat);
 
+      await page.mouse.click(box.x + box.width / 2, box.y + 12);
+      await expect(dialog).toBeVisible({ timeout: 30_000 });
       await dialog.getByRole('button', { name: 'Attach' }).click();
       await page.waitForTimeout(1000);
-      await expect(bottom.getByRole('button', { name: `Attach ${BUSY.name}` })).toHaveCount(1);
+      await expect(tab).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await page.waitForTimeout(500);
       expect((await screens(app)).map(flat)).toEqual(typed);
     } finally {
       await app.close();

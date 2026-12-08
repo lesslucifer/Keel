@@ -44,6 +44,12 @@ export function makeWorkWorld(tag = 'appwork'): WorkWorld {
     copyFileSync(path.join(REPO, 'scripts', 'router-worker.sh'), script);
     chmodSync(script, 0o755);
     writeFileSync(path.join(w.root, 'ignore'), '.router/\nscripts/router-app.sh\nscripts/router-worker.sh\nnormal-ran.txt\nreview-ran.txt\n');
+    // E-APPBUILD.W9: router-worker.sh reads no worker while core.hooksPath is anything but Keel's <git dir>/keel-hooks
+    // (hooks_ok, E-SANDBOXCLEAN.W1): its facts said only so, and no worker/<name> value was written. The world's
+    // hooks move there, still empty of Keel's own (keel is not on the facts run's PATH, so they are not compared).
+    const keelHooks = path.join(w.project, '.git', 'keel-hooks');
+    mkdirSync(keelHooks, { recursive: true });
+    w.gitIn(w.project, 'config', 'core.hooksPath', keelHooks);
     const state = path.join(w.root, 'claude-state');
     mkdirSync(state, { recursive: true });
     const claude = path.join(w.root, 'claude-bin', 'claude');

@@ -10,11 +10,21 @@
 import { test, expect, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { launchApp } from './launch.ts';
+import { answerConfirms, launchApp } from './launch.ts';
 import { makeItemsWorld } from './items-world.ts';
 import { PROJECTS_FILE } from '../src/main/projects.ts';
 
 const PAGE = /^app:\/\/keel\//;
+
+/** A sign-off's or waiver's run tab: Sign off and the run code of the unit's result id, its branch hash in it (src/window/terminals.ts runLabel, shared/run.ts itemRunCode). */
+const SIGN_TAB = /^Sign off result-e-a-w1-[0-9a-f]{8}-[0-9a-f]{12}$/;
+
+/** The failed review's open findings: keel counts the blockers and importants from them (it refuses a count beside an empty list). */
+const OPEN_FINDINGS = [
+  { location: 'src/a.py:1', claim: 'a is 1 where the plan says 2', severity: 'blocker', evidence: 'the plan' },
+  { location: 'src/b.py:1', claim: 'b is never read', severity: 'blocker', evidence: 'grep' },
+  { location: 'src/a.py:1', claim: 'a has no test', severity: 'important', evidence: 'no test file' },
+];
 
 function listed(w: { appDir: string; project: string; name: string }): void {
   mkdirSync(w.appDir, { recursive: true });
@@ -48,10 +58,13 @@ test('F6 and F7: a review that did not pass shows its unit, Code changes opens t
   const w = makeItemsWorld('e2e-sign-waive');
   try {
     w.seed();
-    w.keelIn(w.folders.unit, ['notes', 'write', 'cr', '--verdict', 'FAIL', '--blockers', '2', '--importants', '1', '--findings', '[]', '--refuted', '[]', '--nits', '[]']);
+    // Its run lasts long enough for the walk to see its tab and Running (keel signs a fixture in a tenth of a second).
+    w.slowKeel(3);
+    w.keelIn(w.folders.unit, ['notes', 'write', 'cr', '--verdict', 'FAIL', '--findings', JSON.stringify(OPEN_FINDINGS), '--refuted', '[]', '--nits', '[]']);
     listed(w);
     const app = await launchApp(appEnvOf(w));
     try {
+      await answerConfirms(app);
       const page = await app.firstWindow();
       expect(page.url()).toMatch(PAGE);
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
@@ -63,7 +76,7 @@ test('F6 and F7: a review that did not pass shows its unit, Code changes opens t
       await dialog.getByRole('textbox', { name: 'Why the review is waived' }).fill('owner ruling: a fixture with no review');
       await dialog.getByRole('button', { name: 'Show the waiver…' }).click();
       const bottom = page.getByRole('region', { name: 'Bottom pane' });
-      await expect(bottom.getByRole('button', { name: /^Show the waiver result\/E-A\.W1@/ })).toBeVisible({ timeout: 30_000 });
+      await expect(bottom.getByRole('button', { name: SIGN_TAB })).toBeVisible({ timeout: 30_000 });
       await expect(dialog.getByText(/^Ended after .*: exit 0\.$/)).toBeVisible({ timeout: 60_000 });
     } finally {
       await app.close();
@@ -77,17 +90,22 @@ test('F7: Sign off on a review that passed runs in a bottom tab and ends with ex
   const w = makeItemsWorld('e2e-sign-pass');
   try {
     w.seed();
+    // Its run lasts long enough for the walk to see its tab and Running (keel signs a fixture in a tenth of a second).
+    w.slowKeel(3);
     listed(w);
     const app = await launchApp(appEnvOf(w));
     try {
+      await answerConfirms(app);
       const page = await app.firstWindow();
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
       await openResult(page);
       const dialog = page.getByRole('dialog', { name: /^Work unit · W1 result: sign off$/ });
-      await expect(dialog.getByText('The review passed.')).toBeVisible({ timeout: 30_000 });
+      // A review that passed has no waiver step (src/window/acts.ts unitOfSignOff): Sign off… alone, no reason to type.
+      await expect(dialog.getByRole('button', { name: 'Sign off…' })).toBeVisible({ timeout: 30_000 });
+      await expect(dialog.getByRole('textbox', { name: 'Why the review is waived' })).toHaveCount(0);
       await dialog.getByRole('button', { name: 'Sign off…' }).click();
       const bottom = page.getByRole('region', { name: 'Bottom pane' });
-      const tab = bottom.getByRole('button', { name: /^Sign off result\/E-A\.W1@/ });
+      const tab = bottom.getByRole('button', { name: SIGN_TAB });
       await expect(tab).toBeVisible({ timeout: 30_000 });
       await expect(bottom.getByText('Running', { exact: true })).toBeVisible({ timeout: 30_000 });
       await expect(tab).toHaveCount(0, { timeout: 60_000 });

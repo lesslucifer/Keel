@@ -14,6 +14,9 @@ import { PROJECTS_FILE } from '../src/main/projects.ts';
 
 const PAGE = /^app:\/\/keel\//;
 
+/** The plan's desk alert: its headline, its line and its unit, whose item the card's press opens. */
+const DESK_ALERT = { headline: 'A plan to read', lines: ['E-A.W1: the items screen'], wu: 'E-A.W1' };
+
 function listed(w: { appDir: string; project: string; name: string }): void {
   mkdirSync(w.appDir, { recursive: true });
   writeFileSync(path.join(w.appDir, PROJECTS_FILE), JSON.stringify({ version: 1, projects: [{ id: 'p0a1b2c3d', path: w.project, name: w.name }] }));
@@ -35,6 +38,10 @@ test('F4: the alerter records the plan\'s alert, and a press on its card opens t
   const w = makeItemsWorld('e2e-alerts');
   try {
     w.seed();
+    // The desk alert, as the router's sender writes it (keel router notify: router-app.sh alert): the right pane draws
+    // the update log's alerts and the store's notices (notices.ts alertsOf); an item's own alert reaches the macOS
+    // alerter only, so the plan's alert line alone never made a card (E-APPBUILD.W9).
+    w.router('alert', JSON.stringify(DESK_ALERT));
     listed(w);
     const app = await launchApp(appEnvOf(w));
     try {
