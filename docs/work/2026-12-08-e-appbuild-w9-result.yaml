@@ -1,0 +1,66 @@
+artifact: wu-result
+status: ready
+id: E-APPBUILD.W9
+epic: E-APPBUILD
+title: "Result: the real-Electron e2e passes, hidden"
+date: "2026-12-08"
+page: 2026-12-08-e-appbuild-w9-result.html
+outcome: >-
+  Delivered. pnpm -C app e2e passed 16 of 16 in the worker's shell at the WU
+  tip, hidden (KEEL_APP_HIDDEN; no window visible at any spec's close). Three
+  app bugs in the sign-off path are fixed in code; every other failure was the
+  test worlds or stale specs, fixed in the tests. The owner's own run is the
+  open live check.
+deviations:
+  - "A third app bug beyond the plan's two: a sign-off, merge or rule commit pressed on a router item ran on its git item, so its button never showed the run; Run.from now carries the press."
+  - "docs/local-app.html's flow table keeps 'written, not run': the page is rule-bearing (docs/*.html), so its run state waits for the owner's run and a keel mr commit."
+  - "keel check is green with KEEL_HOME unset; with the shell's KEEL_HOME (the installed /Applications/Keel.app folder, older than this branch) two Rust tests fail, unchanged by this WU."
+  - "keel bundle write was refused by the session's permission classifier; the router worlds use a fixture Keel folder (settings/agents.json alone), as router-run.serial.ts does."
+evidence:
+  e2e: "pnpm -C app e2e at a146a9b3 (code as committed): 16 passed (1.1m), hidden; earlier runs 2, 6, 12 and 15 of 16 recorded the path."
+  keel-check: "env -u KEEL_HOME keel check: green (lint, rust 817 + 252 tests, app)."
+  design: "pnpm -C app design --since epic/E-APPBUILD: since epic/E-APPBUILD: 0 screen or part files changed, 0 design files; design --since epic/E-APPBUILD: green"
+  shots: "node shots/run.ts: 80 pictures, 0 skipped, 0 reds, 0 waived, 0 stale; read: frame--view-popup-failed (day), frame--view-popup-running (night) - unchanged."
+  tests-added:
+    - app/test/unit/e2e-hidden.test.ts
+    - app/test/unit/waiver-unit.test.ts
+    - app/test/integration/e2e-login-path.serial.ts
+  tests-changed:
+    - app/test/unit/window-options.test.ts
+    - app/test/unit/alerts.test.ts
+    - app/test/unit/run-values.test.ts
+    - app/test/integration/run-records.test.ts
+    - app/test/integration/sign-world.serial.ts
+    - app/test/integration/live-world.serial.ts
+    - app/test-window/unit/acts.test.ts
+    - app/test-window/unit/detail.test.ts
+    - app/test-window/integration/flows.test.tsx
+    - app/test-window/integration/board.test.tsx
+  docs: "docs/decisions/app.html DEC-78 (the fifth seam, KEEL_APP_HIDDEN); docs/backlog/local-app.yaml A52 and its index line."
+  commits: "bd856d8b plan; 9430a22b hidden seam; 7fab3b9d sign-off fixes; 9409835c worlds and specs; c61c07e1 docs; a146a9b3 sign-world twin; then this result."
+distillation: >-
+  DEC-78 in docs/decisions/app.html names the hidden seam; backlog local-app
+  A52 takes the New terminal race. The causes per spec stay in this data file
+  until the WU is archived at the epic's close; the flow table's run state is
+  the owner's rule-bearing commit after his run.
+follow-ups:
+  - "New terminal before the first read: backlog local-app A52."
+  - "Two Rust tests (bundle::link_points_the_fixed_paths_and_repairs_a_broken_one, appbundle_e2e::epic_a_repository_with_only_keels_policy_runs_a_whole_wu_through_the_gate_from_the_apps_keel_folder) read the caller's KEEL_HOME: the router decides a WU or a backlog row (unowned)."
+  - "docs/local-app.html flow table run state after the owner's run: a rule-bearing keel mr commit, staged by the router (E-APPBUILD close)."
+details:
+  per-spec:
+    appbuild.e2e.spec.ts W8 walk: "test: claude and the Keel folder missing from the world (A); the tile scrolled out of the middle pane before its drag; sign tab name; slow keel to see the tab. code: the sign-off's end on its button (Run.from)."
+    flow-alerts F4: "test: the right pane draws the update log's desk alerts and notice items; the spec now writes the desk alert line (router-app.sh alert) and the plan carries its E-A.W1 badge."
+    flow-alerts F5: "passed in the worker's runs; the owner's failure is not reproduced (the world's keel and KEEL_HOME fix is the likely cause)."
+    flow-attach F14: "test: the work world's hooks folder (router-worker.sh hooks_ok wrote no worker value); an exact tab name; the popup closed before reading the terminal."
+    flow-router F10: "test: Keel folder and claude in the world; the raw JSON input line; the result is a graph tile, not a left-pane card."
+    flow-router F11 stop: "test: the chip says Stopped after the app's own stop; the native confirm answered."
+    flow-router F11 outside: "test: the stubborn fake ends by SIGKILL (signalCode, no exitCode); the native confirm answered."
+    flow-run F15: "test: tab name Run e-a-w1-slow (runLabel); the popup closed before Fold; the stop note 'You stopped it.'; the native confirm answered."
+    flow-run F16: "test: wait for the first read before New terminal (backlog A52); the popup closed before reading the second shell."
+    flow-sign F6: "test: findings named. code: the unit id rule, waiverUnit for a failed result, applies() for the waiver runs, the step's run on its unit."
+    flow-sign F7: "test: a PASS has no review line in the popup (W6), so the spec checks no waiver step; tab name; slow keel. code: the run on the pressed button."
+    frame W4: "test: Escape closes the popup the pick press opened (W6) before the quick drags."
+    frame W5: "test: getByText('Alerts') exact."
+    frame W7: "test: the room is measured as the pane below its tab bar (no data-look=room ever existed)."
+  hidden: "KEEL_APP_HIDDEN=1 from e2e/launch.ts: show:false and never shown, bringForward a no-op, backgroundThrottling off for the window and terminal views, app.dock.hide(); packaged ignores it (seamsOf). No spec needs a shown window: drag, typing and setSize work hidden."
