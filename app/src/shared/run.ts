@@ -3,6 +3,7 @@
 // the window computes the same code the main part stored on the run, so it can tell which runs belong to an
 // item without knowing the main part's code.
 
+import type { RunKind } from './contract.ts';
 import { RUN_CODE_CAP } from './names.ts';
 
 /**
@@ -31,3 +32,14 @@ export const ACTION_CODE_CAP = 25;
  * a run and the window that finds it for a button never derive the cap twice (E-APPBUILD.W9 review lead).
  */
 export const actionRunCode = (text: string): string => runCode(text, ACTION_CODE_CAP);
+
+/**
+ * The run kinds of a sign-off and its waiver steps: the only runs on its git unit that are the sign-off's own.
+ * One list for the window's button matcher and the main part's no-limit sites (E-APPBUILD.W9 review round 1,
+ * finding 1); a kind added here shows on the button and runs untimed everywhere. history/record.ts's
+ * SCREEN_KINDS is a different set - what a history screen lists, merge/push/commit included.
+ */
+export const SIGN_RUN_KINDS: ReadonlySet<RunKind> = new Set<RunKind>(['sign', 'waive', 'waive-confirm', 'accept']);
+
+/** Whether a run of this kind is a sign-off's own: `SIGN_RUN_KINDS` has it. */
+export const isSignRun = (kind: RunKind): boolean => SIGN_RUN_KINDS.has(kind);

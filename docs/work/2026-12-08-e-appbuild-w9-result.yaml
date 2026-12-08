@@ -19,6 +19,8 @@ deviations:
   - "docs/local-app.html's flow table keeps 'written, not run': the page is rule-bearing (docs/*.html), so its run state waits for the owner's run and a keel mr commit."
   - "Added at router keel-41's request: tests/common/mod.rs cmd() removes every inherited KEEL_*, so bundle::link_points_the_fixed_paths_and_repairs_a_broken_one and appbundle_e2e::epic_a_repository_with_only_keels_policy_... no longer read the caller's KEEL_HOME (the installed app's older folder, which refused the owner's epic merge twice); tests/suite/cli/git_env.rs a_test_spawn_inherits_no_keel_variable holds it. Red then green under a KEEL_HOME naming an empty temp folder."
   - "keel bundle write was refused by the session's permission classifier; the router worlds use a fixture Keel folder (settings/agents.json alone), as router-run.serial.ts does."
+  - "Review round 1 on 60cc33e2, finding 1, true: the sign-off's four run kinds were copied in window/acts.ts SIGN_KINDS and at both no-limit sites (run.ts limitMin, terminal/views.ts:303). Fixed: shared/run.ts SIGN_RUN_KINDS and isSignRun; acts.ts, run.ts and terminal/views.ts take them. history/record.ts's SCREEN_KINDS stays its own wider set (sign, waive, waive-confirm, accept, merge, push, commit: what a history screen lists, not the sign-off's own runs). app/test/unit/sign-kinds.test.ts scans the three sites and fails on 60cc33e2; test-window/unit/acts.test.ts proves every shared kind shows on the sign-off's button."
+  - "Review round 1, finding 2, true: the hidden seam's backgroundThrottling rule lived twice (window-options.ts windowOptions and index.ts:349's terminal WebContentsView). Fixed: window-options.ts hiddenPreferences, used by windowOptions and the new terminalWebPreferences that index.ts builds the view from. app/test/unit/window-options.test.ts compares both builders' hidden and normal preferences (red before the functions existed) and scans index.ts for an inline copy."
 evidence:
   e2e: "pnpm -C app e2e at eb149937: 16 passed (1.1m), hidden; frame W7 --repeat-each 20 then 30: 50 passed. Before: a146a9b3 16 passed in the worker's shell, the owner's run of e5479550 15 of 16."
   keel-check-final: "keel check at eb149937 with KEEL_HOME=/Applications/Keel.app/Contents/Resources/keel: check lint green, rust skipped (unchanged since green), app green (1040 + 34 passed), check green - cached."
@@ -27,6 +29,7 @@ evidence:
   shots: "node shots/run.ts: 80 pictures, 0 skipped, 0 reds, 0 waived, 0 stale; read: frame--view-popup-failed (day), frame--view-popup-running (night) - unchanged."
   tests-added:
     - app/test/unit/e2e-hidden.test.ts
+    - app/test/unit/sign-kinds.test.ts
     - app/test/unit/waiver-unit.test.ts
     - app/test/integration/e2e-login-path.serial.ts
     - "tests/suite/cli/git_env.rs a_test_spawn_inherits_no_keel_variable"

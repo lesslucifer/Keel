@@ -7,7 +7,7 @@
 import type { LiveAction, LiveLevel, LiveRow, Run, View } from '../shared/contract.ts';
 import { resultItemId } from '../shared/items.ts';
 import { epicOfBranch, wuOfBranch } from '../shared/names.ts';
-import { actionRunCode, itemRunCode, runCode } from '../shared/run.ts';
+import { actionRunCode, itemRunCode, runCode, SIGN_RUN_KINDS } from '../shared/run.ts';
 import type { Request } from './bridge.ts';
 import { elapsedText, runStateText } from './hooks.ts';
 
@@ -73,9 +73,6 @@ export function opensOf(row: LiveRow, act: LiveAction, where: ActWhere, unitOf: 
 /** Whether `run` was started on the item `item` (a run code): its own item, or the router item it was pressed on (E-APPBUILD.W9). */
 const onItem = (run: Run, item: string): boolean => run.item === item || run.from?.item === item;
 
-/** The run kinds of a sign-off and its waiver steps: the only runs on its git unit that are the sign-off's own. */
-const SIGN_KINDS: ReadonlySet<Run['kind']> = new Set(['sign', 'waive', 'waive-confirm', 'accept']);
-
 /**
  * The newest run of an action: its own (item and action), one pressed on it (a git item's run, E-APPBUILD.W9), or a
  * sign-off or waiver-step run on its git unit (the waiver steps run there from the popup, naming the unit). A merge
@@ -89,7 +86,7 @@ function runOf(runs: readonly Run[], code: string, id: string, unit: string | nu
   for (const run of runs) {
     const own = run.item === item && run.action === action;
     const pressed = run.from?.item === item && run.from.action === action;
-    const onItsUnit = run.item === onUnit && SIGN_KINDS.has(run.kind);
+    const onItsUnit = run.item === onUnit && SIGN_RUN_KINDS.has(run.kind);
     if (!own && !pressed && !onItsUnit) continue;
     if (newest === null || Date.parse(run.startedAt) >= Date.parse(newest.startedAt)) newest = run;
   }

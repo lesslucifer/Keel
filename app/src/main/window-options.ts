@@ -155,13 +155,26 @@ export function webPreferences(preload: string): WebPrefs {
 }
 
 /**
- * The BrowserWindow options: hidden until ready to show, the pinned webPreferences. `hidden` (the e2e's
- * KEEL_APP_HIDDEN seam, never packaged) keeps the window unshown for good, so its page must not be throttled
- * as a background page: timers, animation frames and the visibility state run as in a shown window.
+ * The webPreferences of a page built under the e2e's hidden seam (KEEL_APP_HIDDEN, never packaged): the builder's
+ * pinned prefs, and backgroundThrottling off, for a page never shown must still run timers, animation frames and
+ * its visibility state as a shown one. Not hidden: the same prefs, nothing added. One function for the main
+ * BrowserWindow and a terminal WebContentsView (E-APPBUILD.W9 review round 1, finding 2).
  */
+export function hiddenPreferences<P extends object>(prefs: P, hidden: boolean): P & { backgroundThrottling?: false } {
+  return hidden ? { ...prefs, backgroundThrottling: false } : prefs;
+}
+
+/** The BrowserWindow options: hidden until ready to show, the pinned webPreferences under the hidden seam's rule. */
 export function windowOptions(preload: string, hidden = false) {
-  const prefs = webPreferences(preload);
-  return { width: 760, height: 560, minWidth: 520, minHeight: 400, title: 'Keel', show: false, webPreferences: hidden ? { ...prefs, backgroundThrottling: false } : prefs };
+  return { width: 760, height: 560, minWidth: 520, minHeight: 400, title: 'Keel', show: false, webPreferences: hiddenPreferences(webPreferences(preload), hidden) };
+}
+
+/**
+ * A terminal view's pinned webPreferences (E-APPBUILD.W7): its own preload, and the security floor a page in the
+ * app holds. The hidden seam's rule comes from `hiddenPreferences`, the same one the main window takes.
+ */
+export function terminalWebPreferences(preload: string, hidden = false) {
+  return hiddenPreferences({ preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false }, hidden);
 }
 
 /** Whether the app shows and focuses its window: never under the e2e's hidden seam. */

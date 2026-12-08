@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { APP_PAGE, CSP, csp, pages, withCsp, devServerOf, webPreferences, windowOptions, mayShow, mayNavigate, openWindow, mayAttachWebview, permissionRequest, permissionCheck, quitWhenAllClosed, onActivate, onMainClosed, windowLife } from '../../src/main/window-options.ts';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { APP_PAGE, CSP, csp, pages, withCsp, devServerOf, webPreferences, windowOptions, mayShow, mayNavigate, openWindow, mayAttachWebview, permissionRequest, permissionCheck, quitWhenAllClosed, onActivate, onMainClosed, windowLife, terminalWebPreferences } from '../../src/main/window-options.ts';
+
+const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 test('webPreferences pin every security value of Electron\'s checklist', () => {
   assert.deepEqual(webPreferences('/app/.vite/build/preload.cjs'), {
@@ -41,6 +46,25 @@ test('E-APPBUILD.W9: a hidden window keeps every pinned webPreference and only s
   assert.ok(!('backgroundThrottling' in windowOptions('/app/preload.cjs').webPreferences));
   assert.equal(mayShow({ hidden: true }), false);
   assert.equal(mayShow({ hidden: false }), true);
+});
+
+test('E-APPBUILD.W9 review round 1: the main window and a terminal view take one hidden-mode rule, and none when shown', () => {
+  const win = windowOptions('/app/preload.cjs', true).webPreferences;
+  const term = terminalWebPreferences('/app/terminal_preload.cjs', true);
+  assert.equal(win.backgroundThrottling, false);
+  assert.equal(term.backgroundThrottling, false);
+  // Both builders add the same one preference and nothing else: hidden and normal differ in one key only.
+  const diff = (hidden: object, normal: object) => Object.keys({ ...hidden, ...normal }).filter((k) => (hidden as Record<string, unknown>)[k] !== (normal as Record<string, unknown>)[k]);
+  assert.deepEqual(diff(win, windowOptions('/app/preload.cjs', false).webPreferences), ['backgroundThrottling']);
+  assert.deepEqual(diff(term, terminalWebPreferences('/app/terminal_preload.cjs', false)), ['backgroundThrottling']);
+  assert.ok(!('backgroundThrottling' in windowOptions('/app/preload.cjs', false).webPreferences));
+  assert.ok(!('backgroundThrottling' in terminalWebPreferences('/app/terminal_preload.cjs', false)));
+});
+
+test('E-APPBUILD.W9 review round 1: the entry point builds its terminal view with the shared hidden rule, never an inline copy', () => {
+  const src = readFileSync(path.join(APP, 'src/main/index.ts'), 'utf8');
+  assert.doesNotMatch(src, /backgroundThrottling/, 'index.ts writes its own background-throttling rule');
+  assert.match(src, /terminalWebPreferences\(/);
 });
 
 test('the packaged CSP is exactly the plan\'s: nothing but the app\'s own script, style and images, and no font-src', () => {

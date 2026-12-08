@@ -47,6 +47,9 @@
   </tbody>
 </table>
 
+<h2 id="review-round-1">Review round 1 fix</h2>
+<p data-c="review-round-1">Two important findings fixed: the sign-off's run kinds are one shared list, and the hidden rule for pages is one function. Both have failing-first tests. No behaviour changed.</p>
+
 <h2 id="differences">Differences from the plan</h2>
 <p data-c="differences">The review found two things: a Merge run could show on the Sign off button, and the action code's length cap was copied in eight places. Both are fixed. Added at the router's request: the Rust tests no longer read your <code>KEEL_HOME</code>, which had refused your epic merge twice. The plan named two app bugs. A third came up: a sign-off's run did not show on the button that started it. The <code>local-app.html</code> flow table still says "written, not run". It is rule-bearing, so it waits for your run.</p>
 

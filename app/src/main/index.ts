@@ -17,7 +17,7 @@ import path from 'node:path';
 import { ASK_CHANNEL, type Item, type RunKind, type Tool, type View } from '../shared/contract.ts';
 import { dispatcher, pusher, type Expected } from './bridge.ts';
 import { resolveAsset, TERMINAL_PREFIX } from './assets.ts';
-import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayShow, mayNavigate, onActivate, onMainClosed, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, TERMINAL_CSP, TERMINAL_PAGE, terminalPages } from './window-options.ts';
+import { APP_PAGE, CSP, devServerOf, windowLife, mayAttachWebview, mayShow, mayNavigate, onActivate, onMainClosed, openWindow, pages, permissionCheck, permissionRequest, quitWhenAllClosed, windowOptions, terminalWebPreferences, TERMINAL_CSP, TERMINAL_PAGE, terminalPages } from './window-options.ts';
 import { readLoginPath } from './login-path.ts';
 import { keelOf, makeHandlers, prepare, readerParts, type HistoryParts } from './handlers.ts';
 import { routerFolder, type KeelParts } from './router/args.ts';
@@ -340,14 +340,7 @@ let spawner: SpawnPty | null = null;
  */
 function makeTerminalView(tag: string, title: string, closed: () => void, loaded: (id: number) => void): TermViewLike {
   const view = new WebContentsView({
-    webPreferences: {
-      preload: path.join(__dirname, 'terminal_preload.cjs'),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false,
-      webviewTag: false,
-      ...(seams.hidden ? { backgroundThrottling: false } : {}),
-    },
+    webPreferences: terminalWebPreferences(path.join(__dirname, 'terminal_preload.cjs'), seams.hidden),
   });
   const win = liveWindow();
   if (win === null) throw new Error('the main window is not open');

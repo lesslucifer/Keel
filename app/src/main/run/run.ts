@@ -20,6 +20,7 @@ import { archivedResults, resultPageAt, type OpenParts } from '../open/open.ts';
 import { commitLine, FULL_TIP, identities, mergeLine, neededInput, pushLine, readRoster, readRunsList, runEntryWhy, type RunEntry, type RosterEntry, shown, signLine, signsWithKey, type Line, type Waiver } from './values.ts';
 import { runEnv, startRun, type Running } from './runner.ts';
 import { actionRunCode, itemRunCode, runCode } from './end.ts';
+import { isSignRun } from '../../shared/run.ts';
 
 /**
  * E-APPRUN.W3: the folder git worktree list names for `branch`, with nothing uncommitted (unless `dirtyOk`), for a
@@ -694,7 +695,7 @@ export class Runs {
         onEnd?.({ ...done });
         this.push();
       };
-      const started = parts.command.start({ project, main: parts.main, item: itemRunCode(item.id), action: actionRunCode(kind), kind, label: plan.title, folder: plan.line.folder, program: plan.program, args: plan.line.args, limitMin: kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept' ? null : 30, branch: item.branch, ...from, onEnd: (ended) => void notes(ended) });
+      const started = parts.command.start({ project, main: parts.main, item: itemRunCode(item.id), action: actionRunCode(kind), kind, label: plan.title, folder: plan.line.folder, program: plan.program, args: plan.line.args, limitMin: isSignRun(kind) ? null : 30, branch: item.branch, ...from, onEnd: (ended) => void notes(ended) });
       if (!started.done) {
         parts.log?.(`run ${kind} ${item.id}: not run: ${started.why}`);
         return started;

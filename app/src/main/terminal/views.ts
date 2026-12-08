@@ -13,6 +13,7 @@ import { closeSync, existsSync, fstatSync, ftruncateSync, mkdirSync, openSync, r
 import path from 'node:path';
 import type { Change, Run, RunFrom, RunKind, RunState } from '../../shared/contract.ts';
 import { TERM_EXIT, TERM_HEAD, TERM_HIGH_WATER, TERM_INPUT_CAP, TERM_LOW_WATER, TERM_OUTPUT, TERM_COLS, TERM_ROWS } from '../../shared/terminal.ts';
+import { isSignRun } from '../../shared/run.ts';
 import { senderRefusal, type EventLike } from '../bridge.ts';
 import type { Log } from '../log.ts';
 import type { PtyLike, SpawnPty } from './host.ts';
@@ -300,7 +301,7 @@ export class RunTerminals {
       // record, so its end note reaches run.ts (review round 1's nit).
       queueMicrotask(() => this.finish(s, null, (e as Error).message));
     }
-    const limit = req.limitMin ?? (req.kind === 'sign' || req.kind === 'waive' || req.kind === 'waive-confirm' || req.kind === 'accept' ? null : DEFAULT_LIMIT_MIN);
+    const limit = req.limitMin ?? (isSignRun(req.kind) ? null : DEFAULT_LIMIT_MIN);
     s.startTimer = setTimeout(() => {
       s.startTimer = null;
       if (s.ended) return;
