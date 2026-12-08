@@ -1,0 +1,51 @@
+artifact: wu-plan
+status: ready
+id: E-APPBUILD.W9
+epic: E-APPBUILD
+title: The real-Electron e2e passes, and runs hidden
+date: "2026-12-08"
+page: 2026-12-08-e-appbuild-w9-plan.html
+requirement: >-
+  `pnpm -C app e2e` passes all 16 real-Electron tests on the owner's Mac, shows
+  no window and takes no focus while it runs.
+maps-to: >-
+  E-APPBUILD (its e2e-plan: appbuild.e2e.spec.ts and the flow specs F4-F7,
+  F10, F11, F14-F16, frame.e2e.spec.ts); docs/local-app.html's flow table;
+  UC-APP-3 (sign-off and the waiver from the popup); the owner's ruling of
+  2026-12-08 relayed by router keel-41 (no window on his screen during the e2e).
+expected:
+  - "`pnpm -C app e2e` ends 16 passed, 0 failed."
+  - "No window shows and no focus is taken during the run; a spec that shows a window fails at its close."
+  - "The packaged app ignores the hidden switch (KEEL_APP_HIDDEN)."
+  - "A failed review's waiver step finds its unit and Show the waiver… runs; a sign-off's run shows on the button it was pressed on, running and ended."
+test-plan:
+  unit: >-
+    test/unit/e2e-hidden.test.ts (the launch sets KEEL_APP_HIDDEN, only
+    launch.ts starts Electron, seamsOf reads it only unpackaged, a shown window
+    fails, the env seal drops every KEEL_*, the startup files put the world's
+    folders first); test/unit/window-options.test.ts (hidden window options);
+    test/unit/alerts.test.ts (seams); test/unit/waiver-unit.test.ts (a failed
+    review's sign-off names its unit); test/unit/run-values.test.ts (the waiver
+    runs take a failed result); test-window/unit/acts.test.ts (the unit id rule,
+    a git-item run found by its press).
+  integration: >-
+    test/integration/e2e-login-path.serial.ts (the worlds' login shell gives
+    the app their git, keel and fake claude, the Keel folder's fixture persona,
+    the slow keel, the work world's worker session);
+    test/integration/run-records.test.ts (a sign-off keeps its press on the run).
+  e2e: "pnpm -C app e2e, all 16 tests, run hidden by the worker and re-run by the owner."
+details:
+  ruling: >-
+    Owner ruling 2026-12-08 via router keel-41: the e2e must not pop windows;
+    an e2e-only switch, never reachable packaged, held by a test; no mocks and
+    no weakened assertion.
+  causes:
+    shared: >-
+      e2e/sealed-env.ts kept the caller's KEEL_HOME (the app ran
+      /Applications/Keel.app's keel), and the sign world's startup files set
+      only PS1, so the app's login-shell PATH held none of the world's tools.
+    A: "claude not on the app's login PATH; no Keel folder (settings/agents.json) once KEEL_HOME was sealed out; F10 compared bare text with raw JSON input lines; F11 expected Not running where the chip says Stopped, and an exit code where the stubborn fake is killed by a signal; Stop asks a native confirm no spec answered."
+    B: "W5 getByText('Alerts') also matched 'No alerts yet.'; F4 put an item alert, which reaches only the macOS alerter, not the right pane (it draws the update log's desk alerts and notice items)."
+    C: "router-worker.sh (E-SANDBOXCLEAN.W1 hooks_ok) refuses facts while core.hooksPath is not <git dir>/keel-hooks; F14/F16 read terminal views the modal popup hides; F15's tab name and stop words were stale; F16 pressed before the first read; W7 looked for a data-look=room mark that never existed."
+    D: "F6's fixture gave --blockers with empty --findings; window acts.ts derived the unit id without its branch hash and main live/act.ts waiverUnit only took a to-sign result, so a failed review found no unit; run.ts applies() let only a to-sign result be waived; a sign-off's run was keyed to the git item, so the router item's button never showed it; keel signs a fixture in 0.1 s, too fast to see its tab."
+    E: "W4: the pick press opens the popup (W6), whose backdrop took the next drags; the W8 walk's tile was scrolled out of the middle pane."
