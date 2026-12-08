@@ -22,7 +22,7 @@
 <table data-c="checklist">
   <thead><tr><th>Check</th><th>Met?</th></tr></thead>
   <tbody>
-    <tr><td><code>pnpm -C app e2e</code> ends 16 passed, with no window shown</td><td>Met in the worker's shell. Your own run is the check.</td></tr>
+    <tr><td><code>pnpm -C app e2e</code> ends 16 passed, with no window shown</td><td>Your run: 15 passed, no window. W7 read a terminal's address before its page loaded; it now waits for the load. 50 repeats of W7 pass, and the full run passes 16.</td></tr>
     <tr><td><code>keel check</code> green</td><td>Met, with your <code>KEEL_HOME</code> set. Two Rust tests used to read it; tests no longer inherit any <code>KEEL_*</code> variable.</td></tr>
   </tbody>
 </table>
@@ -48,7 +48,7 @@
 </table>
 
 <h2 id="differences">Differences from the plan</h2>
-<p data-c="differences">Added at the router's request: the Rust tests no longer read your <code>KEEL_HOME</code>, which had refused your epic merge twice. The plan named two app bugs. A third came up: a sign-off's run did not show on the button that started it. The <code>local-app.html</code> flow table still says "written, not run". It is rule-bearing, so it waits for your run.</p>
+<p data-c="differences">The review found two things: a Merge run could show on the Sign off button, and the action code's length cap was copied in eight places. Both are fixed. Added at the router's request: the Rust tests no longer read your <code>KEEL_HOME</code>, which had refused your epic merge twice. The plan named two app bugs. A third came up: a sign-off's run did not show on the button that started it. The <code>local-app.html</code> flow table still says "written, not run". It is rule-bearing, so it waits for your run.</p>
 
 <h2 id="left">What is left, and who takes it</h2>
 <ul data-c="left">

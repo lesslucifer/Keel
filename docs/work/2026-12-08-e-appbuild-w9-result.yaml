@@ -12,12 +12,16 @@ outcome: >-
   test worlds or stale specs, fixed in the tests. The owner's own run is the
   open live check.
 deviations:
+  - "The owner's run of e5479550: 15 passed, 1 failed, no window shown. frame W7 read the terminal view's URL as '' 802 ms in. Verified cause, spec side: the tab is listed as soon as the view exists and the page commits its URL when it loads; 3 of 20 W7 repeats failed so. The spec now awaits the view's did-finish-load (no sleep); 50 of 50 repeats pass. Not backlog A52 (that is New terminal before the first read): a new case, test-only."
+  - "Review lead a, true: window acts.ts runOf took any run on the sign-off's git unit, so a merge of the same result (a waived review, signed: same id, now Result to merge) showed as the Sign off button's run. Fixed: only sign, waive, waive-confirm and accept runs there; test-window/unit/acts.test.ts red without the kind check, green with it."
+  - "Review lead b, true: the action code's cap 25 was typed at eight sites (seven from the epic, index.ts:602 from W9) in the main part and the window, which must agree for a button to find its run. Fixed: shared/run.ts ACTION_CODE_CAP and actionRunCode, as itemRunCode holds the item cap; test/unit/run-identity.test.ts scans src for any other runCode(x, 25)."
   - "A third app bug beyond the plan's two: a sign-off, merge or rule commit pressed on a router item ran on its git item, so its button never showed the run; Run.from now carries the press."
   - "docs/local-app.html's flow table keeps 'written, not run': the page is rule-bearing (docs/*.html), so its run state waits for the owner's run and a keel mr commit."
   - "Added at router keel-41's request: tests/common/mod.rs cmd() removes every inherited KEEL_*, so bundle::link_points_the_fixed_paths_and_repairs_a_broken_one and appbundle_e2e::epic_a_repository_with_only_keels_policy_... no longer read the caller's KEEL_HOME (the installed app's older folder, which refused the owner's epic merge twice); tests/suite/cli/git_env.rs a_test_spawn_inherits_no_keel_variable holds it. Red then green under a KEEL_HOME naming an empty temp folder."
   - "keel bundle write was refused by the session's permission classifier; the router worlds use a fixture Keel folder (settings/agents.json alone), as router-run.serial.ts does."
 evidence:
-  e2e: "pnpm -C app e2e at a146a9b3 (code as committed): 16 passed (1.1m), hidden; earlier runs 2, 6, 12 and 15 of 16 recorded the path."
+  e2e: "pnpm -C app e2e at eb149937: 16 passed (1.1m), hidden; frame W7 --repeat-each 20 then 30: 50 passed. Before: a146a9b3 16 passed in the worker's shell, the owner's run of e5479550 15 of 16."
+  keel-check-final: "keel check at eb149937 with KEEL_HOME=/Applications/Keel.app/Contents/Resources/keel: check lint green, rust skipped (unchanged since green), app green (1040 + 34 passed), check green - cached."
   keel-check: "keel check with KEEL_HOME=/Applications/Keel.app/Contents/Resources/keel set: check green (lint green; rust 818 + 252 passed; app skipped, unchanged since green). Before the fix, env -u KEEL_HOME keel check was green (rust 817 + 252, app green) and with KEEL_HOME set rust was red (815 passed, 2 failed)."
   design: "pnpm -C app design --since epic/E-APPBUILD: since epic/E-APPBUILD: 0 screen or part files changed, 0 design files; design --since epic/E-APPBUILD: green"
   shots: "node shots/run.ts: 80 pictures, 0 skipped, 0 reds, 0 waived, 0 stale; read: frame--view-popup-failed (day), frame--view-popup-running (night) - unchanged."
