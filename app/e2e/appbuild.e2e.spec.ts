@@ -35,6 +35,8 @@ test('E-APPBUILD.W8: the epic walk - two epics, three parts and a dashed depende
   const w = makeAppBuildWorld('e2e-appbuild');
   try {
     w.seedBuild();
+    // The sign-off's run lasts long enough for the walk to see its tab and Running (keel signs a fixture in a tenth of a second).
+    w.slowKeel(3);
     mkdirSync(w.liveAppDir, { recursive: true, mode: 0o700 });
     const env = w.liveEnv(process.env);
     delete env.ELECTRON_RUN_AS_NODE;
@@ -89,6 +91,9 @@ test('E-APPBUILD.W8: the epic walk - two epics, three parts and a dashed depende
         .toBe(true);
       const before = await place();
       const handle = tile.locator('button[aria-label]').first();
+      // The graph is wider than the middle pane, which scrolls: the tile is brought into view as the owner would scroll to
+      // it, or the pointer lands on the right pane over it (the mouse's moves scroll nothing).
+      await handle.scrollIntoViewIfNeeded();
       const box = await handle.boundingBox();
       if (box === null) throw new Error('the tile has no box');
       await page.mouse.move(box.x + box.width / 2, box.y + 12);
@@ -129,7 +134,8 @@ test('E-APPBUILD.W8: the epic walk - two epics, three parts and a dashed depende
       await expect(w2dialog).toBeVisible();
       await w2dialog.getByRole('button', { name: 'Sign off…' }).click();
       const bottom = page.getByRole('region', { name: 'Bottom pane' });
-      const tab = bottom.getByRole('button', { name: /^Sign off result\/E-A\.W1@/ });
+      // Its tab: Sign off and the run code of the unit's result id, its branch hash in it (terminals.ts runLabel, shared/run.ts itemRunCode).
+      const tab = bottom.getByRole('button', { name: /^Sign off result-e-a-w1-[0-9a-f]{8}-[0-9a-f]{12}$/ });
       await expect(tab).toBeVisible({ timeout: 30_000 });
       await expect(bottom.getByText('Running', { exact: true })).toBeVisible({ timeout: 30_000 });
       await expect(tab).toHaveCount(0, { timeout: 60_000 });

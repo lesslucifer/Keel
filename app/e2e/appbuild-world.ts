@@ -101,6 +101,9 @@ export function makeAppBuildWorld(tag = 'appbuild', appBase = '/tmp'): AppBuildW
     const bin = path.join(w.root, 'fake-bin');
     mkdirSync(bin);
     const claude = fakeClaude(bin);
+    // The app finds claude on its login shell's PATH (tools.ts), where the world's startup files put this folder first.
+    w.loginPathFirst(bin);
+    w.keelFolder();
     const record = path.join(w.root, 'record.jsonl');
     const script: FakeScript = {
       startText: START_TEXT,
@@ -130,8 +133,7 @@ export function makeAppBuildWorld(tag = 'appbuild', appBase = '/tmp'): AppBuildW
         w.router('sync', 'end');
       },
       liveEnv(base: Record<string, string | undefined>) {
-        const withClaude = { ...base, PATH: [path.dirname(claude), base.PATH ?? '/usr/bin:/bin'].join(':') };
-        return { ...w.appEnv(withClaude), KEEL_APP_DIR: live, KEEL_APP_NODE: process.execPath, ...fakeEnv };
+        return { ...w.appEnv(base), KEEL_APP_DIR: live, KEEL_APP_NODE: process.execPath, ...fakeEnv };
       },
       close() {
         const run = readRunFile(routerFiles(folder).run);

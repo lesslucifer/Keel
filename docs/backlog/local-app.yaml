@@ -641,6 +641,20 @@ open:
     source: "E-APPBUILD.W7 result, deviation 2."
     taken-by: "unowned: a later app WU"
 
+  - id: A52
+    title: "New terminal pressed before the app's first read says the project is not the listed one"
+    status: "open: E-APPBUILD.W9 (2026-12-08)"
+    problem: >-
+      The bottom pane's New terminal is pressable as soon as the window draws, but the main part opens a terminal only
+      on the project its reader has read (index.ts terminalProject checks reader.view().project). A press in the first
+      tenth of a second after the start is refused with "that project is not the listed one", which is wrong words for
+      a listed project. The e2e found it (F16 pressed at once); the spec now waits for the first read.
+    proposal: >-
+      Check the press against the listed projects (as terminal.hooks does), or turn New terminal off until the first
+      read, with a window test for each.
+    source: "E-APPBUILD.W9 result, the F16 diagnosis."
+    taken-by: "unowned: a later app WU"
+
 
 closed:
   - id: A41

@@ -103,6 +103,9 @@ export function makeLiveWorld(tag = 'applive', appBase = '/tmp'): LiveWorld {
     const bin = path.join(w.root, 'fake-bin');
     mkdirSync(bin);
     const claude = fakeClaude(bin);
+    // The app finds claude on its login shell's PATH (tools.ts), where the world's startup files put this folder first.
+    w.loginPathFirst(bin);
+    w.keelFolder();
     const record = path.join(w.root, 'record.jsonl');
     const planLink = { label: 'The plan', kind: 'doc', path: PLAN_PAGE, tip: planTip };
     const plan = (status: string, waits: boolean): Record<string, unknown> =>

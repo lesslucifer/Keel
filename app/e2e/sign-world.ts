@@ -9,7 +9,7 @@
 // wu/E-A/w1-sign_t1 in t1/ with one commit, merged into the unit from the app. Git config lives in the
 // repository (user, no signing, an empty hooks folder): the app's runs read the repository's config only.
 
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +55,20 @@ export interface SignWorld {
   review(dir: string): void;
   /** The epic's close in its folder: the unit's T3 docs distilled and git rm'd, the epic result archived (untracked), the notes and a PASS review. */
   archiveEpicResult(): void;
+  /**
+   * The Keel folder the unpackaged app finds in the world's HOME (~/.keel/app, keel-folder.ts) with a fixture persona
+   * file, as router-run.serial.ts makes one: Start router reads settings/agents.json there and hands it to the fake
+   * claude. No bin/keel in it, so the app's keel stays the world's on its login PATH. Returns the folder.
+   */
+  keelFolder(): string;
+  /**
+   * A keel that waits `seconds` before a sign-off (keel mr confirm), then runs the world's keel with the same arguments,
+   * put first on the app's login PATH: keel signs a fixture in a tenth of a second, too fast for a walk to see the run's
+   * tab while it runs. Every other keel call (the checks before the run) goes straight through.
+   */
+  slowKeel(seconds: number): void;
+  /** `dir` put first on the PATH the app reads from the world's login shell (a fake claude's folder). */
+  loginPathFirst(dir: string): void;
   /** The rule file changed and staged in `dir` (Commit… commits it). */
   stageRuleFile(dir: string): void;
   /** The environment the app and its runs get: the world's HOME, a PATH with git and keel first, and the seams. */
@@ -62,6 +76,15 @@ export interface SignWorld {
   /** Main's commit at the upstream, or null. */
   upstreamMain(): string | null;
   close(): void;
+}
+
+/** The persona file of the world's Keel folder: a fixture, never Keel's real router persona. */
+export const FIXTURE_AGENTS = Object.freeze({ router: { description: 'The router', prompt: 'You route.' } });
+
+/** The world's shell startup files in `root` (its HOME): the walk's prompt, and `dirs` first on the login shell's PATH. */
+export function writeStartupFiles(root: string, dirs: readonly string[]): void {
+  const first = dirs.map((d) => `'${d}'`).join(':');
+  for (const f of ['.zshrc', '.bashrc', '.bash_profile']) writeFileSync(path.join(root, f), `PS1='${PROMPT}'\nexport PATH=${first}:"$PATH"\n`);
 }
 
 export function makeSignWorld(tag = 'sign'): SignWorld {
@@ -99,7 +122,11 @@ function build(root: string): SignWorld {
   // The terminal's login shell runs with HOME = root. With no startup file there, macOS's zsh opens its new-user
   // menu, which takes the typed line as menu keys (the owner's run of 2026-11-29: step 5's pwd never ran). Each
   // shell gets a startup file and a prompt the walk waits for before it types.
-  for (const f of ['.zshrc', '.bashrc', '.bash_profile']) writeFileSync(path.join(root, f), `PS1='${PROMPT}'\n`);
+  // E-APPBUILD.W9: the app reads its PATH from that login shell (login-path.ts), never from its environment, so the
+  // same files put the world's git and keel first on it: the app runs the world's tools, never the owner's.
+  const loginDirs = [path.dirname(git), path.dirname(keel)];
+  const startupFiles = () => writeStartupFiles(root, loginDirs);
+  startupFiles();
   // A merge's words carry an https address (a link the window draws) and one of another scheme (text only).
   writeFileSync(path.join(hooks, 'post-merge'), `#!/bin/sh\necho "merged; its log: ${LINK} and ${OTHER_SCHEME}"\n`, { mode: 0o755 });
   gitIn(project, 'init', '-q', '-b', 'main');
@@ -160,6 +187,21 @@ function build(root: string): SignWorld {
       keelIn(folders.epic, ['notes', 'write', 'test'], '{"integration":{"waived":"a fixture with no harness"},"e2e":{"waived":"a fixture with no harness"}}');
       keelIn(folders.epic, ['notes', 'write', 'doc', ...t3.flatMap((f) => ['--distill', `${f}=${t1}`])]);
       keelIn(folders.epic, ['notes', 'write', 'cr', '--verdict', 'PASS', '--blockers', '0', '--importants', '0', '--findings', '[]', '--refuted', '[]', '--nits', '[]']);
+    },
+    keelFolder() {
+      const folder = path.join(root, '.keel', 'app');
+      write(path.join(folder, 'settings', 'agents.json'), `${JSON.stringify(FIXTURE_AGENTS)}\n`);
+      return folder;
+    },
+    slowKeel(seconds) {
+      const dir = path.join(root, 'slow-keel');
+      write(path.join(dir, 'keel'), `#!/bin/sh\n[ "$1 $2" = 'mr confirm' ] && sleep ${seconds}\nexec '${keel}' "$@"\n`);
+      chmodSync(path.join(dir, 'keel'), 0o755);
+      world.loginPathFirst(dir);
+    },
+    loginPathFirst(dir) {
+      loginDirs.unshift(dir);
+      startupFiles();
     },
     stageRuleFile(dir) {
       write(path.join(dir, RULE_FILE), '<!doctype html>\n<title>Rules</title>\n<p>A rule the owner commits.</p>\n');

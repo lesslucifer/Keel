@@ -5,9 +5,9 @@
 // or a branch (the main part reads those again at the press). Pure except the line's sha256, which WebCrypto gives.
 
 import type { LiveAction, LiveLevel, LiveRow, Run, View } from '../shared/contract.ts';
-import { itemId } from '../shared/items.ts';
+import { resultItemId } from '../shared/items.ts';
 import { epicOfBranch, wuOfBranch } from '../shared/names.ts';
-import { itemRunCode, runCode } from '../shared/run.ts';
+import { actionRunCode, itemRunCode, runCode, SIGN_RUN_KINDS } from '../shared/run.ts';
 import type { Request } from './bridge.ts';
 import { elapsedText, runStateText } from './hooks.ts';
 
@@ -55,9 +55,9 @@ export function wordsOf(act: LiveAction, level: LiveLevel, opens: boolean): stri
 export function unitOfSignOff(view: View, act: LiveAction): string | null {
   if (act.level !== 'predefined' || act.kind !== 'sign-off') return null;
   if ((view.git?.reviews?.[act.tip]?.verdict ?? null) === 'PASS') return null;
-  const wu = wuOfBranch(act.branch) ?? epicOfBranch(act.branch);
-  if (wu === null) return null;
-  return itemId(wu.includes('.W') ? 'result' : 'epic-result', wu, act.tip);
+  const unit = wuOfBranch(act.branch);
+  if (unit === null && epicOfBranch(act.branch) === null) return null;
+  return resultItemId(act.branch, act.tip, unit === null);
 }
 
 const unitIn = (row: LiveRow, act: LiveAction): string | null => row.acts.find((a) => a.id === act.id)?.unit ?? null;
@@ -70,13 +70,24 @@ export function opensOf(row: LiveRow, act: LiveAction, where: ActWhere, unitOf: 
   return act.kind === 'sign-off' && unitOf(act) !== null;
 }
 
-/** The newest run of the action `id` started from the item `code`, by the one shared run code. */
-function runOf(runs: readonly Run[], code: string, id: string): Run | null {
+/** Whether `run` was started on the item `item` (a run code): its own item, or the router item it was pressed on (E-APPBUILD.W9). */
+const onItem = (run: Run, item: string): boolean => run.item === item || run.from?.item === item;
+
+/**
+ * The newest run of an action: its own (item and action), one pressed on it (a git item's run, E-APPBUILD.W9), or a
+ * sign-off or waiver-step run on its git unit (the waiver steps run there from the popup, naming the unit). A merge
+ * on the same result is never the sign-off's.
+ */
+function runOf(runs: readonly Run[], code: string, id: string, unit: string | null = null): Run | null {
   const item = itemRunCode(code);
-  const action = runCode(id, 25);
+  const action = actionRunCode(id);
+  const onUnit = unit === null ? null : itemRunCode(unit);
   let newest: Run | null = null;
   for (const run of runs) {
-    if (run.item !== item || run.action !== action) continue;
+    const own = run.item === item && run.action === action;
+    const pressed = run.from?.item === item && run.from.action === action;
+    const onItsUnit = run.item === onUnit && SIGN_RUN_KINDS.has(run.kind);
+    if (!own && !pressed && !onItsUnit) continue;
     if (newest === null || Date.parse(run.startedAt) >= Date.parse(newest.startedAt)) newest = run;
   }
   return newest;
@@ -90,10 +101,10 @@ function runOf(runs: readonly Run[], code: string, id: string): Run | null {
 export function entriesOf(row: LiveRow, runs: readonly Run[], catchingUp: string | null, where: ActWhere, unitOf: UnitOf = (act) => unitIn(row, act)): ActionEntry[] {
   if (row.item === null) return [];
   const code = row.item.code;
-  const locked = runs.find((run) => run.item === itemRunCode(code) && run.state === 'running') ?? null;
+  const locked = runs.find((run) => onItem(run, itemRunCode(code)) && run.state === 'running') ?? null;
   return row.item.actions.map((act): ActionEntry => {
     const level = levelOf(row, act);
-    const mine = runOf(runs, code, act.id);
+    const mine = runOf(runs, code, act.id, unitOf(act));
     const running = mine !== null && mine.state === 'running';
     const opens = opensOf(row, act, where, unitOf);
     const waiting = level !== 'predefined' && catchingUp !== null;

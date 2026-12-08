@@ -84,7 +84,7 @@ function world(t: { after: (fn: () => void) => void }) {
     post: (text) => void lines.push(text),
   });
   const starter: CommandStarter = {
-    start: (req: CommandStart) => terms.start({ project: req.project, main: req.main, item: req.item, action: req.action, kind: req.kind, label: req.label, folder: req.folder, program: req.program, args: req.args, limitMin: req.limitMin, branch: req.branch, ...(req.onEnd === undefined ? {} : { onEnd: req.onEnd }) }),
+    start: (req: CommandStart) => terms.start({ project: req.project, main: req.main, item: req.item, action: req.action, kind: req.kind, label: req.label, folder: req.folder, program: req.program, args: req.args, limitMin: req.limitMin, branch: req.branch, ...(req.from === undefined ? {} : { from: req.from }), ...(req.onEnd === undefined ? {} : { onEnd: req.onEnd }) }),
     stop: (id) => void terms.stop(id),
     stopAll: () => terms.stopAll(),
     running: (project) => terms.list(project).some((r) => r.state === 'running'),
@@ -131,6 +131,30 @@ test('a keel action opens a run terminal in the worktree with no dialog and its 
   await until(() => x.lines.some((l) => l.includes('ended: done')));
   const end = x.lines.find((l) => l.includes('ended: done')) as string;
   assert.match(end, /^App: run check-it check ended: done exit 0 after \d+s; output .*\.router\/out\/check-it-check-.*\.log\n\| all green$/);
+});
+
+test('E-APPBUILD.W9: a sign-off pressed on a router item keeps that press on its run, in the run terminal and the record, to its end', async (t) => {
+  const x = world(t);
+  x.w.review(x.w.folders.unit);
+  await x.put(bare('w1-result', { 'needs-user': true, actions: [{ id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip: x.w.tip(UNIT.branch) }] }));
+  const item = x.reader.view().items.find((i) => i.kind === 'result');
+  assert.ok(item !== undefined);
+  x.said.confirm = true;
+  const pressed = { item: 'w1-result', action: 'sign' };
+  assert.equal((await x.runs.start('sign', item, x.reader.view(), {}, { ...x.runParts, pressed })).done, true);
+  assert.deepEqual(x.terms.list(PROJECT)[0]?.from, pressed);
+  assert.deepEqual(x.runs.list(PROJECT)[0]?.from, pressed);
+  (x.ptys[0] as FakePty).end(0);
+  await until(() => x.runs.list(PROJECT).some((r) => r.state === 'done'));
+  assert.deepEqual(x.runs.list(PROJECT)[0]?.from, pressed);
+  const plain = world(t);
+  plain.w.review(plain.w.folders.unit);
+  await plain.put(bare('w1-result', { 'needs-user': true, actions: [{ id: 'sign', label: 'Sign off', level: 'predefined', kind: 'sign-off', branch: UNIT.branch, tip: plain.w.tip(UNIT.branch) }] }));
+  plain.said.confirm = true;
+  const listed = plain.reader.view().items.find((i) => i.kind === 'result');
+  assert.ok(listed !== undefined);
+  assert.equal((await plain.runs.start('sign', listed, plain.reader.view(), {}, plain.runParts)).done, true);
+  assert.equal(plain.terms.list(PROJECT)[0]?.from, undefined);
 });
 
 test('a sign-off whose output asks for a passphrase fails and offers its checked line in the owner\'s terminal (input closed)', async (t) => {

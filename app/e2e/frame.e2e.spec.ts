@@ -109,6 +109,12 @@ test('E-APPBUILD.W4: the middle draws the first card\'s graph from the router\'s
       if (body === null) throw new Error('the part\'s tile has no box');
       await page.mouse.click(body.x + body.width / 2, body.y + 12);
       await expect(part.locator('button[aria-label]').first()).toHaveAttribute('aria-current', 'true');
+      // E-APPBUILD.W6 made that press open the item's popup, a modal over the graph: closed first, or the drags below
+      // press its backdrop and never the tile (the owner's run of 2026-12-08: the tile stayed at 474).
+      const popup = page.getByRole('dialog', { name: /^Work unit · W1 plan: the items screen$/ });
+      await expect(popup).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(popup).toHaveCount(0);
       // The owner's remark 3: a quick drag and release must drop the tile where it was let go, never snap it back (the browser
       // can take a tile's pointer capture away in the middle of a gesture). One or two moves, then the release at once.
       for (const [steps, toward] of [[1, 1], [2, -1], [1, 1], [2, -1], [1, 1], [2, -1], [1, 1], [2, -1]] as const) {
@@ -146,7 +152,7 @@ test('E-APPBUILD.W5: the right pane draws the store\'s notices under the label A
       const page = await app.firstWindow();
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setSize(1500, 900));
       const right = page.getByRole('complementary', { name: 'Right pane' });
-      await expect(right.getByText('Alerts')).toBeVisible({ timeout: 30_000 });
+      await expect(right.getByText('Alerts', { exact: true })).toBeVisible({ timeout: 30_000 });
       await expect.poll(async () => right.getByRole('button', { name: /^Alert / }).count(), { timeout: 30_000 }).toBeGreaterThanOrEqual(3);
       const labels = await right.getByRole('button', { name: /^Alert / }).evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label') ?? ''));
       expect(labels.some((label) => label.includes('Second notice'))).toBe(true);
@@ -209,8 +215,20 @@ test('E-APPBUILD.W7: the bottom pane opens a shell tab whose view sits in the ro
       await expect(bottom.getByText('No terminal open.')).toBeVisible({ timeout: 30_000 });
       await bottom.getByRole('button', { name: 'New terminal' }).click();
       await expect(bottom.getByRole('button', { name: /^Shell / })).toBeVisible({ timeout: 30_000 });
-      const room = await bottom.locator('[data-look="room"]').boundingBox();
-      expect(room).not.toBeNull();
+      // The room is what the pane leaves below its tab bar (src/window/ui/TerminalTabs.tsx); it carries no mark of its own.
+      const pane = await bottom.boundingBox();
+      const bar = await bottom.getByRole('group', { name: 'Terminal tabs' }).boundingBox();
+      if (pane === null || bar === null) throw new Error('the bottom pane or its tab bar has no box');
+      const room = { x: pane.x, y: bar.y + bar.height, width: pane.width, height: pane.y + pane.height - (bar.y + bar.height) };
+      expect(room.height).toBeGreaterThan(0);
+      // The tab is listed as soon as its view exists; the view's page commits its URL when it loads. The walk waits for
+      // that load (did-finish-load), never a sleep: the owner's run of 2026-12-08 read an empty URL (E-APPBUILD.W9).
+      await app.evaluate(async ({ BrowserWindow }) => {
+        type Wc = { getURL(): string; isLoading(): boolean; once(event: 'did-finish-load', listener: () => void): void };
+        const wc = (BrowserWindow.getAllWindows()[0]?.contentView.children[0] as unknown as { webContents: Wc } | undefined)?.webContents;
+        if (wc === undefined || (wc.getURL() !== '' && !wc.isLoading())) return;
+        await new Promise<void>((resolve) => wc.once('did-finish-load', resolve));
+      });
       // One window, and the shell's own view is a child of it, inside the room the page measured.
       const views = await app.evaluate(({ BrowserWindow }) => {
         const wins = BrowserWindow.getAllWindows();

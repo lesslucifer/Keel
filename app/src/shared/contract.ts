@@ -684,6 +684,17 @@ export interface Run {
   needsInput: boolean;
   /** E-RUNFIX.W5: its run view is open (the panel draws a tab for it); absent means not dockable. */
   view?: boolean;
+  /**
+   * E-APPBUILD.W9: the router item's action it was pressed on, as codes (shared/run.ts itemRunCode and runCode), when
+   * that is not its own item: a sign-off, merge or rule commit runs on the git item, and its button finds it by this.
+   */
+  from?: RunFrom;
+}
+
+/** A router item's action a run was pressed on, as the run's codes. */
+export interface RunFrom {
+  item: string;
+  action: string;
 }
 
 /** run.get's value: the listed project's run (its newest), if any. */

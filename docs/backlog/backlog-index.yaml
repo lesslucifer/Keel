@@ -45,7 +45,7 @@ files:
       E-PROFENV close: the app's Sign off offers no work unit whose review is waived to its epic (A38). From the
       E-APPRUN close: what the run terminals still leave undrawn (A39), the CLI's own short id for Attach (A40). From the
       E-APPUI close: the main board's tile shows all of an item (A41); from the E-RUNFIX close: a working automatic
-      restart for the dev main part under pnpm start (A42). From the E-APPBUNDLE close: the shots step's fake build (A43), two typecheck errors (A44). From E-APPBUILD's W8: History, Workers, Projects and the message box (A45), a link inside the app's text (A46), the window's old requests (A47); A41 and L10 closed by E-APPBUILD. From the E-APPBUILD close: a router management popup (A48), the retire check's unlisted part designs (A49), the window's default size (A50), a run tab's display name (A51).
+      restart for the dev main part under pnpm start (A42). From the E-APPBUNDLE close: the shots step's fake build (A43), two typecheck errors (A44). From E-APPBUILD's W8: History, Workers, Projects and the message box (A45), a link inside the app's text (A46), the window's old requests (A47); A41 and L10 closed by E-APPBUILD. From the E-APPBUILD close: a router management popup (A48), the retire check's unlisted part designs (A49), the window's default size (A50), a run tab's display name (A51). From E-APPBUILD.W9: New terminal before the first read (A52).
     next-free: A52
   - letter: L
     file: local-app.yaml

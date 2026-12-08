@@ -151,7 +151,7 @@ test('F6: a sign-off\'s step asks unit.get, and Code changes sends unit.changes'
   await user.click(within(box).getAllByRole('button', { name: 'Code changes' })[0] as HTMLElement);
   await waitFor(() => expect(stub.names()).toContain('unit.changes'));
   const unit = stub.asks.find((a) => a.name === 'unit.get')?.args.item;
-  expect(unit).toMatch(/^result\/E-POPUP\.W2@2{7,12}$/);
+  expect(unit).toMatch(/^result\/E-POPUP\.W2-[0-9a-f]{8}@2{7,12}$/);
   expect(stub.asks.find((a) => a.name === 'unit.changes')?.args.item).toBe(unit);
   expect(stub.names().indexOf('unit.get')).toBeLessThan(stub.names().indexOf('unit.changes'));
 });
@@ -167,14 +167,14 @@ test('F7: Sign off, waive, confirm and accept send run.sign, run.waive, run.waiv
   await user.click(within(box).getByRole('button', { name: 'Show the waiver…' }));
   await waitFor(() => expect(failed.names()).toContain('run.waive'));
   expect(failed.asks.find((a) => a.name === 'run.waive')?.args).toMatchObject({ reason: 'Markup only' });
-  expect(failed.asks.find((a) => a.name === 'run.waive')?.args.item ?? '').toMatch(/^result\/E-POPUP\.W2@2{7,12}$/);
+  expect(failed.asks.find((a) => a.name === 'run.waive')?.args.item ?? '').toMatch(/^result\/E-POPUP\.W2-[0-9a-f]{8}@2{7,12}$/);
   await user.type(within(box).getByRole('textbox', { name: 'The code keel showed' }), 'abcdef123456');
   await user.click(within(box).getByRole('button', { name: 'Confirm the waiver…' }));
   await waitFor(() => expect(failed.names()).toContain('run.waive-confirm'));
   expect(failed.asks.find((a) => a.name === 'run.waive-confirm')?.args).toMatchObject({ reason: 'Markup only', code: 'abcdef123456' });
   await user.click(within(box).getByRole('button', { name: 'Sign off…' }));
   await waitFor(() => expect(failed.names()).toContain('run.sign'));
-  expect(failed.asks.find((a) => a.name === 'run.sign')?.args.item ?? '').toMatch(/^result\/E-POPUP\.W2@2{7,12}$/);
+  expect(failed.asks.find((a) => a.name === 'run.sign')?.args.item ?? '').toMatch(/^result\/E-POPUP\.W2-[0-9a-f]{8}@2{7,12}$/);
   first.unmount();
 
   const waived = makeStub({ 'state.get': () => ok(sampleState()), 'waiting.get': () => ok(structuredClone(VIEWS['popup-waived'])), 'router.status': () => ok(NOT_RUNNING) });
