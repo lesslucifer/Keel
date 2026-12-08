@@ -39,6 +39,7 @@
 <ul data-c="diff">
   <li>No plan: you waived it for this hotfix.</li>
   <li>An independent review found the push risk and seven smaller points; all were fixed before your rule commit.</li>
+  <li>The code review then found that main's push was tested only against a fake keel. A test now runs the real one: a merge signed by name is pushed, an unsigned one is refused, and nothing extra is written. The launcher needed no change; its small clean-up gaps are backlog R88.</li>
   <li>The launcher can only see whether a push's process is still alive, not its lock, so a copy it cannot remove waits for the next push.</li>
 </ul>
 
@@ -47,6 +48,7 @@
   <li>The review, then your sign-off and the merge; the router stages them.</li>
   <li>Your real pushes get this only once an app build ships this keel; the git hooks run the app's copy.</li>
   <li>The app tests' timeouts under load stay with backlog B54.</li>
+  <li>The launcher's push clean-up gaps the review waived: backlog R88.</li>
 </ul>
 
 <p>For an agent: see the data file.</p>

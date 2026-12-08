@@ -27,7 +27,13 @@ deviations: >-
   ruling) and seven smaller points; all were fixed before the owner's rule commit (dde90ef1, 7ab27032,
   39ccf461), none skipped. (3) The launcher judges a dead scratch by its pid (ps), not by the lock: macOS has
   no flock(1); a scratch whose keel still runs is kept and the next push's lock-based sweep removes it.
-  (4) Backlog R84 (a push reaching the launcher's bound) closed with part d.
+  (4) Backlog R84 (a push reaching the launcher's bound) closed with part d. (5) Code review round 1 (FAIL on
+  8fc73a25) found one important point: the launcher's push main was tested only with a stub keel. A test now runs
+  the real keel through gate_signed (a by-name epic sign-off ends PUSHED with no receipt note; an unsigned merge and
+  a sign-off bound to another tip are refused); dropping --target or --no-receipt from gate_signed turns it red, so
+  the launcher had no defect and stays unchanged. Of the reviewer's waived nits, those in src/ and tests/ are fixed
+  (a scratch the Rust sweep cannot remove keeps its lock; the two-pushes test holds its stages until released; the
+  launcher test's planted pid is checked dead); the launcher-side ones go to backlog R88.
 evidence: >-
   Commits on wu/E-PUSHGATE/gate-fix: 59801468 part b; 1a48ba01 part c; 42964e6f the launcher tests for d and e;
   e42523ce DEC-80, DEC-84, UC-ROUTE-9, UC-GATE-4, R84; dde90ef1 the sweep hardening; 7ab27032 its launcher
@@ -39,18 +45,23 @@ evidence: >-
   the_push_scratch_sweep_never_follows_a_link_or_opens_a_fifo_and_sweeps_an_old_orphan; tests/suite/router/
   launcher.rs PushFixture with 4 tests (waits the key, a push past its wait killed with its gate leaving no
   scratch and a planted link unfollowed, bad wait values refused, push main over a plain-signed merge and never
-  over an unsigned or refused one) and the existing merge/push test's message. Full keel check on the tip: see
+  over an unsigned or refused one) and the existing merge/push test's message. After review round 1: 080ff168 (the
+  Rust sweep keeps the lock of a scratch it cannot remove, unit
+  a_scratch_the_sweep_cannot_remove_keeps_its_lock_for_the_next_push), 26b4f81d (launcher.rs
+  push_main_runs_the_real_gate_on_a_by_name_sign_off_and_writes_no_receipt; push_gate.rs hold-based stages; the
+  dead pid checked), and the backlog commit with R88. Full keel check on the tip: see
   details.
 distillation: >-
   DEC-80 (workflow-gates.html): the push gate's order and the load numbers behind it. DEC-84 (router-merge.html):
   whoever merges pushes, the push's wait and clean-up, the accepted risk. DEC-104 (worker-bounds.html): the risk in
   Not closed. UC-GATE-4 (use-cases/workflow.yaml): one scratch per push. UC-ROUTE-9 and the app-mode text
   (use-cases/router.yaml). The skills, project-router, architecture page and templates in the rule commit.
-  Backlog R84 closed.
+  Backlog R84 closed; R88 opened for the launcher-side review nits.
 follow-ups: >-
   The app's serial tests' timeouts under load stay with backlog B54 (out of scope here). The real git hooks run
   the app's installed keel ($HOME/.keel/bin/keel), so parts b and c reach a real push only after an app build
-  ships this keel: the owner's next app release (no row needed; it ships with any build). Nothing else.
+  ships this keel: the owner's next app release (no row needed; it ships with any build). The launcher's push
+  clean-up gaps the review waived: backlog R88, the next router epic.
 details: >-
   Full keel check on 3e704a18 with this tree's keel (target/debug/keel check; the PATH keel is 0.3.0), machine quiet
   at the start (load 5.6, 55 at the end): lint green 0.5 s, app green 84.5 s, rust green 114.0 s (815 tests), wall
