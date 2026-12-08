@@ -24,7 +24,7 @@ test = "cargo test && ls app/test/unit/*.test.ts app/test/integration/*.test.ts 
 
 # The router host's tests (*.serial.ts, E-APPLIVE.W2) run after the parallel run, one file at a time: their
 # detached hosts and fake claudes would load the parallel run's timing tests (A11).
-# Stages run side by side after lint; each reruns only when its paths change (E-APPCHECK.W2).
+# Stages run side by side after lint (the push gate: one after the other, E-PUSHGATE.W1); each reruns only when its paths change (E-APPCHECK.W2).
 # rust: everything but app/ (its tests copy docs/ and the skills). app: everything but the Rust
 # test code - it runs the keel binary (src/, templates/, skills) and reads docs/ history and tests/data/.
 [[check.stage]]
@@ -108,3 +108,4 @@ instruction = "file:.keel/profiles/sonnet.md"
 
 [push]   # read by scripts/router-worker.sh push, not by the CLI (E-ROUTERMERGE): the one URL the router pushes to
 origin = "https://github.com/lesslucifer/Keel.git"
+wait_seconds = 900   # how long a push (its pre-push gate runs the whole check) may take before it is killed (E-PUSHGATE.W1)
