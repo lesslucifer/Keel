@@ -354,9 +354,9 @@ conflicts, this section wins over "Talking to the owner".
   never `How did it go?`. These lines (also through inbox wait outside the
   app) are the app's fact, never his word, and never start `Owner (app):`.
 - Watches are unchanged, and so are the merges and pushes you run yourself
-  after his sign-off (below): they need no item. Only a merge or push the
-  table leaves to him (an epic into main without a key-backed sign-off, then
-  its push) is an item. One recipe per step, each with an example item:
+  after his sign-off (below): they need no item. Only a merge the table
+  leaves to him (an epic into main without a key-backed sign-off) is an item;
+  its push is yours once he has merged. One recipe per step, each with an example item:
   `references/commands.md` "App mode: one recipe per step".
 
 ## Before every ask: check the real state
@@ -391,7 +391,7 @@ brief (the launcher's only approval is the note, read from git):
 | epic into main | `<launcher> merge epic/<E> <40-hex tip>` | a **key-backed** sign-off; else he merges (ruling 1) |
 | task into its WU | `<launcher> merge wu/<E>/<wu>_<task> <40-hex tip>` | none; the WU's worker idle |
 | main into an epic | `<launcher> sync epic/<E>` | none; refused on a signed epic tip |
-| push | `<launcher> push main` · `<launcher> push epic/<E>` | main: each merge it adds key-signed |
+| push | `<launcher> push main` · `<launcher> push epic/<E>` | main: each merge it adds carries a sign-off the gate accepts |
 
 Each checks before any write: the tip is the branch tip now, not yet in the
 target, `keel verify-dod … --no-receipt` green with his note on it, the target's
@@ -400,11 +400,19 @@ folder clean, linked and with no busy session, its tip unsigned. The merge is
 `SYNCED`, `PUSHED`; `CONFLICT target= paths=` means nothing merged (aborted):
 a worker merges the target into the work branch and the owner signs the new
 tip. A refusal (exit 2) names its reason: a moved tip means ask him to sign the
-new one. Push goes only to the origin URL pinned in `.keel/config.toml` `[push] origin`
+new one. Whoever merges pushes (the owner's ruling of 2026-12-08, which replaced
+ruling 1 for the push): after your merge, push at once; after his hand merge
+(an epic with no key-backed sign-off), push `main` as soon as you see it.
+Push goes only to the origin URL pinned in `.keel/config.toml` `[push] origin`
 (no pushurl, no insteadOf; ssh in batch mode, never the repository's
-`core.sshCommand`); main only over merges whose key-backed sign-off verifies
-against main's committed roster. A push that fails (a key needing a touch) is
-his: say so once. Not closed by the launcher: git still runs the shared git
+`core.sshCommand`); main only over plain merges whose tip carries a sign-off
+the gate accepts (`keel verify-dod epic` green against main's committed
+roster). The key rule binds only your own epic merge, not what reaches origin:
+a worker running as the owner can build a merge on local main and sign it by
+name, and your push sends it (accepted by the owner, DEC-84). The push waits `[push] wait_seconds` (900 by default) for its
+pre-push gate; past it the launcher kills the push and its gate, removes the
+scratch checkout and says so. A push that fails (a key needing a touch, a
+timeout) is his: say so once. Not closed by the launcher: git still runs the shared git
 dir's hooks and reads its config on a merge; that rests on workers being denied
 writing them (DEC-37), as before. Tags
 and release dispatch stay his. In a one-part epic the WU merges with no review
