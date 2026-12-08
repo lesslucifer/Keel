@@ -26,7 +26,8 @@ evidence:
   keel-check-final: "keel check at eb149937 with KEEL_HOME=/Applications/Keel.app/Contents/Resources/keel: check lint green, rust skipped (unchanged since green), app green (1040 + 34 passed), check green - cached."
   keel-check: "keel check with KEEL_HOME=/Applications/Keel.app/Contents/Resources/keel set: check green (lint green; rust 818 + 252 passed; app skipped, unchanged since green). Before the fix, env -u KEEL_HOME keel check was green (rust 817 + 252, app green) and with KEEL_HOME set rust was red (815 passed, 2 failed)."
   design: "pnpm -C app design --since epic/E-APPBUILD: since epic/E-APPBUILD: 0 screen or part files changed, 0 design files; design --since epic/E-APPBUILD: green"
-  shots: "node shots/run.ts: 80 pictures, 0 skipped, 0 reds, 0 waived, 0 stale; read: frame--view-popup-failed (day), frame--view-popup-running (night) - unchanged."
+  shots: "node shots/run.ts: 80 pictures, 0 skipped, 0 reds, 0 waived, 0 stale; read: frame--view-popup-sign (day, night) - unchanged (the fix changes no drawn file)."
+  review-round-1: "pnpm -C app design --since epic/E-APPBUILD green (0 screen or part files changed); node shots/run.ts: 80 pictures, 0 skipped, 0 reds, 0 waived, 0 stale; read frame--view-popup-sign day and night, unchanged."
   tests-added:
     - app/test/unit/e2e-hidden.test.ts
     - app/test/unit/sign-kinds.test.ts
