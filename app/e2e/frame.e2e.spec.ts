@@ -221,6 +221,14 @@ test('E-APPBUILD.W7: the bottom pane opens a shell tab whose view sits in the ro
       if (pane === null || bar === null) throw new Error('the bottom pane or its tab bar has no box');
       const room = { x: pane.x, y: bar.y + bar.height, width: pane.width, height: pane.y + pane.height - (bar.y + bar.height) };
       expect(room.height).toBeGreaterThan(0);
+      // The tab is listed as soon as its view exists; the view's page commits its URL when it loads. The walk waits for
+      // that load (did-finish-load), never a sleep: the owner's run of 2026-12-08 read an empty URL (E-APPBUILD.W9).
+      await app.evaluate(async ({ BrowserWindow }) => {
+        type Wc = { getURL(): string; isLoading(): boolean; once(event: 'did-finish-load', listener: () => void): void };
+        const wc = (BrowserWindow.getAllWindows()[0]?.contentView.children[0] as unknown as { webContents: Wc } | undefined)?.webContents;
+        if (wc === undefined || (wc.getURL() !== '' && !wc.isLoading())) return;
+        await new Promise<void>((resolve) => wc.once('did-finish-load', resolve));
+      });
       // One window, and the shell's own view is a child of it, inside the room the page measured.
       const views = await app.evaluate(({ BrowserWindow }) => {
         const wins = BrowserWindow.getAllWindows();
