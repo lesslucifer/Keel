@@ -905,6 +905,23 @@ open:
       bare keel-push-proof that no worktree lists as live; prune after a failed add. Keep the two sweeps.
     source: "E-PUSHGATE.W1 review round 1, the nits the reviewer waived, 2026-12-08."
     taken-by: "unowned: the next router epic"
+  - id: R89
+    title: "A settings file with an ACL gets the wrong advice when ls prints +"
+    status: open
+    problem: >-
+      scripts/router-worker.sh (~432-433) reads a profile's settings file mode from ls -lde and accepts only
+      -r--------/-rw------- with a space or @ after it. When the process that made the file does not tag it with
+      com.apple.provenance, ls prints + for an ACL entry, so the mode check refuses first with "is open to others
+      (-rw-------+; owner-only, no ACL): chmod 600 it" - and chmod 600 does not remove an ACL. The refusal is right;
+      the advice is wrong. A tagging process (an app or Claude session) prints @ and reaches the ACL check, which
+      says "carries an ACL entry ... chmod -N it". Found when the E-APPBUILD merge failed on request x14 of
+      tests/suite/router/profiles.rs, which now accepts either sentence.
+    proposal: >-
+      Let -r--------+ and -rw-------+ through the mode check so the ACL check (scripts/router-acl.py acl) refuses
+      them with its own advice; then tighten the x14 test back to "carries an ACL entry". A rule-bearing file: one
+      owner commit.
+    source: "The E-APPBUILD merge gate, refused twice on profiles.rs request x14, 2026-12-08."
+    taken-by: "unowned: the next router epic"
 closed:
   - id: R1
     title: "Worker persona missing in branches without it"
