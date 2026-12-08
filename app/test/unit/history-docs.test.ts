@@ -29,11 +29,11 @@ test("the contract page's app.db tables hold exactly the columns the record make
   assert.ok(!html.includes('<code>messages.jsonl</code> (the owner'), 'messages.jsonl is no longer the kept file');
 });
 
-test('local-app names the record among the lasting sources and History as screen 7 and as built; architecture links the record', () => {
+test('local-app names the record among the lasting sources, and says History is not in the four-pane app; architecture links the record', () => {
   const local = page('local-app.html');
   assert.match(local, /its record, <code>app\.db<\/code>/);
-  assert.match(local, /<tr><td>7<\/td><td>History<\/td>/);
-  assert.match(local, /<h3 id="built-apphist">/);
+  assert.match(local, /Not in the app: History, Workers, Projects and the message box\./);
+  assert.match(local, /data-flow="F13" data-keep="drop"/);
   assert.match(local, /UC-APP-10/);
   assert.match(page('architecture.html'), /href="app-contract\.html#record"/);
 });
