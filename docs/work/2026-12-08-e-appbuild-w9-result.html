@@ -23,7 +23,7 @@
   <thead><tr><th>Check</th><th>Met?</th></tr></thead>
   <tbody>
     <tr><td><code>pnpm -C app e2e</code> ends 16 passed, with no window shown</td><td>Met in the worker's shell. Your own run is the check.</td></tr>
-    <tr><td><code>keel check</code> green</td><td>Met, with <code>KEEL_HOME</code> unset. With your <code>KEEL_HOME</code>, two Rust tests fail. See "What is left".</td></tr>
+    <tr><td><code>keel check</code> green</td><td>Met, with your <code>KEEL_HOME</code> set. Two Rust tests used to read it; tests no longer inherit any <code>KEEL_*</code> variable.</td></tr>
   </tbody>
 </table>
 
@@ -48,12 +48,11 @@
 </table>
 
 <h2 id="differences">Differences from the plan</h2>
-<p data-c="differences">The plan named two app bugs. A third came up: a sign-off's run did not show on the button that started it. The <code>local-app.html</code> flow table still says "written, not run". It is rule-bearing, so it waits for your run.</p>
+<p data-c="differences">Added at the router's request: the Rust tests no longer read your <code>KEEL_HOME</code>, which had refused your epic merge twice. The plan named two app bugs. A third came up: a sign-off's run did not show on the button that started it. The <code>local-app.html</code> flow table still says "written, not run". It is rule-bearing, so it waits for your run.</p>
 
 <h2 id="left">What is left, and who takes it</h2>
 <ul data-c="left">
   <li>New terminal pressed before the first read gives the wrong words. Backlog A52.</li>
-  <li>Two Rust tests read your <code>KEEL_HOME</code>, which points at the installed app, older than this branch. The router decides.</li>
   <li>After your run, a rule-bearing commit sets the flow table's run state. The router stages it.</li>
 </ul>
 

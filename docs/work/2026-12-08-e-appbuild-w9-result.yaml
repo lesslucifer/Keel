@@ -14,17 +14,18 @@ outcome: >-
 deviations:
   - "A third app bug beyond the plan's two: a sign-off, merge or rule commit pressed on a router item ran on its git item, so its button never showed the run; Run.from now carries the press."
   - "docs/local-app.html's flow table keeps 'written, not run': the page is rule-bearing (docs/*.html), so its run state waits for the owner's run and a keel mr commit."
-  - "keel check is green with KEEL_HOME unset; with the shell's KEEL_HOME (the installed /Applications/Keel.app folder, older than this branch) two Rust tests fail, unchanged by this WU."
+  - "Added at router keel-41's request: tests/common/mod.rs cmd() removes every inherited KEEL_*, so bundle::link_points_the_fixed_paths_and_repairs_a_broken_one and appbundle_e2e::epic_a_repository_with_only_keels_policy_... no longer read the caller's KEEL_HOME (the installed app's older folder, which refused the owner's epic merge twice); tests/suite/cli/git_env.rs a_test_spawn_inherits_no_keel_variable holds it. Red then green under a KEEL_HOME naming an empty temp folder."
   - "keel bundle write was refused by the session's permission classifier; the router worlds use a fixture Keel folder (settings/agents.json alone), as router-run.serial.ts does."
 evidence:
   e2e: "pnpm -C app e2e at a146a9b3 (code as committed): 16 passed (1.1m), hidden; earlier runs 2, 6, 12 and 15 of 16 recorded the path."
-  keel-check: "env -u KEEL_HOME keel check: green (lint, rust 817 + 252 tests, app)."
+  keel-check: "keel check with KEEL_HOME=/Applications/Keel.app/Contents/Resources/keel set: check green (lint green; rust 818 + 252 passed; app skipped, unchanged since green). Before the fix, env -u KEEL_HOME keel check was green (rust 817 + 252, app green) and with KEEL_HOME set rust was red (815 passed, 2 failed)."
   design: "pnpm -C app design --since epic/E-APPBUILD: since epic/E-APPBUILD: 0 screen or part files changed, 0 design files; design --since epic/E-APPBUILD: green"
   shots: "node shots/run.ts: 80 pictures, 0 skipped, 0 reds, 0 waived, 0 stale; read: frame--view-popup-failed (day), frame--view-popup-running (night) - unchanged."
   tests-added:
     - app/test/unit/e2e-hidden.test.ts
     - app/test/unit/waiver-unit.test.ts
     - app/test/integration/e2e-login-path.serial.ts
+    - "tests/suite/cli/git_env.rs a_test_spawn_inherits_no_keel_variable"
   tests-changed:
     - app/test/unit/window-options.test.ts
     - app/test/unit/alerts.test.ts
@@ -45,7 +46,6 @@ distillation: >-
   the owner's rule-bearing commit after his run.
 follow-ups:
   - "New terminal before the first read: backlog local-app A52."
-  - "Two Rust tests (bundle::link_points_the_fixed_paths_and_repairs_a_broken_one, appbundle_e2e::epic_a_repository_with_only_keels_policy_runs_a_whole_wu_through_the_gate_from_the_apps_keel_folder) read the caller's KEEL_HOME: the router decides a WU or a backlog row (unowned)."
   - "docs/local-app.html flow table run state after the owner's run: a rule-bearing keel mr commit, staged by the router (E-APPBUILD close)."
 details:
   per-spec:
