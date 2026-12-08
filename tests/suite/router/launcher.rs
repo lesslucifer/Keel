@@ -1411,14 +1411,29 @@ fn push_waits_for_its_gate_as_long_as_the_wait_seconds_key_says() {
 /// checkout is removed and unregistered, the line says so, and origin is untouched.
 #[test]
 fn a_push_past_its_wait_is_killed_with_its_gate_and_leaves_no_scratch_behind() {
-    let f = PushFixture::new("echo $$ > \"$KEEL_PROBE\"; exec sleep 60", "wait_seconds = 3   # short for the test\n", true);
+    let f = PushFixture::new("echo $$ > \"$KEEL_PROBE\"; exec sleep 60", "  wait_seconds = 3   # indented, as TOML allows; short for the test\n", true);
+    let gd = PathBuf::from(f.g(&f.repo, &["rev-parse", "--absolute-git-dir"]));
+    // a dead push's scratch name planted as a link to another worktree: the sweep unlinks it, never follows it
+    let victim = f.d.join("victim");
+    f.g(&f.repo, &["worktree", "add", "-q", "--detach", victim.to_str().unwrap(), "main"]);
+    std::fs::write(victim.join("keep"), "k").unwrap();
+    let mut gone = common::cmd("true").spawn().unwrap();
+    gone.wait().unwrap();
+    let dead = format!("keel-push-proof.{}", gone.id());
+    std::os::unix::fs::symlink(&victim, gd.join(&dead)).unwrap();
+    std::fs::write(gd.join(format!("{dead}.lock")), "").unwrap();
     let t = Instant::now();
     let (c, _, e) = f.run(&["push", "epic/E-X"]);
     assert!(t.elapsed() < Duration::from_secs(30), "the wait was not the key's 3 s");
     assert!(c == 2 && e.contains("timed out after 3 s") && e.contains("scratch"), "{e}");
     let pid = std::fs::read_to_string(f.d.join("probe")).expect("the gate's stage never started").trim().to_string();
-    assert!(!common::cmd("kill").args(["-0", &pid]).status().unwrap().success(), "the gate's stage {pid} outlived the push");
-    let gd = PathBuf::from(f.g(&f.repo, &["rev-parse", "--absolute-git-dir"]));
+    let alive = || common::cmd("ps").args(["-o", "stat=", "-p", &pid]).output().unwrap().stdout.iter().any(|b| !b.is_ascii_whitespace() && *b != b'Z');
+    let since = Instant::now();
+    while alive() && since.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(!alive(), "the gate's stage {pid} outlived the push");
+    assert!(victim.join("keep").exists() && f.g(&f.repo, &["worktree", "list"]).contains("victim"), "the sweep followed a link into another worktree");
     let left: Vec<_> =
         std::fs::read_dir(&gd).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.starts_with("keel-push-proof")).collect();
     assert!(left.is_empty(), "the killed push left {left:?}");
@@ -1426,10 +1441,10 @@ fn a_push_past_its_wait_is_killed_with_its_gate_and_leaves_no_scratch_behind() {
     assert_eq!(f.origin_has("epic/E-X"), None, "a killed push moved origin");
 }
 
-/// E-PUSHGATE.W1 d: a wait_seconds that is not a whole number of seconds is refused before anything runs.
+/// E-PUSHGATE.W1 d: a wait_seconds that is not a whole number of seconds from 1 to 7200 is refused before anything runs.
 #[test]
 fn a_push_wait_that_is_not_a_whole_number_of_seconds_is_refused() {
-    for bad in ["wait_seconds = \"300\"\n", "wait_seconds = 2.5\n", "wait_seconds = 0\n"] {
+    for bad in ["wait_seconds = \"300\"\n", "wait_seconds = 2.5\n", "wait_seconds = 0\n", "wait_seconds = 7201\n"] {
         let f = PushFixture::new("true", bad, false);
         let (c, _, e) = f.run(&["push", "epic/E-X"]);
         assert!(c == 2 && e.contains("wait_seconds"), "{bad}: {e}");
