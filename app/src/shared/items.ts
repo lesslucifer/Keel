@@ -86,7 +86,17 @@ function workers(values: Record<string, unknown>): Array<[string, Record<string,
 }
 
 /** A result's titles by its state: the list draws them and the run path reads them (epic review round 1 nit, run.ts:176: one source, never two copies of display words). */
-export const RESULT_TITLE = Object.freeze({ sign: 'Result to sign', epicSign: 'Epic result to sign', merge: 'Result to merge', epicMerge: 'Epic result to merge' } as const);
+export const RESULT_TITLE = Object.freeze({ sign: 'Result to sign', epicSign: 'Epic result to sign', merge: 'Result to merge', epicMerge: 'Epic result to merge', failed: 'Review failed' } as const);
+
+/**
+ * A result item's id, the one rule for the list and for a sign-off's unit (E-APPBUILD.W9): a work unit's id carries
+ * its branch (two branches of one unit may share a tip); an epic's branch is its id.
+ */
+export function resultItemId(branch: string, tip: string, isEpic: boolean): string {
+  const wu = isEpic ? null : wuOfBranch(branch);
+  const subject = isEpic ? (epicOfBranch(branch) ?? branch) : wu === null ? branch : `${wu}-${shortHash(branch)}`;
+  return itemId(isEpic ? 'epic-result' : 'result', subject, tip);
+}
 
 function resultItems(git: GitFacts, epics: Set<string>, units: Set<string>, workerOn: (branch: string) => string | null): Item[] {
   const out: Item[] = [];
@@ -106,13 +116,11 @@ function resultItems(git: GitFacts, epics: Set<string>, units: Set<string>, work
     const opens = (open: 'page' | 'archive') => (unnamed ? 'none' : open);
     const suffix = unnamed ? noPage : '';
     const target = isEpic ? 'main' : epicOfUnit(b.name);
-    // A work unit's id carries its branch (two branches of one unit may share a tip); an epic's branch is its id.
-    const subject = isEpic ? (epic ?? b.name) : wu === null ? b.name : `${wu}-${shortHash(b.name)}`;
-    const base = { id: itemId(kind, subject, b.tip), kind, wu, epic, branch: b.name, tip: b.tip.slice(0, 7), since: git.times[b.tip] ?? null };
+    const base = { id: resultItemId(b.name, b.tip, isEpic), kind, wu, epic, branch: b.name, tip: b.tip.slice(0, 7), since: git.times[b.tip] ?? null };
     if (review === undefined || review.verdict === null) {
       out.push(item({ ...base, group: 'not-yours', title: 'Review note unreadable', why: 'Keel cannot read the review note on this tip.', worker: workerOn(b.name) }));
     } else if (review.verdict === 'FAIL') {
-      out.push(item({ ...base, group: 'not-yours', title: 'Review failed', why: `${plural(review.blockers, 'blocker')} and ${plural(review.importants, 'important')} open: its worker fixes them.`, worker: workerOn(b.name) }));
+      out.push(item({ ...base, group: 'not-yours', title: RESULT_TITLE.failed, why: `${plural(review.blockers, 'blocker')} and ${plural(review.importants, 'important')} open: its worker fixes them.`, worker: workerOn(b.name) }));
     } else if (git.notes.mr.includes(b.tip)) {
       out.push(item({ ...base, title: isEpic ? RESULT_TITLE.epicMerge : RESULT_TITLE.merge, why: `Signed. The merge into ${target} is yours, in your terminal.${suffix}`, open: opens(isEpic ? 'archive' : 'page'), line: `git merge --no-ff --no-edit ${shQuote(b.name)}` }));
     } else {

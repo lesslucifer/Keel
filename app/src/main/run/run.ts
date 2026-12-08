@@ -10,7 +10,7 @@
 // the app's terminal, E-APPSIGN.W4: handoff()).
 
 import path from 'node:path';
-import type { Change, GitBranch, GitWorktree, Item, Run, RunKind, View } from '../../shared/contract.ts';
+import type { Change, GitBranch, GitWorktree, Item, Run, RunFrom, RunKind, View } from '../../shared/contract.ts';
 import { epicOfUnit, isEpicBranch, isTaskBranch, isUnitBranch, keelBranch, unitOfTask } from '../../shared/names.ts';
 import { RESULT_TITLE } from '../../shared/items.ts';
 import { visible } from '../../shared/hidden.ts';
@@ -94,6 +94,8 @@ export interface RunParts {
   command?: CommandStarter;
   /** The main checkout the run's output file and record go under (with `command`). */
   main?: string;
+  /** E-APPBUILD.W9: the router item's action it was pressed on, kept on the run so that action's button finds it. */
+  pressed?: RunFrom;
 }
 
 /** A run a command starter starts: the line's words, its folder, and the run as the window should see its end. */
@@ -110,6 +112,8 @@ export interface CommandStart {
   /** The limit in whole minutes; null: none (a sign-off waits on a key's touch). */
   limitMin: number | null;
   branch: string | null;
+  /** The router item's action it was pressed on (RunParts.pressed). */
+  from?: RunFrom;
   onEnd?: (run: Run) => void;
 }
 
@@ -244,7 +248,11 @@ async function signer(parts: RunParts, ids: string[]): Promise<string | { why: s
 export function applies(kind: RunKind, item: Item): string | null {
   const toSign = item.title === RESULT_TITLE.sign || item.title === RESULT_TITLE.epicSign;
   const toMerge = item.title === RESULT_TITLE.merge || item.title === RESULT_TITLE.epicMerge;
-  if (kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept') return toSign ? null : 'only a result to sign is signed off';
+  // E-APPBUILD.W9: a review that did not pass is waived from its unit's waiver step (UC-APP-3), so the waiver's two
+  // runs also take a result whose review failed; keel judges the waiver. Sign off and Accept stay a result to sign's.
+  const failed = item.title === RESULT_TITLE.failed && (item.kind === 'result' || item.kind === 'epic-result');
+  if (kind === 'waive' || kind === 'waive-confirm') return toSign || failed ? null : 'only a result to sign or one whose review failed is waived';
+  if (kind === 'sign' || kind === 'accept') return toSign ? null : 'only a result to sign is signed off';
   if (kind === 'merge') return toMerge || item.kind === 'task' ? null : 'only a signed result or a task is merged';
   if (kind === 'push') return item.kind === 'push' ? null : 'only main not pushed is pushed';
   // A rule commit comes before the unit's review (the owner's bug, 2026-12-02): a work unit's branch is enough, its
@@ -663,7 +671,8 @@ export class Runs {
   private async begin(project: string, item: Item, kind: RunKind, plan: Plan, line: string, parts: RunParts, c: Checks, onEnd?: (run: Run) => void): Promise<Change> {
     const key = Runs.keyOf(project, item.id);
     // The run's item is the shared code, the identity RunTerminals.runningOn and the window match on (finding 3).
-    const run: Run = { project, item: itemRunCode(item.id), branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false };
+    const from = parts.pressed === undefined ? {} : { from: parts.pressed };
+    const run: Run = { project, item: itemRunCode(item.id), branch: item.branch, kind, line, folder: plan.line.folder, startedAt: this.now().toISOString(), endedAt: null, state: 'running', code: null, output: '', cut: false, note: '', needsInput: false, ...from };
     if (parts.command !== undefined && parts.main !== undefined) {
       const notes = async (ended: Run): Promise<void> => {
         const extra: string[] = [];
@@ -685,7 +694,7 @@ export class Runs {
         onEnd?.({ ...done });
         this.push();
       };
-      const started = parts.command.start({ project, main: parts.main, item: itemRunCode(item.id), action: runCode(kind, 25), kind, label: plan.title, folder: plan.line.folder, program: plan.program, args: plan.line.args, limitMin: kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept' ? null : 30, branch: item.branch, onEnd: (ended) => void notes(ended) });
+      const started = parts.command.start({ project, main: parts.main, item: itemRunCode(item.id), action: runCode(kind, 25), kind, label: plan.title, folder: plan.line.folder, program: plan.program, args: plan.line.args, limitMin: kind === 'sign' || kind === 'waive' || kind === 'waive-confirm' || kind === 'accept' ? null : 30, branch: item.branch, ...from, onEnd: (ended) => void notes(ended) });
       if (!started.done) {
         parts.log?.(`run ${kind} ${item.id}: not run: ${started.why}`);
         return started;

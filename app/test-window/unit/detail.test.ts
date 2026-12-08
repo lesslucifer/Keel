@@ -4,7 +4,7 @@
 // history's lines with the store's cut.
 import { expect, test } from 'vitest';
 import type { GitFacts, LiveAction, View } from '../../src/shared/contract.ts';
-import { itemId } from '../../src/shared/items.ts';
+import { itemId, resultItemId } from '../../src/shared/items.ts';
 import { buildLive } from '../../src/shared/live.ts';
 import { workerRows } from '../../src/shared/workers.ts';
 import { detailOf, historyLines, itemOfAlert } from '../../src/window/detail.ts';
@@ -85,7 +85,8 @@ test('a sign-off whose review is not a PASS is a step with the git unit its waiv
   const detail = detailOf(v, 'e-x-w1', [], [], null);
   expect(detail.steps.map((s) => s.act.id)).toEqual(['sign']);
   expect(detail.actions).toEqual([]);
-  expect(detail.steps[0]?.unit).toBe(itemId('result', 'E-X.W1', tip));
+  // The list's own result id: the unit and its branch's hash (shared/items.ts resultItemId, E-APPBUILD.W9).
+  expect(detail.steps[0]?.unit).toBe(resultItemId(sign.branch, tip, false));
 });
 
 test('a store alert names its item; a log alert names the work unit it mentions when the store holds it, else nothing', () => {

@@ -898,7 +898,7 @@ test('a review that did not pass goes through Show the waiver…, Confirm the wa
   await user.click(within(box).getByRole('button', { name: 'Show the waiver…' }));
   await waitFor(() => expect(stub.names()).toContain('run.waive'));
   expect(stub.asks.find((a) => a.name === 'run.waive')?.args).toMatchObject({ reason: 'Markup only' });
-  expect(stub.asks.find((a) => a.name === 'run.waive')?.args.item ?? '').toMatch(/^result\/E-POPUP\.W2@2{12}$/);
+  expect(stub.asks.find((a) => a.name === 'run.waive')?.args.item ?? '').toMatch(/^result\/E-POPUP\.W2-[0-9a-f]{8}@2{12}$/);
   expect(await within(box).findByText('Started: keel shows the waiver and its code under the item. Type the code to confirm it.')).toBeInTheDocument();
   await user.type(within(box).getByRole('textbox', { name: 'The code keel showed' }), 'abcdef123456');
   await user.click(within(box).getByRole('button', { name: 'Confirm the waiver…' }));

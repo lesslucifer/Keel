@@ -3,7 +3,7 @@
 // button - and the request each press sends, naming only an item, an action and what the owner typed.
 import { describe, expect, test } from 'vitest';
 import type { LiveAction, LiveRow, Run, View } from '../../src/shared/contract.ts';
-import { itemId } from '../../src/shared/items.ts';
+import { itemId, resultItemId } from '../../src/shared/items.ts';
 import { itemRunCode, runCode } from '../../src/shared/run.ts';
 import { entriesOf, lineHash, requestOf, runLine, runningWords, unitOfSignOff, wordsOf } from '../../src/window/acts.ts';
 import { VIEWS } from '../../src/window/fake/fixtures.ts';
@@ -97,7 +97,7 @@ test('a tile or card press opens the popup for a rule commit, an answer, a sign-
     view.git = { ...(view.git as View['git'] & object), reviews: { [TIP]: { verdict: 'FAIL', blockers: 2, importants: 0 } } };
   });
   const unit = unitOfSignOff(v, SIGN);
-  expect(unit).toBe(itemId('result', 'E-X.W1', TIP));
+  expect(unit).toBe(resultItemId('wu/E-X/w1', TIP, false));
   const row = rowOf([SIGN, MERGE, RULE, PUSH, OPEN, ANSWER, LINE, NORMAL], [
     { id: 'sign', level: 'predefined', raised: null, unit: unit ?? undefined },
   ]);
@@ -122,8 +122,19 @@ test('a sign-off whose review passed, or that names no unit, opens nothing; a fa
   const noNote = viewWith((view) => {
     view.git = { ...(view.git as View['git'] & object), reviews: {} };
   });
-  expect(unitOfSignOff(noNote, SIGN)).toBe(itemId('result', 'E-X.W1', TIP));
+  expect(unitOfSignOff(noNote, SIGN)).toBe(resultItemId('wu/E-X/w1', TIP, false));
   expect(unitOfSignOff(noNote, MERGE)).toBeNull();
+});
+
+test('E-APPBUILD.W9: a sign-off\'s unit is the list\'s own result item for its branch and tip, its branch in the id (the owner\'s run: the waiver step found no unit)', () => {
+  const failed = viewWith((view) => {
+    view.git = { ...(view.git as View['git'] & object), reviews: { [TIP]: { verdict: 'FAIL', blockers: 2, importants: 1 } } };
+  });
+  const unit = unitOfSignOff(failed, SIGN);
+  expect(unit).toMatch(/^result\/E-X\.W1-[0-9a-f]{8}@a{12}$/);
+  expect(unit).not.toBe(itemId('result', 'E-X.W1', TIP));
+  expect(unitOfSignOff(failed, { ...SIGN, branch: 'wu/E-X/w1-other' })).not.toBe(unit);
+  expect(unitOfSignOff(failed, { ...SIGN, branch: 'epic/E-X' })).toBe(itemId('epic-result', 'E-X', TIP));
 });
 
 test('while an action runs its button shows the run and every other button of the item is off', () => {
@@ -146,6 +157,27 @@ test('an ended run rests its button and follows it, until another action of the 
   expect(pressed[0]?.run).toBeNull();
   expect(pressed[0]?.off).toBe(true);
   expect(pressed[1]).toMatchObject({ running: true, off: false });
+});
+
+test('E-APPBUILD.W9: a sign-off runs on its git item, and the button it was pressed on finds it by the press: running, then its end', () => {
+  const row = rowOf([SIGN, MERGE]);
+  const onGit = (kind: 'running' | 'done'): Run => ({ ...runOf(kind), item: itemRunCode('result/E-X.W1-0a1b2c3d@aaaaaaaaaaaa'), action: runCode('sign', 25), from: { item: itemRunCode(ITEM), action: runCode('sign', 25) } });
+  const running = entriesOf(row, [onGit('running')], null, 'popup');
+  expect(running[0]).toMatchObject({ id: 'sign', running: true, off: false });
+  expect(running[1]).toMatchObject({ id: 'merge', off: true, run: null });
+  expect(entriesOf(row, [onGit('done')], null, 'popup')[0]?.run?.state).toBe('done');
+  const elsewhere: Run = { ...onGit('running'), from: { item: itemRunCode('e-other'), action: runCode('sign', 25) } };
+  expect(entriesOf(row, [elsewhere], null, 'popup')[0]).toMatchObject({ running: false, off: false, run: null });
+});
+
+test('E-APPBUILD.W9: a waiver step runs on the sign-off\'s git unit, and the sign-off\'s button shows that run', () => {
+  const unit = 'result/E-X.W1-0a1b2c3d@aaaaaaaaaaaa';
+  const row = rowOf([SIGN, MERGE], [{ id: 'sign', level: 'predefined', raised: null, unit }]);
+  const waive: Run = { ...runOf('done'), item: itemRunCode(unit), action: runCode('waive', 25), kind: 'waive' };
+  const entries = entriesOf(row, [waive], null, 'popup');
+  expect(entries[0]?.run?.kind).toBe('waive');
+  expect(entries[1]?.run).toBeNull();
+  expect(entriesOf(rowOf([SIGN, MERGE]), [waive], null, 'popup')[0]?.run).toBeNull();
 });
 
 test('a command is off while the router catches up; a predefined action is not', () => {

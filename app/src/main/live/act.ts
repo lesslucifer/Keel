@@ -158,8 +158,10 @@ const toMerge = (i: Item) => i.title === RESULT_TITLE.merge || i.title === RESUL
  */
 export function waiverUnit(view: View, action: LiveAction): string | null {
   if (action.level !== 'predefined' || action.kind !== 'sign-off') return null;
-  const i = gitItem(view, action.branch, action.tip, toSign);
-  if (i === null || i.kind !== 'result') return null;
+  // Any result of the unit at that tip: one to sign (a waived review) or one whose review failed (E-APPBUILD.W9: a
+  // failed review had no unit, so its waiver steps found none).
+  const i = gitItem(view, action.branch, action.tip, (x) => x.kind === 'result');
+  if (i === null) return null;
   const tip = view.git?.branches.find((b) => b.name === action.branch)?.tip ?? '';
   return view.git?.reviews[tip]?.verdict === 'PASS' ? null : i.id;
 }
