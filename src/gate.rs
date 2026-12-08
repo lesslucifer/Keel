@@ -604,7 +604,7 @@ fn hook(repo: &Path, cfg: &Config) -> Result<i32, String> {
             if code != 0 || level == Level::Wu {
                 return Ok(code);
             }
-            let code = crate::check::check(repo, cfg, true)?; // the merged tree, before it lands on main: every stage on the whole tree
+            let code = crate::check::check(repo, cfg, true, crate::check::Order::SideBySide)?; // the merged tree, before it lands on main: every stage on the whole tree
             if code != 0 {
                 eprintln!("merge refused - the merged tree fails keel check; git merge --abort, fix it on the epic, merge again");
             }
@@ -723,7 +723,7 @@ fn preflight(repo: &Path, cfg: &Config, level: Level, tip_ref: &str, target: &st
         r.fail("0·tree", format!("the checkout is not on the tip {}", short(&r.tip)), format!("git checkout {tip_ref}, then preflight again"));
     } else if !git(repo, &["status", "--porcelain", "--untracked-files=no"], &[])?.is_empty() {
         r.fail("0·tree", "the working tree has uncommitted changes".into(), "commit or stash them, then preflight again");
-    } else if crate::check::check(repo, cfg, level != Level::Wu)? != 0 {
+    } else if crate::check::check(repo, cfg, level != Level::Wu, crate::check::Order::SideBySide)? != 0 {
         r.fail("0·tree", "keel check is red on the tip".into(), "get lint and tests green before the review runs");
     }
     check_tip(repo, cfg, &mut r, &names, false, true)?;
