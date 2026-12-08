@@ -452,12 +452,13 @@ impl PushScratch {
         let held = std::fs::OpenOptions::new().write(true).create_new(true).open(&fresh).map_err(fail)?;
         held.try_lock().map_err(|e| fail(std::io::Error::other(e.to_string())))?;
         std::fs::rename(&fresh, &lock).map_err(fail)?;
-        Self::remove_scratch(repo, &dir);
+        let _ = Self::remove_scratch(repo, &dir);
         Ok(PushScratch { dir, lock, _held: held })
     }
 
     /// A scratch path that is a link is only unlinked: `worktree remove` would follow it to whatever it names.
-    fn remove_scratch(repo: &Path, dir: &Path) {
+    /// True when nothing is left at the path.
+    fn remove_scratch(repo: &Path, dir: &Path) -> bool {
         match std::fs::symlink_metadata(dir) {
             Ok(m) if m.file_type().is_symlink() => {
                 let _ = std::fs::remove_file(dir);
@@ -468,6 +469,7 @@ impl PushScratch {
             }
             Err(_) => {}
         }
+        std::fs::symlink_metadata(dir).is_err()
     }
 
     /// A lock file no live keel holds: a plain file (a link or a FIFO is never opened) whose lock is free.
@@ -496,9 +498,10 @@ impl PushScratch {
             if !Self::free(&e.path()) {
                 continue;
             }
-            Self::remove_scratch(repo, &gd.join(name));
-            let _ = std::fs::remove_file(e.path());
-            swept = true;
+            if Self::remove_scratch(repo, &gd.join(name)) {
+                let _ = std::fs::remove_file(e.path());
+                swept = true;
+            }
         }
         if swept {
             let _ = git_scratch(repo, &["worktree", "prune"]);
@@ -1624,5 +1627,30 @@ mod tests {
         assert!(gd.join("keel-push-proof.2").exists(), "a scratch whose lock is a FIFO was swept");
         assert!(gd.join("keel-push-proof.3.lock.new").exists(), "a fresh .lock.new may be a live claim's");
         assert!(!gd.join("keel-push-proof.4.lock.new").exists(), "an old free .lock.new was kept");
+    }
+
+    /// E-PUSHGATE.W1 review round 1: a scratch the sweep cannot remove keeps its lock file, so the next push
+    /// tries again, and is not counted as swept.
+    #[test]
+    fn a_scratch_the_sweep_cannot_remove_keeps_its_lock_for_the_next_push() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = tempfile::TempDir::new().unwrap();
+        let p = &d.path().canonicalize().unwrap();
+        git(p, &["init", "-q"], &[]).unwrap();
+        let gd = p.join(".git");
+        let stuck = gd.join("keel-push-proof.1/locked");
+        std::fs::create_dir_all(&stuck).unwrap();
+        std::fs::write(stuck.join("f"), "f").unwrap();
+        std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o555)).unwrap();
+        std::fs::write(gd.join("keel-push-proof.1.lock"), "").unwrap();
+
+        PushScratch::sweep(p, &gd);
+        let kept = gd.join("keel-push-proof.1.lock").exists();
+        std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        assert!(gd.join("keel-push-proof.1").exists(), "the test's scratch was removable after all");
+        assert!(kept, "a scratch left in place lost its lock file");
+        PushScratch::sweep(p, &gd);
+        assert!(!gd.join("keel-push-proof.1").exists() && !gd.join("keel-push-proof.1.lock").exists(), "the next sweep did not finish it");
     }
 }
