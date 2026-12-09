@@ -20,7 +20,7 @@ import { readExit } from '../../src/main/router/client.ts';
 import { lstart, pidAlive, psStart, readRunFile, type StartOf } from '../../src/main/router/run-file.ts';
 import { ViewReader } from '../../src/main/reader/view.ts';
 import { act, NO_ROUTER, routerAnswer, type ActParts } from '../../src/main/live/act.ts';
-import { afterStart, fakeRecord, onPath, routerState, START_LINE } from '../support/router.ts';
+import { afterStart, fakeRecord, onPath, routerState, START_LINE, userLine } from '../support/router.ts';
 import { BROKEN_WHY } from '../../e2e/items-world.ts';
 import { makeLiveWorld, APPROVE_LINE, BROKEN, IDS, LIVE_TITLES, PUSH_LINE, READY_CHOICE, READY_LINE, READY_PROMPT, READY_TEXT } from '../../e2e/applive-world.ts';
 import { UNIT } from '../../e2e/sign-world.ts';
@@ -71,7 +71,6 @@ test('the epic\'s walk at the main part\'s boundary: an outside router stopped, 
     open: async () => ({ done: true }),
   });
   const waiting = (v: { rows: Array<{ id: string; item: { 'needs-user': boolean } | null }> }): string[] => v.rows.filter((r) => r.item?.['needs-user'] === true).map((r) => r.id).sort();
-  const userLine = (content: string): string => JSON.stringify({ type: 'user', message: { role: 'user', content } });
   const live = async () => (await reader.read(), reader.view().live);
 
   // 1: no router; the store is empty, so Waits on you shows.

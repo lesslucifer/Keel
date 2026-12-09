@@ -71,8 +71,9 @@ test('the epic walk\'s sign world through the main part: a task merged, a rule f
     return runs.list()[0] as Run;
   };
 
-  // The terminal's shells start with a startup file and the walk's prompt in HOME (no zsh new-user menu).
-  for (const f of ['.zshrc', '.bashrc', '.bash_profile']) assert.equal(readFileSync(path.join(w.root, f), 'utf8'), `PS1='${PROMPT}'\n`, f);
+  // The terminal's shells start with a startup file and the walk's prompt in HOME (no zsh new-user menu); E-APPBUILD.W9:
+  // the same file puts the world's git and keel first on the login-shell PATH the app reads.
+  for (const f of ['.zshrc', '.bashrc', '.bash_profile']) assert.equal(readFileSync(path.join(w.root, f), 'utf8'), `PS1='${PROMPT}'\nexport PATH='${path.dirname(w.git)}':'${path.dirname(w.keel)}':"$PATH"\n`, f);
 
   // The app's environment points zsh at the world's startup files, whatever ZDOTDIR the caller has (the owner's run).
   const env = w.appEnv({ ZDOTDIR: '/Users/someone', HOME: '/Users/someone', PATH: '/usr/bin' });

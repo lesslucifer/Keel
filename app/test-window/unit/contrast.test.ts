@@ -61,6 +61,7 @@ test('each text colour a window file draws with is one this file measures', () =
     for (const m of readFileSync(f, 'utf8').matchAll(/(?<![\w-])text-([a-z-]+)(?![\w-])/g)) if (colours.has(m[1] as string)) used.add(m[1] as string);
   }
   expect(used.size).toBeGreaterThan(0);
-  const measured = new Set(PAIRS.map(([fg]) => fg));
+  // A colour drawn as a text colour that is really an edge (the browser mode's frame round the changed region) is measured as an edge.
+  const measured = new Set([...PAIRS, ...EDGES].map(([fg]) => fg));
   expect([...used].filter((c) => !measured.has(c)).sort()).toEqual([]);
 });

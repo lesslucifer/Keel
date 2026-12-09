@@ -20,12 +20,9 @@ areas:
           one or two lines as its body. The app records each line it shows in its own folder before it shows it, so a
           line never alerts twice, across an app restart too. Lines written while the app was closed make one summary
           ("N alerts while Keel was closed") when there are two or more, else the line itself. A router restart is a new
-          run: only its own lines alert. A click on an alert, or a `keel://wu/<id>` link (claimed only by the packaged
-          app), brings Waits on you forward with that work unit's items marked, or says nothing of it waits; a click
-          made after a project switch points nowhere. The sender writes the alert line before it sends, so a failed
+          run: only its own lines alert. A click on an alert, or a `keel://wu/<id>` link (claimed only by the packaged app), opens that work unit's popup over the four-pane Board; a click made after a project switch points nowhere. The sender writes the alert line before it sends, so a failed
           Telegram send still alerts. Tests: app/test/integration/alerter.test.ts, focus.test.ts, router-log.test.ts,
-          e2e-world.test.ts; tests/suite/notify_owner.rs; the epic test app/e2e/applist.e2e.spec.ts (steps 3, 5, 9,
-          10), run by hand. The real banner, its click and keel:// are the owner's live check on the packaged build.
+          e2e-world.test.ts; tests/suite/notify_owner.rs; the epic test app/e2e/appbuild.e2e.spec.ts (the four panes) and app/e2e/flow-alerts.e2e.spec.ts (F4), run by hand; E-APPBUILD.W8 walks the same press in app/test-window/integration/flows.test.tsx (F4). The real banner, its click and keel:// are the owner's live check on the packaged build.
           E-APPLIVE.W3: a router item with an alert (UC-APP-8) alerts once per item and alert text, its key (the
           item's id and a hash of the alert) kept in the app's folder, so a catch-up re-put or an app reopen does not
           alert again; its click opens Items at that item (app/test/unit/live-items.test.ts).
@@ -54,8 +51,7 @@ areas:
           a router restart drops its values. The app writes nothing into a project except what Add project's confirmed `keel init` and `keel hooks install` write (UC-APP-13). E-APPLIVE.W3: while the router's
           store holds an item, Items (UC-APP-8) takes Waits on you's place in the top bar; with none (the sync mark
           alone included), Waits on you shows as here. Tests: app/test/unit/items.test.ts;
-          app/test/integration/items-flow.test.ts, open.test.ts, doc-roles.test.ts, sent.test.ts, e2e-world.test.ts; the window's
-          waits.test.tsx (Vitest, by hand); the epic test (steps 2 to 11).
+          app/test/integration/items-flow.test.ts, open.test.ts, doc-roles.test.ts, sent.test.ts, e2e-world.test.ts; E-APPBUILD.W3 to W6 built the four-pane screen that carries this: the left pane's root cards for the project, the router and each root item, the graph for the picked item and its parts, the notices for alerts and questions, and the popup for one item in full; Waits on you and Items as separate screens are gone. Tests: app/test-window/integration/flows.test.tsx (F1, F4, F5), board.test.tsx, notices.test.tsx, popup.test.tsx, graph.test.tsx, browser.test.tsx; the owner's appbuild.e2e.spec.ts. Its historical tests are the window's waits.test.tsx (deleted at W1, in git history).
         failure: >-
           An item that stays after its source says it left, or leaves before; Open showing a working file or a page
           outside the copy, or a page keel doc-roles does not name; a router item shown while the router is not heard; any file written inside a project.
@@ -77,8 +73,7 @@ areas:
           What changed opens the item's page as Open does, with htmldoc's ?diff=latest. Screen 3's command buttons
           are UC-APP-3's and UC-APP-5's (E-APPSIGN.W3). An item no longer listed, not a result, or whose tip moved is refused with
           why, and nothing is read into a page or written. Tests: app/test/unit/unit-screen.test.ts;
-          app/test/integration/unit-screen.test.ts, open.test.ts, bridge.test.ts; the window's unit.test.tsx (Vitest,
-          by hand, DEC-73).
+          app/test/integration/unit-screen.test.ts, open.test.ts, bridge.test.ts; E-APPBUILD.W6: the work unit is the popup over the four-pane Board; What changed (`item.changed`) is dropped on the owner's word (W8 plan Q1); Code changes stays. Tests: app/test-window/integration/flows.test.tsx (F6), popup.test.tsx, item-detail.test.tsx; the owner's flow-sign.e2e.spec.ts.
         failure: >-
           A badge the app judged itself instead of keel; a worker's text rendered as markup, a script, or a hidden
           or reordering character on the page or the screen; a page written outside the app's folder or into the
@@ -103,9 +98,11 @@ areas:
           they arrive, with the time it has run and how it ended; Stop… asks once, then interrupts it as Ctrl-C would,
           and a merge stopped half-way says git is mid-merge. A run that needs a passphrase, a password or a PIN fails
           at once and keeps its checked line for a terminal; a key he touches signs. The reason and the code are what
-          he typed, never read from keel's output or a worker's text. Quitting during a run asks first. Tests:
+          he typed, never read from keel's output or a worker's text. The waiver steps take a review that failed as
+          well as one to sign, on the result's own unit. A run shows on the button it was pressed on, running and
+          ended, a router item's too. Quitting during a run asks first. Tests:
           app/test/integration/run-buttons.test.ts (real keel and git), bridge.test.ts; app/test/unit/run-values.test.ts,
-          guards.test.ts; the window's runs.test.tsx (Vitest, by hand, DEC-73).
+          guards.test.ts; E-APPBUILD.W6: the sign-off and its waiver steps run from the popup's Actions, one button each. Tests: app/test-window/integration/flows.test.tsx (F7), item-detail.test.tsx, popup.test.tsx; the owner's flow-sign.e2e.spec.ts. E-APPBUILD.W9: app/test/unit/waiver-unit.test.ts, run-values.test.ts, app/test-window/unit/acts.test.ts.
         failure: >-
           A run on a moved tip, in a dirty or unlisted folder, for a signer the target's roster does not list, or
           without his confirm; a line, path or commit taken from the window; a reason or code filled in by the app; a
@@ -122,7 +119,7 @@ areas:
           configures it (never '.', empty or an option); a remote that asks for a password fails at once with git's
           words and keeps the line for a terminal. Both are checked, confirmed and run as UC-APP-3's runs. Tests:
           app/test/integration/run-buttons.test.ts (a commit with his Reviewed-By trailer, a push to a local bare
-          remote, a push that would prompt), app/test/unit/run-values.test.ts.
+          remote, a push that would prompt), app/test/unit/run-values.test.ts. E-APPBUILD.W6: Commit the rule files… is the popup's step for a rule-commit action and Push… its preview; both send `live.act` with the item and action. Tests: app/test-window/integration/flows.test.tsx (F8, F9); the owner's flow-sign.e2e.spec.ts.
         failure: >-
           A commit with no rule-bearing file staged or with a message he did not type; a staged set that changed
           after the confirm; a push of anything but main, or one that waits for a password.
@@ -133,8 +130,7 @@ areas:
           main folder on Waits on you (the project's main checkout), or Run it in Keel's terminal… under a run that
           needed input (UC-APP-3, UC-APP-5); or clicks an address in a run's words or in the terminal.
         expected: >-
-          A terminal window of its own opens (xterm.js over a pseudo-terminal the main part holds, node-pty) in that
-          folder, on his login shell (-l) and login PATH; what he types runs there, input included. A run's line is
+          E-APPBUILD.W7: a terminal is a bottom tab, not a window of its own (xterm.js over a pseudo-terminal the main part holds, node-pty) in that folder, on his login shell (-l) and login PATH; what he types runs there, input included. A run's line is
           typed into the shell and runs only when he presses Return. A command's own run (E-APPRUN.W3) is a terminal
           of this kind in its folder, opened by its button with the argv: input closed (stdin /dev/null,
           GIT_TERMINAL_PROMPT=0, CI=1), stopped at its limit (Ctrl-C, then a kill after 10 s), its output kept under
@@ -147,12 +143,9 @@ areas:
           (open/, changes/), by its real path; keel:// only moves the focus; any other scheme, a link holding a hidden
           character, or one naming a user before the site stays text. Tests: app/test/integration/terminal.test.ts
           (an injected pty: senders, folders, the typed line, the link rule on a real app folder), handlers.test.ts,
-          bridge.test.ts; app/test/unit/terminal.test.ts, guards.test.ts; the window's terminal.test.tsx (Vitest, by
-          hand, DEC-73). The real pty and xterm.js drawing are the epic test's and the owner's live check.
-          E-RUNFIX.W5: a run's view shows inside the main window's bottom run panel, not over the whole window: a
-          bar with one tab per open run, Fold or Show, and a top edge the owner drags between 156 px and 80% of the
-          window, and the items above stay clickable. The panel's page sends only run.dock {run, x, y, width,
-          height} of whole numbers; the main part refuses any other shape, clamps the rectangle to the window's
+          bridge.test.ts; app/test/unit/terminal.test.ts, guards.test.ts; the window's terminal.test.tsx, terminal-tabs.test.tsx and flows.test.tsx (F5, F15, F16). E-APPBUILD.W8: New terminal sends `terminal.project`, an item's Terminal action sends `live.act`, a popup link sends `live.link`; `terminal.open` and `terminal.handoff` are no longer sent (the flow table names them). The owner's flow-run.e2e.spec.ts and flow-alerts.e2e.spec.ts walk them. The real pty and xterm.js drawing are the epic test's and the owner's live check.
+          E-RUNFIX.W5: a run's view shows inside the main window's bottom run panel, not over the whole window: a bar with one tab per open shell, Attach session and run, Fold or Show, and a top edge the owner drags between 156 px and 80% of the
+          window, and the items above stay clickable. The panel's page sends only terminal.dock {tab, x, y, width, height} of whole numbers (E-APPBUILD.W7 replaced run.dock with it); the main part refuses any other shape, clamps the rectangle to the window's
           content area with a 120 px minimum stage, shows that run's view and hides the rest, and hides every view
           at height 0 (a folded panel, the stage's placeholder shown); the run draws inside its rectangle only, and
           no key reaches its pty.
@@ -163,7 +156,7 @@ areas:
       - id: UC-APP-7
         title: "you start the project's router from the app, find it again after a quit, and stop it"
         trigger: >-
-          On Projects (screen 6) the owner presses Start router, quits and reopens Keel, presses Stop router, or finds
+          On the left pane's router chip the owner presses Start router, quits and reopens Keel, presses Stop router, or finds
           a router he started in a terminal running in the project's main checkout.
         expected: >-
           Start spawns a detached host (router-host.cjs run by the Node Keel ships in Resources/node, pinned and signed
@@ -188,7 +181,7 @@ areas:
           5 s later. An answer from the app reaches the router as one stream-json user line the host builds from
           checked fields ("Owner (app): <item> <action>: <answer>"), and is refused while no router runs. Of two starts
           over one dead start lock exactly one takes it (A16). A claude that writes to its error output as it starts
-          (an untrusted folder) shows what it said on the Router card, never Running alone: "Could not start" when it
+          (an untrusted folder) shows what it said on the router chip, never Running alone: "Could not start" when it
           ended by itself in its first 30 s, "Running, with a problem" while it runs and has written no output line,
           each with the trust hint; Start's refusal names the line (E-APPTALK.W1, A24). While a router runs, the
           status poll arms the watch on .router/app, so a first start's items show within 10 s (A25). The owner's
@@ -200,8 +193,7 @@ areas:
           watch took it, or not read with the check's why; with no watch, the line to type and Copy (W1's path). Tests:
           app/test/integration/router-run.serial.ts, inbox-run.serial.ts (the real watch), router-probe.serial.ts,
           handlers.test.ts, bridge.test.ts, app/test/unit/inbox.test.ts; tests/suite/router_app_inbox.rs;
-          app/test/unit/router-host.test.ts, watch.test.ts, watch-view.test.ts (A25); the window's projects.test.tsx
-          and items.test.tsx (Vitest).
+          app/test/unit/router-host.test.ts, watch.test.ts, watch-view.test.ts (A25); E-APPBUILD.W8: the chip is the left pane's, and the flows are F10 and F11. Tests: app/test-window/integration/flows.test.tsx (F10, F11), board.test.tsx, router-chip.test.tsx, browser.test.tsx; the owner's flow-router.e2e.spec.ts.
         failure: >-
           A second router started in one checkout; a router that cannot start shown as Running; two starts both
           holding the start lock; a router that ends when Keel quits; a stale run file read as
@@ -219,8 +211,7 @@ areas:
           item/v1 before it) into the listed project's store, or takes one down, or a router start marks the store as
           catching up.
         expected: >-
-          Items takes Waits on you's place while the store holds an item (the sync mark alone does not), with the
-          router above the list (E-APPTALK.W1, A22): running since a time; a router started outside the app named with
+          E-APPBUILD.W3 to W7 built this on the four-pane screen: the left pane's root cards, the graph of the picked item, the notices, and the popup; the router is the left pane's chip. The screen keeps the rules below. Items takes Waits on you's place while the store holds an item (the sync mark alone does not), with the router above the list (E-APPTALK.W1, A22): running since a time; a router started outside the app named with
           its pid, and whether its inbox watch is on: "its inbox watch is on: your answers and messages reach it
           there", or "its inbox watch is not armed: an answer or a message shows the line to type in its terminal"
           (E-APPTALK.W3), never "not running" while one runs; lost, "Reconnect on Projects"; a claude that stopped as it started, with what it
@@ -265,7 +256,7 @@ areas:
           none). While the store catches up a banner
           says so; needs-review commands wait, predefined actions, runs already started and links act. Tests: app/test/unit/live-items.test.ts; app/test/integration/items-store.test.ts (the real
           script and reader, the drift test), items-act.test.ts (real keel and git, today's run path), bridge.test.ts,
-          e2e-world.test.ts; the join through the real router host and a fake claude in items-act.test.ts; the window's items.test.tsx (Vitest); the owner's Playwright walk app/e2e/items.e2e.spec.ts.
+          e2e-world.test.ts; the join through the real router host and a fake claude in items-act.test.ts; the window's board.test.tsx, graph.test.tsx, notices.test.tsx, popup.test.tsx, item-detail.test.tsx and flows.test.tsx (F8, F10, F14, F16); the owner's Playwright walks app/e2e/appbuild.e2e.spec.ts and the flow specs.
         failure: >-
           A field that makes the app act alone; a half-drawn item; a predefined action that runs at a tip git no
           longer shows; a free line run in a folder git worktree list does not name; a needs-review command run
@@ -279,7 +270,7 @@ areas:
         trigger: >-
           On Items the owner types a line in "Tell the router" and presses Send or Return (E-APPTALK.W2, backlog A28).
         expected: >-
-          The text is checked by the answer rule (1-1,000 visible characters, no control or format character; a
+          Not in the app (E-APPBUILD.W8): the message box was dropped (F12; your word 6b14eaaf; backlog A45); a notice card's answer (UC-APP-8) is how the owner tells the router something now. The rest of this case is the design it had. The text is checked by the answer rule (1-1,000 visible characters, no control or format character; a
           leading - or the owner's prefix is his own words). The main part keeps it in the project's record (E-APPHIST.W2),
           <app folder>/router/<key>/app.db (SQLite, 0600 in the 0700 folder, written only by the main part, every
           message kept; Items shows the last 50), with the next id m<n> (the highest kept number, or the highest reply
@@ -313,7 +304,7 @@ areas:
           The owner opens History in the nav, or an item's History link on Items (E-APPHIST.W2, his ask of
           2026-12-02: "record the history & actions of all old items, so we can view the work history").
         expected: >-
-          The app keeps its own record, <app folder>/router/<key>/app.db (SQLite, 0600 in the 0700 router folder,
+          Not in the app (E-APPBUILD.W8): History was dropped (F13; your word 6b14eaa6; backlog A45). The rest of this case is the design it had. The app keeps its own record, <app folder>/router/<key>/app.db (SQLite, 0600 in the 0700 router folder,
           written only by the main part, one connection per project, nothing imported, no row deleted but a sent mark
           whose item left): every message; every answer to a router item before it goes, stamped with the store's name
           (its first run), the item's row id and the change that last wrote it, then where it went (the app's router,
@@ -369,8 +360,7 @@ areas:
           refused with why and opens nothing); a router item's attach action takes the same function. Every worker string is drawn as text. Tests:
           app/test/unit/workers.test.ts; app/test/integration/workers-attach.test.ts (the real router-app.sh store
           and reader), workers-drift.test.ts (the script's state_jq run by jq against the app's rule),
-          handlers.test.ts, bridge.test.ts; the window's workers.test.tsx and waits.test.tsx (Vitest);
-          the owner's Playwright walk app/e2e/appwork.e2e.spec.ts.
+          handlers.test.ts, bridge.test.ts; E-APPBUILD.W8: the Workers screen is dropped (your word 6b14eaa6); Attach is an action on a tile (kind attach) sending `live.act`, its session a bottom tab; `workers.attach` is no longer sent (the flow table names it). Tests: app/test-window/integration/flows.test.tsx (F14), board.test.tsx, browser.test.tsx; the owner's flow-attach.e2e.spec.ts.
         failure: >-
           A state word other than the watchdog's rule; old facts shown as current; an Attach that sends Return, takes
           a session or line from the window, or opens a terminal for a worker gone from the store; a worker's text
@@ -381,13 +371,11 @@ areas:
           The window starts and its own build mark, branch @ commit and whether the folder has changes, read from the
           same helper the main part uses, differs from the main part's mark in state.get (E-RUNFIX.W6).
         expected: >-
-          The window shows one line, "This window is newer than Keel's main part: restart Keel", and turns every
-          control off (the Terminal button, its actions, the Tell the router box, Send and Show older), so no run,
-          sign-off, merge, commit or message reaches the older main part. With the same build, or an unknown mark on
+          The window shows one line, "This window and Keel's main part are different builds:" with "restart Keel." beside it, and turns every button off (the router chip's, Add project, every card's actions, the popup's, New terminal and Stop…), so no run, sign-off, merge, commit, answer or terminal request reaches the older main part; picking a card and dragging a tile still work. With the same build, or an unknown mark on
           either side, there is no line and the controls stay on. There is no automatic restart under pnpm start:
           plugin-vite 8.0.1's dev main build runs in a subprocess with no restart channel, so the line and the
           owner's relaunch are the cure, and a working restart is backlog A42. Tests:
-          app/test-window/integration/build.test.tsx; the owner's pnpm start run.
+          app/test-window/unit/build.test.ts and app/test-window/integration/flows.test.tsx (F18); the owner's pnpm start run.
         failure: >-
           A control that acts on a main part of another build; a mismatch that runs anything or sends a message; a
           matching or unknown build that blocks.

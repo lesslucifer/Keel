@@ -11,7 +11,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from '@playwright/test';
-import type { ConsoleMessage, ElectronApplication, Locator, Page } from '@playwright/test';
+import type { ConsoleMessage, ElectronApplication, Page } from '@playwright/test';
 import { build as viteBuild } from 'vite';
 import { judge, readWaivers, summaryLine, type Check, type Red, type Waiver } from './judge.ts';
 import { probe, type ProbeResult } from './probe.ts';
@@ -152,41 +152,11 @@ async function settle(page: Page): Promise<{ timedOut: boolean }> {
 
 type Reach = { kind: 'ok' } | { kind: 'skip'; why: string } | { kind: 'loading' };
 
-/** Press one control; absent within 2 s is a skip, then the same wait as a load. */
-async function press(page: Page, locator: Locator, target: string): Promise<Reach> {
-  try {
-    await locator.first().waitFor({ state: 'visible', timeout: 2000 });
-  } catch {
-    return { kind: 'skip', why: `no ${target} in this state` };
-  }
-  await locator.first().click();
-  const settled = await settle(page);
-  return settled.timedOut ? { kind: 'loading' } : { kind: 'ok' };
-}
-
-/** Walk to a screen from wherever the page opens, by role and accessible name. */
-async function reach(page: Page, screen: string): Promise<Reach> {
-  const nav = page.getByRole('navigation', { name: 'Screens' });
-  const waits = nav.getByRole('button', { name: /^(Waits on you|Items)/ });
+/** Walk to a screen from wherever the page opens, by role and accessible name. The frame is the page itself: nothing to press. */
+async function reach(_page: Page, screen: string): Promise<Reach> {
   switch (screen) {
-    case 'waits':
-      return press(page, waits, 'Waits on you or Items button');
-    case 'history':
-      return press(page, nav.getByRole('button', { name: 'History', exact: true }), "'History' tab");
-    case 'history-item': {
-      const listed = await press(page, nav.getByRole('button', { name: 'History', exact: true }), "'History' tab");
-      if (listed.kind !== 'ok') return listed;
-      return press(page, page.getByRole('list', { name: 'History' }).getByRole('button'), 'history row');
-    }
-    case 'workers':
-      return press(page, nav.getByRole('button', { name: /^Workers/ }), "'Workers' tab");
-    case 'projects':
-      return press(page, nav.getByRole('button', { name: 'Projects', exact: true }), "'Projects' tab");
-    case 'unit': {
-      const listed = await press(page, waits, 'Waits on you or Items button');
-      if (listed.kind !== 'ok') return listed;
-      return press(page, page.getByRole('button', { name: 'Read the work unit' }), "'Read the work unit' button");
-    }
+    case 'frame':
+      return { kind: 'ok' };
     default:
       return { kind: 'skip', why: `no ${screen} screen` };
   }

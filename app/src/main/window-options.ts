@@ -154,9 +154,32 @@ export function webPreferences(preload: string): WebPrefs {
   };
 }
 
-/** The BrowserWindow options: hidden until ready to show, the pinned webPreferences. */
-export function windowOptions(preload: string) {
-  return { width: 760, height: 560, minWidth: 520, minHeight: 400, title: 'Keel', show: false, webPreferences: webPreferences(preload) };
+/**
+ * The webPreferences of a page built under the e2e's hidden seam (KEEL_APP_HIDDEN, never packaged): the builder's
+ * pinned prefs, and backgroundThrottling off, for a page never shown must still run timers, animation frames and
+ * its visibility state as a shown one. Not hidden: the same prefs, nothing added. One function for the main
+ * BrowserWindow and a terminal WebContentsView (E-APPBUILD.W9 review round 1, finding 2).
+ */
+export function hiddenPreferences<P extends object>(prefs: P, hidden: boolean): P & { backgroundThrottling?: false } {
+  return hidden ? { ...prefs, backgroundThrottling: false } : prefs;
+}
+
+/** The BrowserWindow options: hidden until ready to show, the pinned webPreferences under the hidden seam's rule. */
+export function windowOptions(preload: string, hidden = false) {
+  return { width: 760, height: 560, minWidth: 520, minHeight: 400, title: 'Keel', show: false, webPreferences: hiddenPreferences(webPreferences(preload), hidden) };
+}
+
+/**
+ * A terminal view's pinned webPreferences (E-APPBUILD.W7): its own preload, and the security floor a page in the
+ * app holds. The hidden seam's rule comes from `hiddenPreferences`, the same one the main window takes.
+ */
+export function terminalWebPreferences(preload: string, hidden = false) {
+  return hiddenPreferences({ preload, sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false }, hidden);
+}
+
+/** Whether the app shows and focuses its window: never under the e2e's hidden seam. */
+export function mayShow(seams: { hidden: boolean }): boolean {
+  return !seams.hidden;
 }
 
 /** will-navigate and will-frame-navigate: the window never leaves its page. */
@@ -199,6 +222,33 @@ export function onActivate(state: { windowOpen: boolean; painted: boolean; rende
   if (!state.windowOpen) return 'open';
   if (state.rendererGone) return 'replace';
   return state.painted ? 'show' : 'wait';
+}
+
+/** A window as onMainClosed needs it (Electron's BrowserWindow has on). */
+export interface ClosingWindow {
+  on(event: 'closed', listener: () => void): void;
+}
+
+/** What a main window's going away releases (E-APPBUILD.W7 fix round 1). */
+export interface MainCloseParts {
+  /** Whether this window is still the app's main window: false for the crashed one a replacement destroyed. */
+  current(): boolean;
+  /** The app's main window slot empties. */
+  clearMain(): void;
+  /** Its terminal views go with it and their shells hang up, so none stays listed with no view. */
+  terminalsGone(): void;
+}
+
+/**
+ * Bind a main window's one teardown (index.ts:227): the owner's Close and a crash's replacement both destroy it, and
+ * `closed` follows either way, so the terminal views it held go then; the app's slot empties only for the window it
+ * still held (the replace path cleared it before destroying).
+ */
+export function onMainClosed(win: ClosingWindow, parts: MainCloseParts): void {
+  win.on('closed', () => {
+    if (parts.current()) parts.clearMain();
+    parts.terminalsGone();
+  });
 }
 
 /**

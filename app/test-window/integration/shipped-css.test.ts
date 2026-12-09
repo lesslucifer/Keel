@@ -97,7 +97,7 @@ test('a second stylesheet in the graph is refused: a side-effect import, a ?inli
 test('fail closed: content globs that match no file, or that miss a module the shipped page loads, are refused', () => {
   expect(contentProblems(SOURCE_GLOBS, [path.join(WINDOW, 'main.tsx')])).toEqual([]);
   expect(contentProblems(['src/window/**/*.nothing'], []).join('\n')).toMatch(/match no file/);
-  expect(contentProblems(['src/window/ui/*.tsx'], [path.join(WINDOW, 'main.tsx')]).join('\n')).toMatch(/main\.tsx/);
+  expect(contentProblems(['src/window/fake/*.ts'], [path.join(WINDOW, 'main.tsx')]).join('\n')).toMatch(/main\.tsx/);
 });
 
 test('fail closed: Tailwind emitting no class at all is refused', async () => {
@@ -224,7 +224,7 @@ test('a shipped source may name no stylesheet and inject no style: require, ?raw
 test('the shipped sources are every file under src/window but browser mode\'s, and src/shared; the only stylesheet among them is styles.css', () => {
   const files = shippedSources().map((f: string) => path.relative(APP, f));
   expect(files).toContain(path.join('src', 'window', 'main.tsx'));
-  expect(files).toContain(path.join('src', 'window', 'ui', 'Badge.tsx'));
+  expect(files).toContain(path.join('src', 'window', 'ui', 'index.ts'));
   expect(files).toContain(path.join('src', 'shared', 'contract.ts'));
   expect(files.filter((f: string) => f.includes('browser') || f.includes(`${path.sep}fake${path.sep}`))).toEqual([]);
   expect(files.filter((f: string) => /\.(css|scss|less)$/.test(f))).toEqual([path.join('src', 'window', 'styles.css')]);

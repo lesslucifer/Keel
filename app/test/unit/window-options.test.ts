@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { APP_PAGE, CSP, csp, pages, withCsp, devServerOf, webPreferences, windowOptions, mayNavigate, openWindow, mayAttachWebview, permissionRequest, permissionCheck, quitWhenAllClosed, onActivate, windowLife } from '../../src/main/window-options.ts';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { APP_PAGE, CSP, csp, pages, withCsp, devServerOf, webPreferences, windowOptions, mayShow, mayNavigate, openWindow, mayAttachWebview, permissionRequest, permissionCheck, quitWhenAllClosed, onActivate, onMainClosed, windowLife, terminalWebPreferences } from '../../src/main/window-options.ts';
+
+const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 test('webPreferences pin every security value of Electron\'s checklist', () => {
   assert.deepEqual(webPreferences('/app/.vite/build/preload.cjs'), {
@@ -31,6 +36,35 @@ test('the window options carry those webPreferences, open hidden, and set no ena
   assert.equal(o.title, 'Keel');
   assert.ok(!('enableBlinkFeatures' in o.webPreferences));
   assert.ok(!('enableBlinkFeatures' in o));
+});
+
+test('E-APPBUILD.W9: a hidden window keeps every pinned webPreference and only stops background throttling; it is never shown', () => {
+  const o = windowOptions('/app/preload.cjs', true);
+  assert.deepEqual(o.webPreferences, { ...webPreferences('/app/preload.cjs'), backgroundThrottling: false });
+  assert.equal(o.show, false);
+  assert.deepEqual(windowOptions('/app/preload.cjs', false), windowOptions('/app/preload.cjs'));
+  assert.ok(!('backgroundThrottling' in windowOptions('/app/preload.cjs').webPreferences));
+  assert.equal(mayShow({ hidden: true }), false);
+  assert.equal(mayShow({ hidden: false }), true);
+});
+
+test('E-APPBUILD.W9 review round 1: the main window and a terminal view take one hidden-mode rule, and none when shown', () => {
+  const win = windowOptions('/app/preload.cjs', true).webPreferences;
+  const term = terminalWebPreferences('/app/terminal_preload.cjs', true);
+  assert.equal(win.backgroundThrottling, false);
+  assert.equal(term.backgroundThrottling, false);
+  // Both builders add the same one preference and nothing else: hidden and normal differ in one key only.
+  const diff = (hidden: object, normal: object) => Object.keys({ ...hidden, ...normal }).filter((k) => (hidden as Record<string, unknown>)[k] !== (normal as Record<string, unknown>)[k]);
+  assert.deepEqual(diff(win, windowOptions('/app/preload.cjs', false).webPreferences), ['backgroundThrottling']);
+  assert.deepEqual(diff(term, terminalWebPreferences('/app/terminal_preload.cjs', false)), ['backgroundThrottling']);
+  assert.ok(!('backgroundThrottling' in windowOptions('/app/preload.cjs', false).webPreferences));
+  assert.ok(!('backgroundThrottling' in terminalWebPreferences('/app/terminal_preload.cjs', false)));
+});
+
+test('E-APPBUILD.W9 review round 1: the entry point builds its terminal view with the shared hidden rule, never an inline copy', () => {
+  const src = readFileSync(path.join(APP, 'src/main/index.ts'), 'utf8');
+  assert.doesNotMatch(src, /backgroundThrottling/, 'index.ts writes its own background-throttling rule');
+  assert.match(src, /terminalWebPreferences\(/);
 });
 
 test('the packaged CSP is exactly the plan\'s: nothing but the app\'s own script, style and images, and no font-src', () => {
@@ -106,6 +140,26 @@ test('a window whose crashed renderer a reload brought back is shown, never repl
   const early = windowLife();
   early.gone();
   assert.equal(onActivate({ windowOpen: true, ...early.state() }), 'replace');
+});
+
+test('a closed or replaced main window hangs up its terminals, and only the window it still held empties the slot (fix round 1, index.ts:227)', () => {
+  const listeners: Array<() => void> = [];
+  const win = { on: (_event: 'closed', listener: () => void) => void listeners.push(listener) };
+  const calls: string[] = [];
+  let current = true;
+  onMainClosed(win, {
+    current: () => current,
+    clearMain: () => void calls.push('clear'),
+    terminalsGone: () => void calls.push('terminals'),
+  });
+  assert.equal(listeners.length, 1);
+  (listeners[0] as () => void)();
+  assert.deepEqual(calls, ['clear', 'terminals']);
+  // The replace path cleared the slot before destroying the crashed window: its terminals still go.
+  calls.length = 0;
+  current = false;
+  (listeners[0] as () => void)();
+  assert.deepEqual(calls, ['terminals']);
 });
 
 test('Forge\'s dev URL is taken only when not packaged, as the page URL the window reports (with its root slash)', () => {

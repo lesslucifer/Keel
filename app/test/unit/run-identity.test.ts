@@ -9,7 +9,8 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { RUNS_KEPT, runKeyOf, trimEnded } from '../../src/main/run/run.ts';
-import { itemRunCode, runCode } from '../../src/shared/run.ts';
+import { ACTION_CODE_CAP, actionRunCode, itemRunCode, runCode } from '../../src/shared/run.ts';
+import { readdirSync } from 'node:fs';
 import { NAME_SOURCE, RUN_CODE_CAP } from '../../src/shared/names.ts';
 import { outputName } from '../../src/main/run/end.ts';
 
@@ -48,14 +49,22 @@ test('epic review round 2, finding 2: one shared cap, and every listed site take
     'src/main/run/run.ts',
     'src/main/live/act.ts',
     'src/main/run/end.ts',
-    'src/window/ui/ItemRow.tsx',
-    'src/window/ui/LiveRow.tsx',
   ];
   for (const site of sites) {
     const src = readFileSync(path.join(APP, site), 'utf8');
     assert.equal(/runCode\(\s*[^,)]+,\s*41\s*\)/.test(src), false, `${site} re-derives the run code's 41`);
     assert.match(src, /\bitemRunCode\b/, `${site} does not use the shared itemRunCode helper`);
   }
+});
+
+test('E-APPBUILD.W9 review lead: an action\'s run code has one cap, and no file of the app re-derives it', () => {
+  assert.equal(ACTION_CODE_CAP, 25);
+  assert.equal(actionRunCode('Sign off the work unit, then merge it'), runCode('Sign off the work unit, then merge it', 25));
+  assert.equal(actionRunCode('waive-confirm'), 'waive-confirm');
+  const files = (dir: string): string[] =>
+    readdirSync(path.join(APP, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []));
+  const bad = files('src').filter((f) => f !== path.join('src', 'shared', 'run.ts') && /runCode\(\s*[^,)]+,\s*(25|ACTION_CODE_CAP)\s*\)/.test(readFileSync(path.join(APP, f), 'utf8')));
+  assert.deepEqual(bad, [], 'these files re-derive the action code\'s cap instead of calling actionRunCode');
 });
 
 interface Row {

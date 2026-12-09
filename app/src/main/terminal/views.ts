@@ -11,8 +11,9 @@
 
 import { closeSync, existsSync, fstatSync, ftruncateSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync, writeSync, chmodSync } from 'node:fs';
 import path from 'node:path';
-import type { Change, Run, RunKind, RunState } from '../../shared/contract.ts';
+import type { Change, Run, RunFrom, RunKind, RunState } from '../../shared/contract.ts';
 import { TERM_EXIT, TERM_HEAD, TERM_HIGH_WATER, TERM_INPUT_CAP, TERM_LOW_WATER, TERM_OUTPUT, TERM_COLS, TERM_ROWS } from '../../shared/terminal.ts';
+import { isSignRun } from '../../shared/run.ts';
 import { senderRefusal, type EventLike } from '../bridge.ts';
 import type { Log } from '../log.ts';
 import type { PtyLike, SpawnPty } from './host.ts';
@@ -99,6 +100,8 @@ export interface RunStart {
   limitMin: number | null;
   /** The window names the branch it is about, or null. */
   branch?: string | null;
+  /** E-APPBUILD.W9: the router item's action it was pressed on, when that is not `item` (a git item's run). */
+  from?: RunFrom;
   /** Called once when the run ends: the run as the window draws it. */
   onEnd?: (run: Run) => void;
 }
@@ -276,6 +279,7 @@ export class RunTerminals {
       cut: false,
       note: '',
       needsInput: false,
+      ...(req.from === undefined ? {} : { from: req.from }),
     };
     const s: Session = { id, view, run, pty: null, startedAt: started, endedAt: null, outputPath: out, checkout: req.main, record, fd, words: '', ended: false, stopped: false, timedOut: false, startTimer: null, limitTimer: null, killTimer: null, unacked: 0, paused: false, bytes: 0, left: 0, head: 0, viewGone: false };
     this.sessions.set(id, s);
@@ -297,7 +301,7 @@ export class RunTerminals {
       // record, so its end note reaches run.ts (review round 1's nit).
       queueMicrotask(() => this.finish(s, null, (e as Error).message));
     }
-    const limit = req.limitMin ?? (req.kind === 'sign' || req.kind === 'waive' || req.kind === 'waive-confirm' || req.kind === 'accept' ? null : DEFAULT_LIMIT_MIN);
+    const limit = req.limitMin ?? (isSignRun(req.kind) ? null : DEFAULT_LIMIT_MIN);
     s.startTimer = setTimeout(() => {
       s.startTimer = null;
       if (s.ended) return;

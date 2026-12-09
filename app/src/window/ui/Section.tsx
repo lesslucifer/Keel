@@ -1,12 +1,23 @@
-// One section of a screen: its head in New York, in sentence case, then a white card on a 1px hairline
-// with 12px corners (mx3a: no fill step, no shadow, no gradient). Rows inside are split by 1px rules.
-import type { ReactNode } from 'react';
+/**
+ * Section — a labelled area inside a card or a popup: an optional label, then its content.
+ * @tier T1 — a label and content; it knows nothing of Keel
+ * @use a group in a card or a popup: identity, checks, a name, a list
+ * @avoid a region the owner folds away — use Fold
+ * @states with label · without label
+ * @madeof —
+ */
+import { useId, type ReactNode } from 'react';
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ label, children }: { label?: string; children?: ReactNode }) {
+  const id = useId();
   return (
-    <section className="flex flex-col gap-sm">
-      <h2 className="m-0 font-serif text-section font-regular text-ink">{title}</h2>
-      <div className="flex flex-col divide-y divide-line rounded-card border border-edge bg-card px-xl py-half">{children}</div>
+    <section aria-labelledby={label ? id : undefined} className="flex flex-col gap-half">
+      {label ? (
+        <span id={id} className="break-words text-legal text-ink-secondary">
+          {label}
+        </span>
+      ) : null}
+      {children}
     </section>
   );
 }

@@ -28,6 +28,7 @@ function attachWorld(t: { after: (fn: () => void) => void }) {
   const runOptions = { path: [path.dirname(w.git), path.dirname(w.keel), '/usr/bin', '/bin'], source: { HOME: w.root, LANG: 'C' } };
   const reader = new ViewReader({ project: async () => ({ id: 'p0work0001', name: w.name, path: w.project }), git: async () => w.git, runOptions });
   const terminal: Array<[string, string | null, unknown]> = [];
+  const workers: Array<string | undefined> = [];
   const logged: string[] = [];
   const main = { value: w.project as string | { why: string } };
   const parts: ActParts = {
@@ -35,7 +36,7 @@ function attachWorld(t: { after: (fn: () => void) => void }) {
     main: async () => main.value,
     worktrees: (m) => readWorktrees(w.git, m, runOptions),
     run: async () => ({ done: false, why: 'not here' }),
-    terminal: async (folder, line, from) => (terminal.push([folder, line, from]), { done: true }),
+    terminal: async (folder, line, from, worker) => (terminal.push([folder, line, from]), workers.push(worker), { done: true }),
     answer: async () => ({ done: false, why: 'not here' }),
     open: async () => ({ done: false, why: 'not here' }),
     log: (l) => void logged.push(l),
@@ -45,7 +46,7 @@ function attachWorld(t: { after: (fn: () => void) => void }) {
     routerApp(w.project, 'set', `worker/${name}`, JSON.stringify(value));
     await reader.read();
   };
-  return { w, reader, terminal, logged, main, parts, set };
+  return { w, reader, terminal, workers, logged, main, parts, set };
 }
 
 const UUID = 'd4b28810-1c2d-4e5f-8a9b-0c1d2e3f4a5b';
@@ -100,6 +101,24 @@ test('a router item\'s attach action and Attach on the worker are one path: the 
   assert.equal(waits?.line, 'claude attach d4b28810');
   await x.set('e-a-w2', { state: 'waiting', waiting: 'a permission prompt', session: 'S-1' });
   assert.equal(x.reader.view().items.find((i) => i.kind === 'worker' && i.worker === 'e-a-w2')?.line, null, 'no 8 hex: no line');
+});
+
+test('two router items whose attach actions share the id each hand their own worker to the terminal (fix round 1, index.ts:612)', async (t) => {
+  const x = attachWorld(t);
+  const item = (code: string, worker: string) => ({ schema: 'item/v2', code, type: 'notice', name: `${code} builds`, description: [], status: 'building', badges: [], links: [], actions: [{ id: 'attach', label: 'Attach', level: 'predefined', kind: 'attach', worker }], 'needs-user': false });
+  routerItem(x.w.project, item('wa', 'e-a-wa'));
+  routerItem(x.w.project, item('wb', 'e-a-wb'));
+  await x.set('e-a-wa', { state: 'busy', session: UUID });
+  await x.set('e-a-wb', { state: 'busy', session: '11111111-2222-4333-8444-555555555555' });
+  await x.reader.read();
+  assert.deepEqual(await act(x.parts, { item: 'wa', action: 'attach' }), { done: true });
+  assert.deepEqual(await act(x.parts, { item: 'wb', action: 'attach' }), { done: true });
+  assert.deepEqual(x.workers, ['e-a-wa', 'e-a-wb'], 'each action carries its own worker, not a store row found by the shared id');
+  assert.deepEqual(x.terminal.map(([folder, line]) => [folder, line]), [
+    [x.w.project, 'claude attach d4b28810'],
+    [x.w.project, 'claude attach 11111111'],
+  ]);
+  assert.deepEqual(x.terminal.map(([, , from]) => (from as { code: string }).code), ['wa', 'wb']);
 });
 
 test('the press each attach keeps: a router item\'s comes from its code, action, kind and level; the Workers screen\'s names the worker, a screen press', async (t) => {

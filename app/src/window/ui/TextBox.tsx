@@ -1,33 +1,55 @@
-// A box the owner types into (E-APPSIGN.W3: a commit message, a waiver's reason, the code keel showed):
-// it starts empty, takes one line, and is labelled; the app never fills it from a worker's text.
-import { useId } from 'react';
+/**
+ * TextBox — a one-line box the owner types into; Return sends, not while composing.
+ * @tier T1 — a value and a send; it knows nothing of Keel
+ * @use words the owner types: an answer, a message to the router, a search
+ * @avoid a choice among a few fixed answers — use Button · a line the owner only reads — use Pill
+ * @states empty · filled · focused · off
+ * @madeof —
+ */
+export interface TextBoxProps {
+  /** What the box shows; the caller holds it and clears it when a send worked. */
+  value: string;
+  onChange: (value: string) => void;
+  /** The send key. */
+  onEnter?: () => void;
+  /** The hint while the value is empty; never the box's name. */
+  placeholder?: string;
+  /** No typing and no focus; the value still reads. */
+  off?: boolean;
+  /** The accessible name: every box has one, none is drawn above it. */
+  label: string;
+}
 
-/** `maxLength`: 500 for a message or a reason (the typed slot); an answer takes 1,000 (the answer rule). */
-/** `onEnter` (E-APPTALK.W2, the message box): Return sends, as the box's button does. */
-export function TextBox({ label, value, onChange, disabled, maxLength = 500, onEnter }: { label: string; value: string; onChange: (v: string) => void; disabled: boolean; maxLength?: number; onEnter?: () => void }) {
-  const id = useId();
+/** A key press as the box reads it (a KeyboardEvent has all three). */
+export interface KeyPress {
+  readonly key: string;
+  readonly shiftKey: boolean;
+  readonly isComposing: boolean;
+}
+
+/** Return sends; Shift-Return and any key while an input method is composing do not. */
+export function shouldSend(press: KeyPress): boolean {
+  return press.key === 'Enter' && !press.shiftKey && !press.isComposing;
+}
+
+export function TextBox({ value, onChange, onEnter, placeholder, off = false, label }: TextBoxProps) {
   return (
-    <div className="flex flex-col gap-half">
-      <label htmlFor={id} className="text-ui-sm text-ink-secondary">
-        {label}
-      </label>
-      <input
-        id={id}
-        type="text"
-        value={value}
-        disabled={disabled}
-        maxLength={maxLength}
-        autoComplete="off"
-        spellCheck={false}
-        onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onEnter === undefined ? undefined : (e) => {
-          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            onEnter();
-          }
-        }}
-        className="h-control w-full rounded-pill border border-outline bg-card px-md font-ui text-ui text-ink focus-visible:outline focus-visible:outline-primary disabled:opacity-disabled"
-      />
-    </div>
+    <input
+      type="text"
+      value={value}
+      placeholder={placeholder}
+      disabled={off}
+      aria-label={label}
+      autoComplete="off"
+      spellCheck={false}
+      onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) => {
+        if (onEnter !== undefined && shouldSend({ key: event.key, shiftKey: event.shiftKey, isComposing: event.nativeEvent.isComposing })) {
+          event.preventDefault();
+          onEnter();
+        }
+      }}
+      className="h-control w-full rounded-pill border border-edge bg-canvas px-md font-thin text-ui text-ink placeholder:text-ink-secondary focus-visible:outline focus-visible:outline-primary disabled:opacity-disabled"
+    />
   );
 }

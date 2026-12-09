@@ -42,7 +42,7 @@ function world(t: { after: (fn: () => void) => void }) {
   const keel = program(path.join(bin, 'keel'), '#!/bin/sh\n');
   const claude = program(path.join(bin, 'claude'), '#!/bin/sh\n');
   const loginPath: LoginPathState = { entries: [bin, path.dirname(GIT)], source: 'login-shell', reason: null };
-  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as Array<[string, string | undefined]>, docks: [] as Array<[number, { x: number; y: number; width: number; height: number }]>, terminals: [] as string[], links: [] as string[], confirms: [] as Confirm[], informs: [] as Array<[string, string]> };
+  const seen = { units: [] as string[], changes: [] as string[], diffs: [] as string[], folders: 0, files: [] as Tool[], pushes: 0, alerts: 0, opened: [] as string[], marked: [] as Array<[string, boolean]>, rereads: 0, runs: [] as Array<[string, string, string]>, stops: [] as Array<[string, string | undefined]>, docks: [] as Array<[number, { x: number; y: number; width: number; height: number }]>, closedTabs: [] as number[], focusedTabs: [] as number[], terminals: [] as string[], links: [] as string[], confirms: [] as Confirm[], informs: [] as Array<[string, string]> };
   const answers = { confirm: true, folder: null as string | null, file: null as string | null, alert: 'shown' as AlertOutcome, view: emptyView() as View };
   const parts: Parts = {
     router: noRouter,
@@ -65,7 +65,10 @@ function world(t: { after: (fn: () => void) => void }) {
     reread: async () => { seen.rereads++; },
     run: async (kind, item, _view, typed) => { seen.runs.push([kind, item.id, JSON.stringify(typed)]); return { done: true }; },
     stop: async (project, run) => { seen.stops.push([project, run]); return { done: true }; },
-    dock: (run, rect) => { seen.docks.push([run, rect]); return run === 999 ? { done: false, why: "that run's view is not open" } : { done: true }; },
+    terminals: () => ({ terminals: [{ tab: 601, kind: 'shell', label: 'Shell keel', ended: false, opened: '2026-12-07T09:10:00+07:00' }] }),
+    terminalDock: (tab, rect) => { seen.docks.push([tab, rect]); return tab === 999 ? { done: false, why: "that tab's view is not open" } : { done: true }; },
+    terminalClose: (tab) => { seen.closedTabs.push(tab); return tab === 999 ? { done: false, why: 'that terminal is not open' } : { done: true }; },
+    terminalFocus: (tab) => { seen.focusedTabs.push(tab); return tab === 999 ? { done: false, why: "that tab's view is not open" } : { done: true }; },
     runs: () => ({ runs: [] }),
     terminal: async (item) => { seen.terminals.push(`item:${item.id}`); return { done: true }; },
     terminalProject: async (project) => { seen.terminals.push(`project:${project}`); return { done: true }; },
@@ -685,16 +688,28 @@ test('E-APPTALK.W2: router.messages, live.message and live.copy-message reach th
   assert.equal(seen.length, 3);
 });
 
-test('E-RUNFIX.W5: run.dock turns the five strings into numbers and reaches parts.dock; a run with no view answers done:false with its why; run.stop passes the run\'s id', async (t) => {
+test('E-APPBUILD.W7: terminal.get lists the tabs; dock, close and focus turn the whole tab into a tab and reach their parts; a value off the whole rule or an extra key never reaches them; run.stop passes the run\'s id', async (t) => {
   const w = world(t);
-  assert.deepEqual(await w.call('run.dock', { run: '500', x: '0', y: '497', width: '1024', height: '271' }), { ok: true, value: { done: true } });
-  assert.deepEqual(w.seen.docks, [[500, { x: 0, y: 497, width: 1024, height: 271 }]]);
-  assert.deepEqual(await w.call('run.dock', { run: '999', x: '0', y: '0', width: '0', height: '0' }), { ok: true, value: { done: false, why: "that run's view is not open" } });
+  assert.deepEqual(await w.call('terminal.get'), { ok: true, value: { terminals: [{ tab: 601, kind: 'shell', label: 'Shell keel', ended: false, opened: '2026-12-07T09:10:00+07:00' }] } });
+  assert.deepEqual(await w.call('terminal.dock', { tab: '601', x: '0', y: '497', width: '1024', height: '271' }), { ok: true, value: { done: true } });
+  assert.deepEqual(w.seen.docks, [[601, { x: 0, y: 497, width: 1024, height: 271 }]]);
+  assert.deepEqual(await w.call('terminal.dock', { tab: '999', x: '0', y: '0', width: '0', height: '0' }), { ok: true, value: { done: false, why: "that tab's view is not open" } });
+  assert.deepEqual(await w.call('terminal.close', { tab: '601' }), { ok: true, value: { done: true } });
+  assert.deepEqual(await w.call('terminal.close', { tab: '999' }), { ok: true, value: { done: false, why: 'that terminal is not open' } });
+  assert.deepEqual(await w.call('terminal.focus', { tab: '601' }), { ok: true, value: { done: true } });
+  assert.deepEqual(await w.call('terminal.focus', { tab: '999' }), { ok: true, value: { done: false, why: "that tab's view is not open" } });
+  assert.deepEqual(w.seen.closedTabs, [601, 999]);
+  assert.deepEqual(w.seen.focusedTabs, [601, 999]);
   assert.deepEqual(await w.call('run.stop', { project: 'p0a1b2c3d', run: '500' }), { ok: true, value: { done: true } });
   assert.deepEqual(w.seen.stops, [['p0a1b2c3d', '500']]);
-  // A value off the whole rule never reaches the handler.
-  assert.deepEqual(await w.call('run.dock', { run: '500', x: '0', y: '0', width: '0', height: '0.5' }), { ok: false, refused: 'bad-slot:height' });
+  // A fraction, a negative, an extra key and a missing one never reach a part.
+  assert.deepEqual(await w.call('terminal.dock', { tab: '601', x: '0', y: '0', width: '0', height: '0.5' }), { ok: false, refused: 'bad-slot:height' });
+  assert.deepEqual(await w.call('terminal.close', { tab: '601', line: 'rm -rf ~' }), { ok: false, refused: 'bad-args' });
+  assert.deepEqual(await w.call('terminal.focus', { tab: '-1' }), { ok: false, refused: 'bad-slot:tab' });
+  assert.deepEqual(await w.call('terminal.focus', {}), { ok: false, refused: 'bad-args' });
   assert.deepEqual(w.seen.docks.length, 2);
+  assert.deepEqual(w.seen.closedTabs, [601, 999]);
+  assert.deepEqual(w.seen.focusedTabs, [601, 999]);
 });
 
 test('E-APPWORK.W2: workers.attach reaches the attach part with the worker\'s name for the listed project only; a name off the grammar or an extra slot never reaches it', async (t) => {

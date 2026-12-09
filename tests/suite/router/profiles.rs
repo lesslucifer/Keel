@@ -193,6 +193,20 @@ fn a_listed_profile_and_model_start_claude_on_the_whole_settings_file_under_ever
     assert_eq!(std::fs::read_to_string(run_dir(&l, "oc2").join("role")).unwrap(), "planner\n");
 }
 
+/// A settings file with an ACL is refused by the ACL check (ls -lde prints @) or, when ls prints +, by the mode check first.
+fn refuses_the_acl(out: &str) -> bool {
+    out.contains("carries an ACL entry") || out.contains("is open to others (-rw-------+; owner-only, no ACL)")
+}
+
+#[test]
+fn an_acl_refusal_counts_in_either_wording() {
+    let say = |why: &str| format!("router-worker: profile opengo: its settings file ~/.claude/oc.settings.json {why}");
+    assert!(refuses_the_acl(&say("carries an ACL entry (owner-only, no ACL): chmod -N it")));
+    assert!(refuses_the_acl(&say("is open to others (-rw-------+; owner-only, no ACL): chmod 600 it")));
+    assert!(!refuses_the_acl(&say("is open to others (-rw-r-----; owner-only, no ACL): chmod 600 it")));
+    assert!(!refuses_the_acl("PUSHED"));
+}
+
 #[test]
 fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_nothing() {
     let l = launcher();
@@ -251,9 +265,11 @@ fn every_request_the_list_does_not_allow_is_refused_with_its_reason_and_starts_n
         assert!(ok, "a settings file with an extended attribute alone was refused: {out}");
         l.stop("ok1");
         assert!(common::cmd("xattr").args(["-d", "com.apple.provenance"]).arg(&f).status().unwrap().success());
-        // an ACL grant alone is refused too (this ls prints @ for an ACL entry, never +; the ACL read catches it)
+        // an ACL grant alone is refused too; ls prints @ or + for it as the running process tags new files or not
         assert!(common::cmd("chmod").args(["+a", "everyone allow read"]).arg(&f).status().unwrap().success());
-        refused(&["--profile", "opengo"], "opencode-go/glm-5.3", "carries an ACL entry");
+        let (ok, out) = l.run(&["spawn", "acl1", wt, ".router/briefs/b.md", "opencode-go/glm-5.3", "--profile", "opengo"]);
+        assert!(!ok && refuses_the_acl(&out), "acl1: {out}");
+        assert_eq!(l.starts("acl1"), 0, "acl1 started a session");
         assert!(common::cmd("chmod").args(["-N"]).arg(&f).status().unwrap().success());
     }
     std::fs::rename(&f, f.with_extension("real")).unwrap();

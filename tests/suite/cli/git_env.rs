@@ -401,3 +401,26 @@ fn every_test_path_comes_from_common() {
     scan(&Path::new(env!("CARGO_MANIFEST_DIR")).join("tests"), &mut bad);
     assert!(bad.is_empty(), "build the PATH with common::path, path_with or real_git_first, and spawn with common::cmd:\n{}", bad.join("\n"));
 }
+
+/// E-APPBUILD.W9: a test's child never inherits the caller's Keel variables. The owner's shell sets KEEL_HOME to the
+/// installed app's folder; a keel under test that read it linked or ran an older folder, and `keel link` refused it.
+/// Every inherited KEEL_* is removed on the command, and the child's own environment holds none (run under a caller
+/// with KEEL_HOME set, as the owner's keel check is, the child would print it otherwise).
+#[test]
+fn a_test_spawn_inherits_no_keel_variable() {
+    let c = common::cmd("env");
+    let removed: Vec<String> = c.get_envs().filter(|(_, v)| v.is_none()).map(|(k, _)| k.to_string_lossy().into_owned()).collect();
+    for (k, _) in std::env::vars_os() {
+        let k = k.to_string_lossy().into_owned();
+        if k.starts_with(common::KEEL_ENV_PREFIX) {
+            assert!(removed.contains(&k), "{k} is inherited by a test's child");
+        }
+    }
+    let mut c = c;
+    let out = String::from_utf8(c.output().unwrap().stdout).unwrap();
+    let leaked: Vec<&str> = out.lines().filter(|l| l.starts_with(common::KEEL_ENV_PREFIX)).collect();
+    assert!(leaked.is_empty(), "a test's child sees {leaked:?}");
+    let mut own = common::cmd("env");
+    let out = String::from_utf8(own.env("KEEL_HOME", "/k").output().unwrap().stdout).unwrap();
+    assert!(out.lines().any(|l| l == "KEEL_HOME=/k"), "a test still sets the Keel variables it owns");
+}

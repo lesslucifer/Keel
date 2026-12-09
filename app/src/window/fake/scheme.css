@@ -22,6 +22,7 @@
   --warn: 255 236 200;
   --on-warn: 122 72 0;
   --problem: 190 40 40;
+  --dim: 17 17 17;
   --hover-alpha: 0.06;
 }
 
@@ -45,5 +46,6 @@
   --warn: 92 60 0;
   --on-warn: 255 214 150;
   --problem: 255 138 128;
+  --dim: 0 0 0;
   --hover-alpha: 0.1;
 }

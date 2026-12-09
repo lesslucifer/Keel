@@ -1,7 +1,8 @@
 // The seams W9's epic test drives the unpackaged app through (E-APPLIST e2e-plan): a file sink in place
 // of macOS's alert, a shorter silence than 15 minutes, (W6) a file sink in place of the browser Open
 // hands a page to, and (W9) an app folder of its own, so the test never reads or writes the owner's
-// and never meets a running Keel's single-instance lock. Read only when the app is not packaged; the
+// and never meets a running Keel's single-instance lock; (E-APPBUILD.W9) windows that are never shown, so a test run
+// draws nothing on the owner's screen and takes no focus. Read only when the app is not packaged; the
 // packaged app ignores every variable, so none can change what the owner's app does.
 
 import { appendFileSync } from 'node:fs';
@@ -18,12 +19,14 @@ export interface Seams {
   openSink: string | null;
   /** KEEL_APP_DIR: an absolute folder used as Electron's userData (the app folder and its single-instance lock); never the root. */
   appDir: string | null;
+  /** KEEL_APP_HIDDEN=1: no window is ever shown or focused, and the app takes no Dock icon and no focus. */
+  hidden: boolean;
 }
 
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 export function seamsOf(env: Record<string, string | undefined>, packaged: boolean): Seams {
-  if (packaged) return { alertSink: null, silenceMs: null, openSink: null, appDir: null };
+  if (packaged) return { alertSink: null, silenceMs: null, openSink: null, appDir: null, hidden: false };
   const sink = env.KEEL_APP_ALERT_SINK;
   const open = env.KEEL_APP_OPEN_SINK;
   const dir = env.KEEL_APP_DIR;
@@ -35,6 +38,7 @@ export function seamsOf(env: Record<string, string | undefined>, packaged: boole
     silenceMs: ms !== null && ms <= SILENCE_MS ? ms : null,
     openSink: typeof open === 'string' && path.isAbsolute(open) && !CONTROL.test(open) ? open : null,
     appDir: appDir !== null && appDir !== path.parse(appDir).root ? appDir : null,
+    hidden: env.KEEL_APP_HIDDEN === '1',
   };
 }
 

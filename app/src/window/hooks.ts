@@ -4,7 +4,7 @@
 // says its outcome. Every text here is shown as React text, never as markup.
 
 import { createContext, createElement, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { INBOX_GONE_WHY, type AlertOutcome, type Answer, type AppState, type Change, type HistoryItem, type HistoryKind, type HistoryLimit, type HistoryList, type HistoryRange, type InboxMark, type MessageAnswer, type OwnerMessage, type RequestName, type RouterInfo, type Run, type Runs, type UnitAnswer, type View } from '../shared/contract.ts';
+import { INBOX_GONE_WHY, type AlertOutcome, type Answer, type AppState, type Change, type HistoryItem, type HistoryKind, type HistoryLimit, type HistoryList, type HistoryRange, type InboxMark, type MessageAnswer, type OwnerMessage, type RequestName, type RouterInfo, type Run, type Runs, type Terminal, type Terminals, type UnitAnswer, type View } from '../shared/contract.ts';
 import type { AnswerArgs, Delivery } from '../shared/router.ts';
 import { ask, onPush, useBridge, type Request } from './bridge.ts';
 
@@ -45,7 +45,7 @@ export function alertText(a: Answer<AlertOutcome>, packaged = true): string {
 
 /** What each change says when it was done. */
 const STARTED = 'Started: its words show under the item as they come.';
-const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'router.status' | 'router.messages' | 'live.message' | 'router.inbox' | 'history.list' | 'history.item'>, string> = {
+const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiting.get' | 'item.mark' | 'unit.get' | 'run.get' | 'terminal.get' | 'router.status' | 'router.messages' | 'live.message' | 'router.inbox' | 'history.list' | 'history.item'>, string> = {
   'run.sign': STARTED,
   'run.waive': 'Started: keel shows the waiver and its code under the item. Type the code to confirm it.',
   'run.waive-confirm': STARTED,
@@ -54,7 +54,6 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'run.push': STARTED,
   'run.commit': STARTED,
   'run.stop': 'Stop sent: the run is interrupted as Ctrl-C would.',
-  'run.dock': 'Done.',
   'item.open': 'Opened in your browser.',
   'item.changed': 'Opened in your browser, showing what changed.',
   'unit.changes': 'The code changes opened in your browser.',
@@ -62,10 +61,13 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'projects.remove': 'Project removed from the list. Add brings it back.',
   'settings.choose': 'Saved: Keel uses the chosen file.',
   'settings.reset': 'Saved: Keel uses the one on the PATH.',
-  'terminal.open': "Opened Keel's terminal in the item's folder.",
-  'terminal.project': "Opened Keel's terminal in the project's main folder.",
-  'terminal.hooks': "Opened Keel's terminal with keel hooks install typed (with --force where another tool's hooks are in the way: it replaces them): read it and press Return there only if you mean to.",
-  'terminal.handoff': "Opened Keel's terminal with the line typed: check it, then press Return there to run it.",
+  'terminal.open': "Opened a shell tab in the item's folder.",
+  'terminal.project': "Opened a shell tab in the project's main folder.",
+  'terminal.hooks': "Opened a shell tab with keel hooks install typed (with --force where another tool's hooks are in the way: it replaces them): read it and press Return there only if you mean to.",
+  'terminal.handoff': 'Opened a shell tab with the line typed: check it, then press Return there to run it.',
+  'terminal.dock': 'Done.',
+  'terminal.close': 'Closed the terminal.',
+  'terminal.focus': 'Done.',
   'link.open': 'Opened in your browser.',
   'router.start': 'The router started. It runs on when Keel quits; Keel finds it again when it opens.',
   'router.stop': 'The router stopped.',
@@ -75,7 +77,7 @@ const DONE_TEXT: Record<Exclude<RequestName, 'state.get' | 'alert.test' | 'waiti
   'live.copy-message': "Copied: paste it in your router's terminal and press Return there.",
   'live.link': 'Opened.',
   'history.link': 'Opened.',
-  'workers.attach': "Opened Keel's terminal with the attach line typed: press Return there to attach. What you type there goes to the worker.",
+  'workers.attach': "Opened an Attach tab with the attach line typed: press Return there to attach. What you type there goes to the worker.",
 };
 
 /** The sentence a request's answer becomes; `packaged` as the state says (the test alert's settings place). */
@@ -85,6 +87,7 @@ function outcomeText(request: Request, a: Answer, packaged: boolean): string {
     case 'waiting.get':
     case 'unit.get':
     case 'run.get':
+    case 'terminal.get':
     case 'router.status':
     case 'router.messages':
     case 'live.message':
@@ -403,6 +406,36 @@ export function useRuns(): Run[] {
   return shared ?? own;
 }
 
+/** E-APPBUILD.W7: the bottom pane's shells and Attach sessions, asked on mount and on each terminal.changed; the newest ask wins. */
+export function useTerminals(): Terminal[] {
+  const bridge = useBridge();
+  const [tabs, setTabs] = useState<Terminal[]>([]);
+  const latest = useRef(0);
+
+  useEffect(() => {
+    let live = true;
+    const refresh = async () => {
+      const mine = (latest.current += 1);
+      let a: Answer<Terminals>;
+      try {
+        a = await ask(bridge, 'terminal.get', {});
+      } catch {
+        return;
+      }
+      if (!live || mine !== latest.current || !a.ok) return;
+      setTabs(a.value.terminals);
+    };
+    void refresh();
+    const off = onPush(bridge, 'terminal.changed', () => void refresh());
+    return () => {
+      live = false;
+      off();
+    };
+  }, [bridge]);
+
+  return tabs;
+}
+
 /**
  * E-APPLIVE.W2: the listed project's router, asked on mount, on each state.changed, every `everyMs` and on
  * refresh(); the newest ask wins. null until the first answer; a refusal or failure keeps the last one.
@@ -676,4 +709,21 @@ export function useHistoryItem(project: string | null, code: string | null): His
     };
   }, [bridge, project, code]);
   return view;
+}
+
+export interface WindowSize {
+  width: number;
+  height: number;
+}
+
+/** The window's inner size in whole px, drawn again on each resize: the board's panes are held between bounds that depend on it. */
+export function useWindowSize(): WindowSize {
+  const [size, setSize] = useState<WindowSize>(() => ({ width: window.innerWidth, height: window.innerHeight }));
+  useEffect(() => {
+    const read = () => setSize((s) => (s.width === window.innerWidth && s.height === window.innerHeight ? s : { width: window.innerWidth, height: window.innerHeight }));
+    read();
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
+  }, []);
+  return size;
 }

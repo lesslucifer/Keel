@@ -59,6 +59,8 @@ export default {
       'on-warn': token('on-warn'),
       // A problem, a fallback or an error, always in words.
       problem: token('problem'),
+      // E-APPBUILD.W6: the dim layer under the popup; chrome, no state meaning (one-meaning-per-colour).
+      dim: token('dim'),
     },
     // An 8px scale, a 4px half step for tight inline gaps, mx3a's 14px row, and two heights.
     spacing: {
@@ -78,6 +80,8 @@ export default {
       badge: '22px',
       // A button's height: a small pill, sized for a window.
       control: '32px',
+      // A pill's padding above and below: between the 4px half step and the 8px step.
+      snug: '6px',
       // E-RUNFIX.W5: the run panel's bar, above the native run view at the window's bottom.
       bar: '36px',
     },
@@ -95,18 +99,63 @@ export default {
       full: '100%',
       // The brand mark's side.
       sm: '12px',
+      // A round button's side (an icon-only Button is as wide as it is tall), and the parts page's cell and its two and three cell widths (a row of four cells and three gaps is the column).
+      badge: '22px',
+      control: '32px',
+      bar: '36px',
+      cell: '152px',
+      cell2: '320px',
+      cell3: '488px',
+      // E-APPBUILD.W3: a Splitter's grip, the strip the owner grabs between two panes.
+      grip: '6px',
+      // E-APPBUILD.W4: the dot of a compact pill (its height is the 8px spacing step).
+      dot: '8px',
+      // E-APPBUILD.W6: the popup, as wide as most of the window.
+      popup: '88%',
     },
+    // A button's least width, so a short label or a lone icon never makes a speck: normal and small.
     minWidth: {
       0: '0px',
+      button: '104px',
+      'button-small': '80px',
+      // E-APPBUILD.W3: the board's middle never gets narrower than this (board.ts holds the same number).
+      middle: '360px',
     },
+    // E-APPBUILD.W3: a pane laid over its size spacer fills it edge to edge.
+    inset: {
+      0: '0px',
+    },
+    // A badge's and a control's least height: a long text wraps and grows the box (never-cut-silently).
     minHeight: {
+      0: '0px',
       full: '100%',
+      badge: '22px',
+      control: '32px',
+      bar: '36px',
     },
     // The widest a screen's column gets, so a line stays readable in a wide window.
     maxWidth: {
       none: 'none',
       full: '100%',
       column: '720px',
+      // E-APPBUILD.W6: the popup's most width (the design's 960 px).
+      popup: '960px',
+    },
+    // E-APPBUILD.W6: the popup is at most most of the window tall; its body scrolls.
+    maxHeight: {
+      popup: '88%',
+    },
+    // E-APPBUILD.W6: the popup's one z step.
+    zIndex: {
+      popup: '30',
+    },
+    // E-APPBUILD.W6: a running action's spinner; motion-reduce:animate-none holds it still.
+    animation: {
+      spin: 'spin 1s linear infinite',
+      none: 'none',
+    },
+    keyframes: {
+      spin: { to: { transform: 'rotate(360deg)' } },
     },
     fontFamily: {
       // The Mac's own font (DEC-72): no font file ships. The system sans stands in for Inter and DM Sans.
@@ -130,8 +179,10 @@ export default {
       // The screen title, in New York.
       heading: ['34px', { lineHeight: '38px', letterSpacing: '-0.5px' }],
     },
-    // Three weights: 400 for text and the serif heads, 500 for controls and names, 600 for a problem.
+    // Five weights: 200 for what the owner types, 300 for the light face, 400 for text and the serif heads, 500 for controls and names, 600 for a problem.
     fontWeight: {
+      thin: '200',
+      light: '300',
       regular: '400',
       ui: '500',
       medium: '600',
@@ -153,6 +204,8 @@ export default {
     borderWidth: {
       DEFAULT: '1px',
       0: '0px',
+      // E-APPBUILD.W3: a Card's edge, firm in both states so picking it moves nothing; the ink colour says picked.
+      thick: '2px',
     },
     // No gradient anywhere: both scales are declared empty, so no bg-gradient-* and no from-, via- or
     // to- stop emits CSS.
@@ -167,6 +220,8 @@ export default {
       disabled: '0.45',
       // An outline pill's hover, a wash of ink: 6% by day, 10% by night (styles.css).
       hover: 'var(--hover-alpha)',
+      // E-APPBUILD.W6: the dim layer's strength, on the dim chrome colour.
+      50: '0.5',
     },
     // Scales with no magnitude, declared anyway: an undeclared scale is emptied by the lint rule, so
     // each holds exactly the members the window draws from.
@@ -178,6 +233,10 @@ export default {
     },
     cursor: {
       pointer: 'pointer',
+      'col-resize': 'col-resize',
+      'row-resize': 'row-resize',
+      // E-APPBUILD.W4: a tile held by the pointer while the owner drags it.
+      grabbing: 'grabbing',
     },
   },
   plugins: [],

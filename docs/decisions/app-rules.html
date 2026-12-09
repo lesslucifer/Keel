@@ -9,14 +9,14 @@
   <header class="doc-hero">
     <div class="inner">
       <h1>Decisions: the design workflow (rule book)</h1>
-      <p>The rules and formats an agent follows to design or change Keel's window, and the tables every screen agrees on.</p>
-      <div class="meta">T2 · decisions · current truth · 2026-12-04 · Keel · carries DEC-97 · the choice: <a href="app.html#dec-97">DEC-97</a> · the look: <a href="app.html#dec-72">DEC-72</a></div>
+      <p>The rules an agent follows to design or change Keel's window, and the tables every screen shares.</p>
+      <div class="meta">T2 · decisions · current truth · 2026-12-06 · Keel · carries DEC-97 · the choice: <a href="app.html#dec-97">DEC-97</a> · the look: <a href="app.html#dec-72">DEC-72</a></div>
     </div>
   </header>
   <main>
 
 <h2 id="what">What this is</h2>
-<p data-c="what-sentence">The rules and formats an agent follows to design Keel's window. Keel's look is not here: it is <code>tailwind.config.js</code> and <code>styles.css</code> (DEC-72).</p>
+<p data-c="what-sentence">Keel's look lives in <code>tailwind.config.js</code> and <code>styles.css</code> (DEC-72).</p>
 <table data-c="where-facts-live">
   <thead><tr><th>The fact</th><th>Lives in</th></tr></thead>
   <tbody>
@@ -65,7 +65,7 @@
     <text x="292" y="43" font-weight="600">2 Design doc ✓</text><text x="292" y="62" font-size="11">the checklist</text>
     <text x="432" y="43" font-weight="600">3 Part design ✓</text><text x="432" y="62" font-size="11">only if no part fits</text>
     <text x="572" y="43" font-weight="600">4 Build ✓</text><text x="572" y="62" font-size="11">from parts only</text>
-    <text x="572" y="223" font-weight="600">5 Look ✓</text><text x="572" y="242" font-size="11">shots, day and night</text>
+    <text x="572" y="223" font-weight="600">5 Look ✓</text><text x="572" y="242" font-size="11">browser mode, every state</text>
     <text x="432" y="223" font-weight="600">6 Your review</text><text x="432" y="242" font-size="11">each call recorded</text>
     <text x="292" y="223" font-weight="600">7 Hand-off ✓</text><text x="292" y="242" font-size="11">what built what</text>
     <text x="152" y="223" font-weight="600">8 Retire ✓</text><text x="152" y="242" font-size="11">keep the reasons</text>
@@ -83,25 +83,25 @@
     <tr><td>2</td><td>Design doc</td><td>Write the screen's design doc: every input answered, every element given a part by its contract (<code>@avoid</code> first) or proposed, every state, overflow, keys, words, colours, blocked-on, decisions.</td><td><code>pnpm design --doc</code>, green before the screen's code</td></tr>
     <tr><td>3</td><td>Part design</td><td>For each proposed part: its drivers, behaviour, states, forks with what lost, props, and the contract it compiles to.</td><td><code>pnpm design --doc</code></td></tr>
     <tr><td>4</td><td>Build</td><td>Screens take parts through the parts index and never draw a control; a new part gets its contract and its tests.</td><td>The part checks; the hand-drawn check</td></tr>
-    <tr><td>5</td><td>Look</td><td><code>pnpm shots</code>: every screen in every state, day and night; compare each picture with the design doc's states; fix what is off before handing over. A worker runs it from its worktree as <code>pnpm shots</code>; if it fails, the owner runs it there.</td><td><code>pnpm shots</code>; the WU result lists the pictures it read</td></tr>
-    <tr><td>6</td><td>Your review</td><td>The owner looks at the pictures or browser mode; each call goes in the design doc's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>)</td></tr>
+    <tr><td>5</td><td>Look</td><td>Browser mode (<code>pnpm -C app dev:browser</code>): the real screen on the fake world, every state one link away; the banner says what is showing and where to look, and <code>?banner=off</code> hides it. Browser mode is the owner's look; the worker reads the shots run: <code>pnpm shots</code> from its worktree, every screen in every state, day and night, against the design doc's states, listed in the WU result; if it fails, the owner runs it there.</td><td>the banner's links cover every state; <code>pnpm shots</code>; the WU result lists the pictures it read</td></tr>
+    <tr><td>6</td><td>Your review</td><td>The owner looks at the pictures or browser mode; each call goes in the design's review list with what it moved and the contract it hit; back to step 2 or 4 until he says done.</td><td>The review list may not be empty when status is built (<code>pnpm design --doc</code>)</td></tr>
     <tr><td>7</td><td>Hand-off</td><td>Every screen or part file the WU changed is built by a design doc or explained in one line in the hand-off list.</td><td><code>pnpm design --since &lt;base&gt;</code>, pasted in the WU result; <code>--epic-end</code> at the epic's close</td></tr>
-    <tr><td>8</td><td>Retire</td><td>Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book in the same session.</td><td><code>pnpm design --retire</code>; a built part with an open part design is red</td></tr>
+    <tr><td>8</td><td>Retire</td><td>Forks into a decision record (or a reason citing a contract tag or rule slug); the part's contract complete; then the design doc is archived (keel-distill). A new word, key, colour meaning or rule goes into this book now.</td><td><code>pnpm design --retire</code>; a built part with an open part design is red</td></tr>
   </tbody>
 </table>
-<p data-c="one-wu">Design and build may share one WU. The design doc is committed and green before the screen's code. A large screen may take a design WU and a build WU in one epic. No design leaves its epic unbuilt (H1).</p>
+<p data-c="one-wu">Design and build may share one WU: the design doc is committed and green before the screen's code. A large screen may take two WUs per epic. No design leaves its epic unbuilt (H1).</p>
 
 <h2 id="principles">How an agent designs</h2>
 <ul data-c="design-principles">
-  <li>Reuse or propose: fit a part by its <code>@use</code> and <code>@avoid</code>, reading <code>@avoid</code> first; forcing a part past its <code>@avoid</code> is a new part.</li>
+  <li>Reuse or propose: fit a part by <code>@use</code> and <code>@avoid</code>, reading <code>@avoid</code> first; forcing one past it is a new part.</li>
   <li>Never re-decide what a part owns: its states, tones, words and focus.</li>
   <li>Compose; never re-type a part's classes in a screen.</li>
-  <li>An input is never designed away in silence: every given input is used, unused with a reason, or blocked.</li>
+  <li>An input is never designed away in silence: used, unused with a reason, or blocked.</li>
   <li>A gap escalates to blocked-on; it is never invented in place.</li>
   <li>Cite parts by name and rules by slug.</li>
+  <li>A dragged size is a number, not a class: the width or height attribute of an empty <code>svg</code> holding the room, never a <code>style</code> attribute (lint and the content policy refuse it). A dragged tile's place is its <code>foreignObject</code>'s <code>x</code> and <code>y</code>.</li>
   <li>Lists are short: one row, one fact.</li>
   <li>Edit in one batch, check once, fix, check again.</li>
-  <li>The human judges hierarchy, grouping, words and idiom; the checks judge the rest.</li>
 </ul>
 
 <h2 id="tiers">Tiers</h2>
@@ -111,7 +111,7 @@
     <tr><td>T0</td><td>a native element: button, input, select, textarea, details</td><td>only inside a T1 part</td><td>—</td></tr>
     <tr><td>T1</td><td>a basic part that knows nothing of Keel</td><td><code>app/src/window/ui/&lt;Name&gt;.tsx</code></td><td>react and other T1 parts only</td></tr>
     <tr><td>T2</td><td>a Keel part: owns one Keel mapping or policy (a state to its colour and words)</td><td><code>app/src/window/ui/&lt;Name&gt;.tsx</code></td><td>T1 and T2 parts, hooks</td></tr>
-    <tr><td>T3</td><td>a panel one screen composes; built locally, reuse waived, still has a contract when in <code>ui/</code></td><td><code>app/src/window/ui</code> or beside its screen</td><td>T1 to T3</td></tr>
+    <tr><td>T3</td><td>a panel one screen composes (the Board's Graph); built locally, reuse waived, still has a contract when in <code>ui/</code></td><td><code>app/src/window/ui</code> or beside its screen</td><td>T1 to T3</td></tr>
     <tr><td>T4</td><td>a screen</td><td><code>app/src/window/screens/&lt;Name&gt;.tsx</code></td><td>parts through the parts index only; never a T0 element (the hand-drawn check reads the T0 row)</td></tr>
   </tbody>
 </table>
@@ -130,11 +130,11 @@
   </tbody>
 </table>
 <ul data-c="contract-rules">
-  <li>One block per file carries <code>@tier</code>; a file in <code>ui/</code> is one part, named by its file.</li>
-  <li>Only these six lines. No <code>@anatomy</code>: Keel's look stays in code and tokens. A seventh tag is refused.</li>
+  <li>One block per file carries <code>@tier</code>; a file in <code>ui/</code> is one part, named by it.</li>
+  <li>Only these six lines. No <code>@anatomy</code>: look stays in code and tokens. A seventh tag is refused.</li>
   <li>A line may continue on the next comment line.</li>
-  <li>Every name or path a contract cites must exist (the citation check, Trawler DEC-35).</li>
-  <li>Never quote a Tailwind class or bracketed value: Tailwind scans comments and the CSS check fails on a class off the list.</li>
+  <li>Every cited name or path must exist (the citation check, Trawler DEC-35).</li>
+  <li>Never quote a Tailwind class or bracketed value: Tailwind scans comments and the CSS check fails.</li>
 </ul>
 <p data-c="no-contract">No part, no contract: a printed red.</p>
 <pre data-c="example-contract">/**
@@ -145,25 +145,25 @@
  * @states busy · waiting · stuck · gone · Attach shown or not
  * @madeof Pill · Button
  */</pre>
-<p data-c="contract-example-note">Illustrative: no part gets a contract in this epic.</p>
+<p data-c="contract-example-note">Illustrative: WorkerLine is not a part. The real contracts are the blocks in <code>app/src/window/ui</code>.</p>
 
 <h2 id="part-principles">Part principles</h2>
 <table data-c="part-principles-table">
   <thead><tr><th>Principle</th><th>Trawler source</th></tr></thead>
   <tbody>
     <tr><td>One small-control box: controls differ by word, tone and affordance, never by shape.</td><td>Trawler DEC-18</td></tr>
-    <tr><td>Logic lives where its inputs live: a pure mapping inside the part, app state outside it.</td><td>Trawler DEC-20</td></tr>
-    <tr><td>A part states an obligation it cannot enforce; its users discharge it.</td><td>Trawler DEC-20</td></tr>
-    <tr><td>A prop needs a truthful source and a real user; when one is warranted, default to the cheap failure.</td><td>Trawler DEC-21</td></tr>
-    <tr><td>A thing copied drifts, and a default nobody picked is unreadable: a gap becomes a part, not a hand-roll.</td><td>Trawler DEC-30</td></tr>
+    <tr><td>Logic lives where its inputs live: a pure mapping in the part, app state outside.</td><td>Trawler DEC-20</td></tr>
+    <tr><td>A part states an obligation its users discharge.</td><td>Trawler DEC-20</td></tr>
+    <tr><td>A prop needs a truthful source and a real user; when warranted, default to the cheap failure.</td><td>Trawler DEC-21</td></tr>
+    <tr><td>A thing copied drifts; a default nobody picked is unreadable: a gap becomes a part, not a hand-roll.</td><td>Trawler DEC-30</td></tr>
     <tr><td>Looking alike is not sharing a contract.</td><td>Trawler DEC-30</td></tr>
   </tbody>
 </table>
 
 <h2 id="design-doc">The screen design doc</h2>
-<p data-c="design-doc-where">A JSON checklist at <code>docs/work/&lt;date&gt;-&lt;screen&gt;-design.json</code>, T3, archived at retirement by keel-distill. JSON because the app has no YAML parser.</p>
+<p data-c="design-doc-where">A JSON checklist at <code>docs/work/&lt;date&gt;-&lt;screen&gt;-design.json</code>, T3, archived at retirement: no YAML parser.</p>
 <p data-c="design-doc-when">Before any code of a WU that adds or changes a screen; the WU plan's data file names it.</p>
-<p data-c="design-doc-status">Status: draft → ready (<code>pnpm design --doc</code> green; code may start) → built (the review list is not empty and the builds list is complete; retire may run).</p>
+<p data-c="design-doc-status">Status: draft → ready (<code>pnpm design --doc</code> green) → built (a review, complete builds; retire may run).</p>
 <table data-c="design-doc-fields">
   <thead><tr><th>Field</th><th>Holds</th><th>Answers</th></tr></thead>
   <tbody>
@@ -171,18 +171,18 @@
     <tr><td><code>screen</code></td><td>the screen's name, as its file in <code>app/src/window/screens</code></td><td>—</td></tr>
     <tr><td><code>for</code></td><td><code>{wu, use-cases: [..]}</code></td><td>—</td></tr>
     <tr><td><code>status</code></td><td>draft | ready | built</td><td>—</td></tr>
-    <tr><td><code>given</code></td><td><code>[{input, answer: used | unused | blocked, how}]</code> — every data field and action the screen is handed</td><td>an input is never designed away in silence</td></tr>
+    <tr><td><code>given</code></td><td><code>[{input, answer: used | unused | blocked, how}]</code> — every field and action handed to the screen</td><td>an input is never designed away in silence</td></tr>
     <tr><td><code>not-given</code></td><td>what the screen needs that no input gives, or <code>"none"</code></td><td>gaps escalate</td></tr>
-    <tr><td><code>elements</code></td><td><code>[{what, part: &lt;Name&gt; | proposed:&lt;Name&gt;, fit: the @use line it fits, states: [..]}]</code> in reading order; hand-drawn is never a part</td><td>reuse or propose</td></tr>
+    <tr><td><code>elements</code></td><td><code>[{what, part: &lt;Name&gt; | proposed:&lt;Name&gt;, fit: the @use line it fits, states: [..]}]</code> in reading order; never hand-drawn</td><td>reuse or propose</td></tr>
     <tr><td><code>states</code></td><td><code>[{state, shown-by}]</code> — at least empty, busy, error and a long value</td><td>never-cut-silently</td></tr>
     <tr><td><code>overflow</code></td><td><code>[{zone, scrolls: yes | no, cap}]</code> — which zone scrolls, each unbounded list's cap</td><td>overflow declared</td></tr>
-    <tr><td><code>keys</code></td><td><code>[{action, keys}]</code> — one per pressed element, from the keys table or proposed; an element is pressed when its part takes an <code>on…</code> prop</td><td>keyboard-parity</td></tr>
+    <tr><td><code>keys</code></td><td><code>[{action, keys}]</code> — one per pressed element, from the keys table or proposed; pressed means its part takes an <code>on…</code> prop</td><td>keyboard-parity</td></tr>
     <tr><td><code>words</code></td><td><code>[{word, in-table: yes | proposed}]</code></td><td>one-word-per-thing</td></tr>
     <tr><td><code>colours</code></td><td><code>[{colour, meaning}]</code> — each from the colours table</td><td>one-meaning-per-colour, colour-plus-words</td></tr>
     <tr><td><code>rules</code></td><td>the six rules, each answered in a sentence</td><td>all six</td></tr>
     <tr><td><code>proposals</code></td><td><code>[part names]</code> — each has a part design</td><td>reuse or propose</td></tr>
     <tr><td><code>blocked-on</code></td><td><code>[{missing, whose-call, meanwhile}]</code> or <code>"none"</code></td><td>gaps escalate, never invented</td></tr>
-    <tr><td><code>decisions</code></td><td><code>[{choice, rejected, why}]</code> — what code cannot hold; moves to a decision record at retirement; <b>kept</b>, added at retirement: the DEC, or the contract tag or rule slug the why now lives in</td><td>the why survives</td></tr>
+    <tr><td><code>decisions</code></td><td><code>[{choice, rejected, why}]</code> — what code cannot hold; at retirement moves to a decision record; <b>kept</b>: the DEC, contract tag or rule slug the why now lives in</td><td>the why survives</td></tr>
     <tr><td><code>builds</code></td><td><code>[file paths]</code> the design produces or changes</td><td>the hand-off: a screen or part file is built by this list</td></tr>
     <tr><td><code>review</code></td><td><code>[{said, moved, contract}]</code> — the owner's calls; empty until he reviews</td><td>the human's calls recorded</td></tr>
   </tbody>
@@ -209,7 +209,7 @@
  "review": [{"said": "Stop goes right", "moved": "Stop to the row's end", "contract": "WorkerLine @madeof"}]}</pre>
 
 <h2 id="part-design">The part design</h2>
-<p data-c="part-design-where">One JSON file per proposed part, <code>docs/work/&lt;date&gt;-part-&lt;Name&gt;-design.json</code>. T3, archived at retirement. Status: draft → ready → built (the part exists with a complete contract) | dropped (with a reason).</p>
+<p data-c="part-design-where">One JSON file per proposed part, <code>docs/work/&lt;date&gt;-part-&lt;Name&gt;-design.json</code>, T3, archived at retirement. Status: draft → ready → built (complete contract) | dropped (reason).</p>
 <table data-c="part-design-fields">
   <thead><tr><th>Field</th><th>Holds</th></tr></thead>
   <tbody>
@@ -222,7 +222,7 @@
     <tr><td><code>drivers</code></td><td><code>[{need, consequence}]</code> — what forces this part to exist and what that forces on it</td></tr>
     <tr><td><code>behaviour</code></td><td><code>[{rule, why}]</code></td></tr>
     <tr><td><code>states</code></td><td><code>[{state, shown-by}]</code></td></tr>
-    <tr><td><code>forks</code></td><td><code>[{choice, rejected, why}]</code> — every option that lost, and why; moves to a decision record at retirement; <b>kept</b>, added at retirement: the DEC, or the contract tag or rule slug the why now lives in</td></tr>
+    <tr><td><code>forks</code></td><td><code>[{choice, rejected, why}]</code> — every option that lost, and why; at retirement moves to a decision record; <b>kept</b>: the DEC, contract tag or rule slug the why now lives in</td></tr>
     <tr><td><code>props</code></td><td><code>[{name, why}]</code> — each with a truthful source and a real user</td></tr>
     <tr><td><code>contract</code></td><td>the <code>/** */</code> block it compiles to, as text, complete by the contract rules</td></tr>
     <tr><td><code>use</code></td><td><code>[where it fits]</code></td></tr>
@@ -230,7 +230,7 @@
     <tr><td><code>dropped-why</code></td><td>a reason, when status is dropped; else absent</td></tr>
   </tbody>
 </table>
-<p data-c="part-design-why">Every spec has a why; a fork shows what lost. The contract is written once in the design, then in the part's code: the note is the usage summary, the design is the reasoning. The look, tokens and a live specimen are dropped from Trawler's format: the look stays in code, and the parts page (<code>?page=parts</code>) shows the built part.</p>
+<p data-c="part-design-why">Every spec has a why; a fork shows what lost. The contract is written once, in the design then the code: the note is the summary, the design the reasoning. Look and tokens stay in code.</p>
 <pre data-c="example-part-design">{"kind": "part-design", "name": "ConfirmButton", "for": {"wu": "E-EXAMPLE.W1", "design-doc": "2026-12-04-workers-design.json"},
  "status": "built", "summary": "a button that asks once before an act that cannot be undone",
  "tier": {"tier": "T1", "why": "knows nothing of Keel: a label, a question, an act"},
@@ -244,11 +244,10 @@
 
 <h2 id="review">Your review</h2>
 <ul data-c="review-list">
-  <li>Where you look: the shots pictures (the run's <code>index.html</code>, and the pictures under <code>app/.vite/shots/</code>) and browser mode (<code>?page=parts</code> shows the parts page), on the real screen with fake data.</li>
-  <li>Each call is one row: <code>said</code>, <code>moved</code>, and <code>contract</code> (the contract it hit).</li>
-  <li>The human judges hierarchy, grouping, words and idiom; the checks judge the rest.</li>
-  <li>A cut-value escape is declared here, in the review list, never detected.</li>
-  <li>The review list may not be empty when a design doc is marked built (<code>pnpm design --doc</code>).</li>
+  <li>Where you look: browser mode on the real screen with fake data; <code>?page=parts</code> shows the parts page; its banner links every state and says where to look.</li>
+  <li>Each call is one row: <code>said</code>, <code>moved</code>, <code>contract</code>.</li>
+  <li>The human judges hierarchy, grouping, words and idiom; checks judge the rest.</li>
+  <li>A cut-value escape is declared here, never detected.</li>
   <li>Back to step 2 or 4 until you say done.</li>
 </ul>
 
@@ -257,22 +256,22 @@
   <li>A new screen or part is built by a ready or built design doc's <code>builds</code> list; a hand-off row never explains one.</li>
   <li>Every other changed or deleted screen or part file is built by such a doc or explained by one row, never both.</li>
   <li>At the epic's end every part design the epic added is built or dropped with a reason, and every design file it added is retired.</li>
-  <li>The hand-off list is <code>docs/work/&lt;date&gt;-&lt;wu-slug&gt;-handoff.json</code>: <code>[{path, why}]</code>, one row per changed screen or part file no design doc's <code>builds</code> list names; <code>why</code> is one line.</li>
-  <li>The accounting reads commits, never the working tree: commit first. It reads a retired design from history, so run it before retiring and it still holds after.</li>
+  <li>The hand-off list is <code>docs/work/&lt;date&gt;-&lt;wu-slug&gt;-handoff.json</code>: <code>[{path, why}]</code>, one row per changed screen or part file no <code>builds</code> list names; <code>why</code> is one line.</li>
+  <li>The accounting reads commits, never the working tree: commit first, before retiring, since a retired design is read from history.</li>
   <li>The WU result pastes <code>pnpm design --since &lt;base&gt;</code>; the epic result pastes <code>--epic-end</code>. Screens and parts are the <code>.tsx</code> files directly in <code>screens/</code> and <code>ui/</code>.</li>
 </ul>
 
 <h2 id="retire">Retiring a design</h2>
-<p data-c="retire-when">In the WU that builds the screen, after your review and before the WU result.</p>
+<p data-c="retire-when">In the WU that builds the screen, after your review, before the WU result.</p>
 <ol data-c="retire-order">
-  <li>Every fork and decision (the design doc's <code>decisions</code>, each part design's <code>forks</code>) goes into a decision record, or into a one-line reason citing a contract tag or a rule slug when it is that small.</li>
-  <li>Every proposed part is built with a complete contract, or its part design is dropped with a reason.</li>
+  <li>Every fork and decision goes into a decision record, or one line citing a contract tag or rule slug when that small.</li>
+  <li>Every proposed part is built with a complete contract, or dropped with a reason.</li>
   <li>The review list is not empty; status is built.</li>
-  <li>Then the design doc and its part designs are archived: <code>git rm</code>, <code>keel notes write doc --distill</code> (skill keel-distill).</li>
-  <li>In the same session, a new word, key, colour meaning or rule the design found goes into this book.</li>
+  <li>Then the doc and its part designs are archived: <code>git rm</code>, <code>keel notes write doc --distill</code>.</li>
+  <li>In the same session, a new word, key, colour meaning or rule goes into this book.</li>
 </ol>
-<p data-c="retire-why">This is the only order that loses nothing: archiving first loses the why, and the contract and the decision record are the only places it can live after (Trawler DEC-16).</p>
-<p data-c="retire-held">Held by <code>pnpm design --retire</code>: it refuses a decision or fork with no <code>kept</code> (retire-fork), an unbuilt proposed part (retire-unbuilt), a status not built (retire-status); a built part with an open part design is red (part-design-open and part-drift).</p>
+<p data-c="retire-why">This order loses nothing: archiving first loses the why, which then lives only in the contract and decision record (Trawler DEC-16).</p>
+<p data-c="retire-held">Held by <code>pnpm design --retire</code>: a decision or fork with no <code>kept</code> (retire-fork), an unbuilt proposed part (retire-unbuilt) and a status not built (retire-status) are red.</p>
 
 <h2 id="rules">Six rules</h2>
 <table data-c="rules-table">
@@ -282,7 +281,7 @@
     <tr><td><code>colour-plus-words</code></td><td>Colour never says a thing alone: every tinted state carries its words.</td><td>A colour-blind reader, a screen reader and a grey picture must all read it.</td><td>both</td><td>the contrast test, today (text on each fill); the design doc's rules answer; the pictures (<code>pnpm shots</code>)</td></tr>
     <tr><td><code>one-meaning-per-colour</code></td><td>Each state colour has one meaning, and only its owner part draws it.</td><td>Blue that means set here and error there teaches nothing.</td><td>both</td><td>the state-colour check; the design doc's colours, from the table</td></tr>
     <tr><td><code>keyboard-parity</code></td><td>Every pointer action has a key path, from the keys table.</td><td>The owner drives the window from the keyboard too, and a picture cannot show a key.</td><td>both</td><td>the design doc's keys, one per pressed element; your review</td></tr>
-    <tr><td><code>never-cut-silently</code></td><td>A long value wraps; if it is ever cut, the cut shows and the whole is one act away; any escape is declared in the review list.</td><td>A cut path or command can be the wrong one.</td><td>both</td><td>the design doc's long-value state; the long-value pictures (<code>pnpm shots</code>)</td></tr>
+    <tr><td><code>never-cut-silently</code></td><td>A long value wraps; if cut, the cut shows and the whole is one act away; any escape is in the review list.</td><td>A cut path or command can be the wrong one.</td><td>both</td><td>the design doc's long-value state; the long-value pictures (<code>pnpm shots</code>)</td></tr>
     <tr><td><code>one-word-per-thing</code></td><td>Each thing has one word, from the words table, and never one of its never-words.</td><td>Two words for one thing read as two things.</td><td>screen</td><td>the design doc's words; your review</td></tr>
   </tbody>
 </table>
@@ -292,33 +291,30 @@
     <tr><td>Build from parts: no T0 element in a screen</td><td>the hand-drawn check</td></tr>
     <tr><td>A part has a complete contract</td><td>the part checks</td></tr>
     <tr><td>Every changed screen or part file is designed or explained</td><td><code>pnpm design --since</code></td></tr>
-    <tr><td>A worker looks before handing over</td><td>the shots run (<code>pnpm shots</code>)</td></tr>
+    <tr><td>The owner looks at every state before a design is built</td><td>browser mode (<code>pnpm -C app dev:browser</code>) and the review list</td></tr>
   </tbody>
 </table>
-<p data-c="rules-trawler">Trawler mapping: colour-tokens-only, spacing-scale, type-tokens-only and radius-tokens became <code>closed-tokens</code>; colour-plus-text became <code>colour-plus-words</code>; keyboard-parity is kept; wrap-not-truncate became <code>never-cut-silently</code>; the chromatic meanings table became <code>one-meaning-per-colour</code>; the lexicon became <code>one-word-per-thing</code>.</p>
+<p data-c="rules-trawler">Trawler mapping: colour-tokens-only, spacing-scale, type-tokens-only and radius-tokens became <code>closed-tokens</code>, colour-plus-text <code>colour-plus-words</code>, wrap-not-truncate <code>never-cut-silently</code>, the chromatic table <code>one-meaning-per-colour</code>, the lexicon <code>one-word-per-thing</code>; keyboard-parity kept.</p>
 <ul data-c="rules-dropped">
-  <li>Dropped: <code>zero-accent</code>, <code>uppercase-mute-labels</code> — Warp's look, not Keel's.</li>
-  <li>Dropped: <code>mono-for-wire-data</code>, <code>wire-order-preserved</code>, <code>data-wire</code> — a proxy's captured payloads; Keel has none.</li>
-  <li>Dropped: <code>overflow-declared</code> as a rule — kept as the design doc's overflow item.</li>
-  <li>Dropped: Trawler's soft rules — Trawler cut them itself (Trawler DEC-53).</li>
+  <li>Dropped: <code>zero-accent</code>, <code>uppercase-mute-labels</code> (Warp's look); <code>mono-for-wire-data</code>, <code>wire-order-preserved</code>, <code>data-wire</code> (a proxy's payloads); <code>overflow-declared</code> as a rule (kept as the design doc's overflow item); Trawler's soft rules (Trawler DEC-53).</li>
 </ul>
 
 <h2 id="colours">Colours</h2>
 <table data-c="colours-table">
   <thead><tr><th>Colour</th><th>Its one meaning</th><th>Owner part</th></tr></thead>
   <tbody>
-    <tr><td>set (blue)</td><td>information: set in Keel; an item's info tone</td><td>Pill, Badge (Badge until the later epic folds it onto Pill)</td></tr>
-    <tr><td>found (green)</td><td>good: found on the PATH; an item's good tone</td><td>Pill, Badge (Badge as above)</td></tr>
-    <tr><td>missing (red)</td><td>bad: missing; an item's bad tone</td><td>Pill, Badge (Badge as above)</td></tr>
+    <tr><td>set (blue)</td><td>information: set in Keel; an item's info tone</td><td>Pill</td></tr>
+    <tr><td>found (green)</td><td>good: found on the PATH; an item's good tone</td><td>Pill</td></tr>
+    <tr><td>missing (red)</td><td>bad: missing; an item's bad tone</td><td>Pill</td></tr>
     <tr><td>warn (amber)</td><td>warn: an item's warn tone</td><td>Pill</td></tr>
-    <tr><td>problem (red text)</td><td>a problem, a fallback or an error, always in words</td><td>none yet (the later epic builds a problem-line part; today 10 files draw it: App.tsx, History, Items, Projects, UnitScreen, Waits, Workers, LiveRow, Messages, RunPanel, and they are the state-colour waivers)</td></tr>
-    <tr><td>every other colour (canvas, card, line, edge, ink, ink-secondary, primary, outline)</td><td>chrome: no meaning</td><td>none; values in <code>tailwind.config.js</code> (DEC-72)</td></tr>
+    <tr><td>problem (red text)</td><td>a problem, a fallback or an error, always in words</td><td>ProblemLine</td></tr>
+    <tr><td>every other colour (canvas, card, line, edge, ink, ink-secondary, primary, outline, dim)</td><td>chrome: no meaning; dim is the popup's layer</td><td>none; values in <code>tailwind.config.js</code> (DEC-72)</td></tr>
   </tbody>
 </table>
-<p data-c="colours-measured">Measured 2026-12-04 by a grep of <code>bg-</code>, <code>text-</code> and <code>border-</code> set, found, missing, warn and problem under <code>app/src/window</code>: the four fills only in Badge.tsx and Pill.tsx; <code>text-problem</code> in the 10 files listed; those 10 files are the state-colour waivers.</p>
+<p data-c="colours-measured">Measured 2026-12-07: the four fills live in Pill.tsx only, <code>text-problem</code> in ProblemLine.tsx; no waiver.</p>
 
 <h2 id="words">Words</h2>
-<p data-c="words-how">Read every user-visible string in <code>app/src/window/screens</code>, <code>ui</code> and <code>App.tsx</code> on 2026-12-04 and filled one row per thing named. The never column lists only a second word today's text really uses for the same thing, or one the router's own docs reserve; none is invented. A clash found today is recorded here and left in the code until the later epic.</p>
+<p data-c="words-how">One row per thing the window names, read from screens and parts. The never column lists only a second word for the same thing; a clash is recorded, left in code. The twelve statuses are the router's, capitalised and bold. Added by W3-W7.</p>
 <table data-c="words-table">
   <thead><tr><th>Word</th><th>Means</th><th>Never</th></tr></thead>
   <tbody>
@@ -348,50 +344,138 @@
     <tr><td>history</td><td>the store's recorded events</td><td>—</td></tr>
     <tr><td>timeline</td><td>an item's ordered events</td><td>—</td></tr>
     <tr><td>doc</td><td>a file the router changed</td><td>document</td></tr>
+    <tr><td>planning</td><td>its plan is being written</td><td>—</td></tr>
+    <tr><td>to read</td><td>a plan or result waits for you to read</td><td>—</td></tr>
+    <tr><td>approved</td><td>you approved its plan</td><td>—</td></tr>
+    <tr><td>building</td><td>a worker is building it</td><td>—</td></tr>
+    <tr><td>in review</td><td>its review is running</td><td>—</td></tr>
+    <tr><td>to sign</td><td>it waits for your sign off</td><td>—</td></tr>
+    <tr><td>merged</td><td>its branch is put into its target</td><td>—</td></tr>
+    <tr><td>waiting</td><td>it waits on something outside Keel</td><td>—</td></tr>
+    <tr><td>blocked</td><td>it cannot go on</td><td>—</td></tr>
+    <tr><td>failed</td><td>its run or its gate failed</td><td>—</td></tr>
+    <tr><td>done</td><td>it is finished</td><td>—</td></tr>
+    <tr><td>closed</td><td>it was stopped, not finished</td><td>—</td></tr>
+    <tr><td>No project</td><td>the window has no project listed</td><td>—</td></tr>
+    <tr><td>Add project</td><td>asks the main part for a folder; only when no project is listed</td><td>Add a project…, + Add project</td></tr>
+    <tr><td>Start router</td><td>starts the project's router</td><td>On</td></tr>
+    <tr><td>Stop router…</td><td>stops it; the ellipsis says the main part asks first</td><td>Off</td></tr>
+    <tr><td>Reconnect</td><td>finds a router the app lost</td><td>—</td></tr>
+    <tr><td>Stop the outside router…</td><td>stops a router started outside the app, after the main part asks</td><td>—</td></tr>
+    <tr><td>Running</td><td>it runs, since a time</td><td>—</td></tr>
+    <tr><td>Not running</td><td>none runs</td><td>—</td></tr>
+    <tr><td>Starting</td><td>its start runs</td><td>—</td></tr>
+    <tr><td>Stopped</td><td>it ended, with its exit</td><td>—</td></tr>
+    <tr><td>Could not start</td><td>its start ended, with claude's words</td><td>—</td></tr>
+    <tr><td>Lost</td><td>it runs but the app cannot reach it</td><td>—</td></tr>
+    <tr><td>Outside the app</td><td>one started outside the app runs</td><td>—</td></tr>
+    <tr><td>Not heard</td><td>a running router whose log has been silent for 15 minutes</td><td>—</td></tr>
+    <tr><td>Not read</td><td>before the first answer</td><td>—</td></tr>
+    <tr><td>Nothing waits</td><td>neither the item nor a part waits on you</td><td>—</td></tr>
+    <tr><td>No parts yet</td><td>no part</td><td>—</td></tr>
+    <tr><td>Depends on</td><td>what the item depends on</td><td>—</td></tr>
+    <tr><td>outside this graph</td><td>a dependency that is not a tile of the graph</td><td>—</td></tr>
+    <tr><td>No worker</td><td>no worker</td><td>—</td></tr>
+    <tr><td>No links</td><td>no link</td><td>—</td></tr>
+    <tr><td>No actions</td><td>no action</td><td>—</td></tr>
+    <tr><td>Checks</td><td>a tile's quiet line; item/v2 has no checks, so <code>Checks –</code></td><td>—</td></tr>
+    <tr><td>Lay out again</td><td>puts every tile back in the layout</td><td>—</td></tr>
+    <tr><td>Dashed line: depends on</td><td>the graph's legend</td><td>—</td></tr>
+    <tr><td>types the line</td><td>the care of a normal action: typed, never run</td><td>—</td></tr>
+    <tr><td>asks first</td><td>the care of a needs-review action</td><td>—</td></tr>
+    <tr><td>restart Keel</td><td>what the build line asks when the window and the main part differ</td><td>—</td></tr>
+    <tr><td>Alerts</td><td>the right pane's list</td><td>Notifications, notices</td></tr>
+    <tr><td>No alerts yet</td><td>the right pane with no alert</td><td>—</td></tr>
+    <tr><td>Show more</td><td>add 20 older alerts</td><td>Load more</td></tr>
+    <tr><td>New</td><td>an alert not read yet; a press or answer marks it read</td><td>unread, Seen</td></tr>
+    <tr><td>Send</td><td>send the typed words</td><td>Submit</td></tr>
+    <tr><td>Copy</td><td>put an answer's line on the clipboard</td><td>—</td></tr>
+    <tr><td>Sending</td><td>an answer going</td><td>—</td></tr>
+    <tr><td>Sent</td><td>an answer that went, with its time</td><td>—</td></tr>
+    <tr><td>Not sent</td><td>an answer that did not go, with why</td><td>failed</td></tr>
+    <tr><td>Read by your router</td><td>a router outside the app took the answer</td><td>Seen</td></tr>
+    <tr><td>Close</td><td>closes the popup</td><td>Dismiss, X</td></tr>
+    <tr><td>Actions</td><td>the item's acts</td><td>Buttons</td></tr>
+    <tr><td>Links</td><td>the item's links</td><td>Docs</td></tr>
+    <tr><td>What it is</td><td>the item's words</td><td>Description</td></tr>
+    <tr><td>Who works on it</td><td>its workers</td><td>Workers</td></tr>
+    <tr><td>History</td><td>the store's events for one item</td><td>Log</td></tr>
+    <tr><td>Related items</td><td>the items beside one item</td><td>See also</td></tr>
+    <tr><td>Nothing yet</td><td>no history line</td><td>No history</td></tr>
+    <tr><td>Nothing related</td><td>no related item</td><td>—</td></tr>
+    <tr><td>Gone</td><td>left the store, with the time</td><td>Deleted</td></tr>
+    <tr><td>Code changes</td><td>asks for the branch's diff</td><td>Diff</td></tr>
+    <tr><td>Commit message</td><td>the rule commit's words</td><td>Message</td></tr>
+    <tr><td>Show the waiver</td><td>asks Keel for a waiver</td><td>Get waiver</td></tr>
+    <tr><td>Confirm the waiver</td><td>confirms it with the code Keel showed</td><td>Submit waiver</td></tr>
+    <tr><td>Accept the waiver</td><td>accepts the waiver Keel printed</td><td>OK waiver</td></tr>
+    <tr><td>Review first</td><td>over a needs-review command's line</td><td>Caution</td></tr>
+    <tr><td>Ended after</td><td>a run that finished, with its time</td><td>Done after</td></tr>
+    <tr><td>Stopped after</td><td>a run that failed or was lost, with its time</td><td>Crashed</td></tr>
+    <tr><td>Not read (an answer)</td><td>that inbox refused it; RouterChip's pre-read state shares the word</td><td>—</td></tr>
+    <tr><td>terminal</td><td>a tab of the bottom pane</td><td>—</td></tr>
+    <tr><td>Shell</td><td>a tab you type in, named Shell and the folder</td><td>—</td></tr>
+    <tr><td>No terminal open</td><td>the pane with no tab</td><td>—</td></tr>
+    <tr><td>New terminal</td><td>opens a shell in the project folder</td><td>add, +</td></tr>
+    <tr><td>Ended</td><td>a terminal whose program ended</td><td>closed</td></tr>
+    <tr><td>Close</td><td>closes a shell or Attach tab only</td><td>×</td></tr>
+    <tr><td>Stop…</td><td>interrupts the shown run</td><td>—</td></tr>
+    <tr><td>Pin</td><td>keeps the pane open with no terminal</td><td>—</td></tr>
+    <tr><td>Fold</td><td>hides the room, keeps the bar</td><td>Hide, Collapse</td></tr>
+    <tr><td>Show</td><td>opens the room again</td><td>Expand</td></tr>
+    <tr><td>Browser mode</td><td>no native view draws here</td><td>—</td></tr>
   </tbody>
 </table>
 
 <h2 id="keys">Keys</h2>
-<p data-c="keys-how">Read every handler in <code>app/src/window</code> and every native control the screens use on 2026-12-04; one row per pattern seen. A pattern no screen has yet is not added.</p>
+<p data-c="keys-how">One row per pattern in <code>app/src/window</code>; none unused.</p>
 <table data-c="keys-table">
   <thead><tr><th>Action</th><th>Keys</th><th>Where it is today</th></tr></thead>
   <tbody>
     <tr><td>move between controls</td><td>Tab / Shift-Tab</td><td>every native button and field</td></tr>
-    <tr><td>press the focused button or link</td><td>Return or Space</td><td>Button, and the raw buttons in Nav, History, LiveRow and Linked</td></tr>
-    <tr><td>send a text box</td><td>Return (not while composing)</td><td>TextBox <code>onEnter</code>: the message box and the History search</td></tr>
-    <tr><td>open or close a fold</td><td>Return or Space on its summary</td><td>the raw details in Projects and UnitScreen</td></tr>
+    <tr><td>press the focused button or link</td><td>Return or Space</td><td>Button and Link (native buttons)</td></tr>
+    <tr><td>send a text box</td><td>Return (not while composing)</td><td>TextBox <code>onEnter</code></td></tr>
+    <tr><td>open or close a fold</td><td>Return or Space on its bar</td><td>Fold (its bar is a Button)</td></tr>
+    <tr><td>pick a card</td><td>Return or Space on the focused card; Tab / Shift-Tab move from card to card</td><td>Card (a native button)</td></tr>
+    <tr><td>answer on a notice card</td><td>Return on the box (not composing) or on a choice, Send or Copy; Tab reaches each and the links</td><td>NoticeCard</td></tr>
+    <tr><td>move a tile</td><td>Tab to it; the arrow keys move it by 16 px, with Shift by 64; a drag from 4 px does the same</td><td>Graph (a tile is a Card)</td></tr>
+    <tr><td>open an item</td><td>Return or Space on a tile's body, an alert that names the item, or a related item's name</td><td>Board (a tile is a Card; NoticeCard)</td></tr>
+    <tr><td>act on an item from a tile or a card</td><td>Return or Space on its action; a run starts, or the popup opens at the action's step</td><td>ActionRow</td></tr>
+    <tr><td>close the popup</td><td>Escape anywhere inside it, Close, or a press that starts and ends outside its box</td><td>Popup</td></tr>
+    <tr><td>keep the keyboard in the popup</td><td>Tab past the last control wraps to the first; Shift-Tab before the first goes to the last</td><td>Popup</td></tr>
+    <tr><td>resize a pane</td><td>Tab to its edge; Left and Right (Up and Down for the bottom pane) move it by 16 px, with Shift by 64; Home the least size, End the most</td><td>Splitter (a focusable separator)</td></tr>
+    <tr><td>enter and leave a terminal</td><td>Cmd-J moves the focus between the board and the shown terminal (a view catches it before the shell)</td><td>TerminalTabs and the main part's before-input-event</td></tr>
   </tbody>
 </table>
 
 <h2 id="waivers">Waivers</h2>
-<p data-c="waivers-why">Today's code breaks this book. Each break is a red that prints, with its reason, on every run, until the later epic fixes it.</p>
+<p data-c="waivers-why">A break that cannot be fixed yet prints as a red with its reason on every run. The list is empty.</p>
 <p data-c="waivers-format">The waiver list is <code>app/design/waivers.json</code>: <code>[{check, subject, reason}]</code>.</p>
 <ul data-c="waivers-rules">
   <li>A reason is required; an empty one is refused.</li>
   <li>Every waived red prints on every run, with its reason.</li>
-  <li>A waiver no red needs fails (stale), so a fixed gap must leave the list.</li>
+  <li>A waiver no red needs fails (stale); a fixed gap must leave the list.</li>
   <li>A red no waiver names fails.</li>
   <li>Only the part checks are waivable: no-contract, bad-contract, no-index, index-mismatch, madeof-unknown, madeof-tier, unresolved, t1-imports, state-colour, hand-drawn.</li>
-  <li>The 10 raw controls in Nav, History, Projects and UnitScreen are the 4 hand-drawn waivers.</li>
-  <li>A waiver with no reason, an unknown check, a duplicate, or the wrong shape prints as BAD waiver and fails.</li>
+  <li>A waiver with no reason, unknown check, duplicate or wrong shape prints as BAD waiver and fails.</li>
 </ul>
 
 <h2 id="checks">What the checker reports</h2>
-<p data-c="checks-what"><code>pnpm design</code> reads every part in <code>app/src/window/ui</code>, every design doc and part design in <code>docs/work</code>, and this book's tables. It runs five ways: plain (every part, every design doc not in draft), <code>--doc &lt;file&gt;</code> (one doc, any status), <code>--retire &lt;file&gt;</code> (may this design retire?), <code>--parts</code> (the parts list), and <code>--since &lt;base&gt; [--epic-end]</code> (the hand-off accounting; it needs a base, so it runs at step 7 and is not in <code>pnpm lint</code> or <code>keel check</code>). The first four run at the end of <code>pnpm lint</code> and inside <code>keel check</code>.</p>
+<p data-c="checks-what"><code>pnpm design</code> reads every part, design doc and part design, and this book's tables. It runs five ways: plain (every part and doc not draft), <code>--doc &lt;file&gt;</code>, <code>--retire &lt;file&gt;</code>, <code>--parts</code>, and <code>--since &lt;base&gt; [--epic-end]</code> (hand-off accounting; it needs a base, so step 7 only). The first four run in <code>pnpm lint</code> and <code>keel check</code>.</p>
 <table data-c="checks-table">
   <thead><tr><th>Check</th><th>Red when</th><th>Holds</th></tr></thead>
   <tbody>
     <tr><td><code>no-contract</code></td><td>a ui/ file has no comment block carrying @tier</td><td>contract (no part, no contract); step 4 build</td></tr>
     <tr><td><code>bad-contract</code></td><td>the contract reader refuses the block</td><td>contract (its field table and rules)</td></tr>
-    <tr><td><code>no-index</code></td><td>ui/index.ts does not exist</td><td>tiers (T4 parts through the index); step 4 build</td></tr>
+    <tr><td><code>no-index</code></td><td>ui/index.ts does not exist</td><td>tiers; step 4 build</td></tr>
     <tr><td><code>index-mismatch</code></td><td>the index exports a name with no contract, or misses a contracted part</td><td>step 4 build; tiers</td></tr>
     <tr><td><code>madeof-unknown</code></td><td>@madeof names a part that does not exist, or the part itself</td><td>contract (@madeof)</td></tr>
     <tr><td><code>madeof-tier</code></td><td>@madeof names a part above its own tier</td><td>contract; tiers</td></tr>
     <tr><td><code>unresolved</code></td><td>a contract cites a name or path the tree cannot reach</td><td>contract (Trawler DEC-35)</td></tr>
     <tr><td><code>t1-imports</code></td><td>a T1 part imports anything but react and other T1 parts</td><td>tiers</td></tr>
     <tr><td><code>state-colour</code></td><td>a file draws a state colour its owner parts do not include</td><td>one-meaning-per-colour; colours</td></tr>
-    <tr><td><code>hand-drawn</code></td><td>a screen file draws a native button, input, select, textarea or details</td><td>tiers (T4: never a T0 element); step 4 build; part principles</td></tr>
-    <tr><td><code>part-design-open</code></td><td>a built part's part design is still draft or ready</td><td>retire (a built part with an open part design is red); step 8</td></tr>
+    <tr><td><code>hand-drawn</code></td><td>a screen file draws a native button, input, select, textarea or details</td><td>tiers; step 4 build; part principles</td></tr>
+    <tr><td><code>part-design-open</code></td><td>a built part's part design is still draft or ready</td><td>retire; step 8</td></tr>
     <tr><td><code>part-drift</code></td><td>a built part's contract differs from its built part design</td><td>part-design (written once in the design, then in code)</td></tr>
     <tr><td><code>doc-field</code></td><td>a field is missing, empty, not in the format, or a row lacks a key</td><td>design-doc (field table)</td></tr>
     <tr><td><code>doc-given</code></td><td>a given input is unanswered, has no how, or is blocked while blocked-on is none</td><td>principles; design-doc</td></tr>
@@ -405,15 +489,15 @@
     <tr><td><code>doc-built</code></td><td>a built doc has an empty review, or a builds path does not exist</td><td>review; step 6</td></tr>
     <tr><td><code>pd-field</code></td><td>a part design field is missing, empty or not in the format</td><td>part-design (field table)</td></tr>
     <tr><td><code>pd-contract</code></td><td>the contract fails the reader, names another part, or differs from tier</td><td>part-design; contract</td></tr>
-    <tr><td><code>pd-avoid</code></td><td>an avoid row names no instead, or sends to nothing that exists</td><td>contract (@avoid names what to use instead)</td></tr>
+    <tr><td><code>pd-avoid</code></td><td>an avoid row names no instead, or sends to nothing that exists</td><td>contract (@avoid)</td></tr>
     <tr><td><code>pd-dropped</code></td><td>a dropped part design has no reason, or a reason has no drop</td><td>part-design; hand-off</td></tr>
     <tr><td><code>pd-doc</code></td><td>for.design-doc is not in docs/work</td><td>part-design (for)</td></tr>
     <tr><td><code>retire-status</code></td><td>the design's status is not built</td><td>retire step 3</td></tr>
     <tr><td><code>retire-unbuilt</code></td><td>a proposed part is neither built nor dropped with a reason</td><td>retire step 2</td></tr>
-    <tr><td><code>retire-fork</code></td><td>a decision or fork has no kept, or its kept cites nothing</td><td>retire step 1 (the why survives); Trawler DEC-16</td></tr>
+    <tr><td><code>retire-fork</code></td><td>a decision or fork has no kept, or its kept cites nothing</td><td>retire step 1; Trawler DEC-16</td></tr>
     <tr><td><code>handoff-new</code></td><td>a new screen or part file is not built by a ready or built design doc's builds list</td><td>hand-off (the added half)</td></tr>
     <tr><td><code>handoff-uncovered</code></td><td>a changed or deleted screen or part file is neither built nor explained</td><td>hand-off (the touched half); step 7</td></tr>
-    <tr><td><code>handoff-row</code></td><td>a hand-off row is malformed, names a file the range does not change, or gives a second answer</td><td>hand-off (the list's format; one answer per file)</td></tr>
+    <tr><td><code>handoff-row</code></td><td>a hand-off row is malformed, names a file the range does not change, or gives a second answer</td><td>hand-off (one answer per file)</td></tr>
     <tr><td><code>handoff-unbuilt</code></td><td>a part design the epic added is draft or ready at the epic's end, or built with no complete contract</td><td>hand-off (the downstream half; Trawler components-unbuilt)</td></tr>
     <tr><td><code>handoff-unretired</code></td><td>a design file the epic added is still in docs/work at the epic's end</td><td>retire</td></tr>
   </tbody>
@@ -429,15 +513,15 @@ design  &lt;file&gt;  &lt;kind&gt;  &lt;status&gt;[  retired]
 new|changed|deleted  &lt;path&gt;  built by &lt;doc file&gt; | explained: &lt;why&gt;
 RED  &lt;check&gt;  &lt;subject&gt;  &lt;message&gt;
 design --since &lt;base&gt;[ --epic-end]: green | &lt;n&gt; red</pre>
-<p data-c="checks-exit">It exits 0 when nothing is open, stale or bad; 1 otherwise; 2 on a usage error.</p>
+<p data-c="checks-exit">Exits 0 when nothing is open, stale or bad; 1 otherwise; 2 on a usage error.</p>
 
 <h2 id="grows">How this book grows</h2>
 <ul data-c="lifecycle">
-  <li>A slug is never renamed: a rule that changes keeps its slug or is marked deprecated with a pointer, so a past design doc's citation still means what it meant.</li>
-  <li>The book is frozen while a design is open: a design reads the book as it was at step 1; a change found during it lands at retirement (step 8).</li>
-  <li>It grows two ways: a design's proposals (a new word, key, colour meaning or rule) at its retirement, and any epic's distillation that surfaces, locks or contradicts a design convention.</li>
-  <li>Each rule says what it binds: a screen, a part, or both.</li>
-  <li>A change to this book is a normal commit; it names the design doc that brought it.</li>
+  <li>A slug is never renamed: a changed rule keeps it, or is deprecated with a pointer.</li>
+  <li>The book is frozen while a design is open; a change found then lands at retirement (step 8).</li>
+  <li>It grows two ways: a design's proposals at its retirement, and an epic's distillation of a convention.</li>
+  <li>Each rule says what it binds: screen, part, or both.</li>
+  <li>A change to this book is a normal commit naming the design doc that brought it.</li>
 </ul>
 
   </main>

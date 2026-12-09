@@ -35,7 +35,7 @@ test('classify: Keel\'s tokens and structural utilities are legal', () => {
 });
 
 test('classify: an off-list class from a closed scale or from Tailwind\'s default is refused as off-list', () => {
-  for (const cls of ['text-sm', 'bg-red-500', 'p-5', 'p-2', 'rounded-2xl', 'font-bold', 'font-semibold', 'leading-7', 'border-2', 'opacity-50', 'z-10', 'duration-150', 'shadow-lg', 'text-blue', 'text-ok', 'bg-surface', 'bg-gradient-to-r', 'from-primary', 'eyebrow', 'text-eyebrow', 'bg-tint']) {
+  for (const cls of ['text-sm', 'bg-red-500', 'p-5', 'p-2', 'rounded-2xl', 'font-bold', 'font-semibold', 'leading-7', 'border-2', 'opacity-40', 'z-10', 'duration-150', 'shadow-lg', 'text-blue', 'text-ok', 'bg-surface', 'bg-gradient-to-r', 'from-primary', 'eyebrow', 'text-eyebrow', 'bg-tint']) {
     expect(classify(cls), cls).toMatchObject({ legal: false, kind: 'offlist' });
   }
 });
@@ -46,7 +46,9 @@ test('classify: an arbitrary value is refused as arbitrary, with its value', () 
 });
 
 test('classify: a modifier step not on its owner\'s scale is refused as modifier, naming the steps', () => {
-  expect(classify('bg-ink/50')).toMatchObject({ legal: false, kind: 'modifier', value: '50', owner: 'bg-ink', steps: ['disabled', 'hover'] });
+  const modifier = classify('bg-ink/40');
+  expect(modifier).toMatchObject({ legal: false, kind: 'modifier', value: '40', owner: 'bg-ink' });
+  expect(modifier.legal === false && modifier.kind === 'modifier' ? modifier.steps : []).toEqual(expect.arrayContaining(['disabled', 'hover', '50']));
 });
 
 test('classify: the dark: variant is refused anywhere in the variant chain, even on a legal utility', () => {
@@ -59,10 +61,13 @@ test('classify: a variant the closed config does not have (a breakpoint, an arbi
   expect(classify('[&>*]:p-2')).toMatchObject({ legal: false, kind: 'variant', value: '[&>*]' });
 });
 
-test('the closed context empties every scale Keel does not declare: no z-, duration- or shadow- class is emittable', () => {
+test('the closed context empties every scale Keel does not declare: only Keel\'s z step, no duration or shadow class is emittable', () => {
   const list: string[] = emittableClasses;
   expect(list).toContain('p-xs');
-  expect(list.some((c) => /^(z|duration|delay|blur|scale|rotate)-/.test(c))).toBe(false);
+  expect(list).toContain('z-popup');
+  expect(list.some((c) => /^(duration|delay|blur|scale|rotate)-/.test(c))).toBe(false);
+  expect(list).not.toContain('z-10');
+  expect(list).not.toContain('z-50');
   for (const cls of ['shadow', 'shadow-lg', 'shadow-md']) expect(list).not.toContain(cls);
   expect(closedContext({ spacing: {} }).getClassList()).not.toContain('p-xs');
 });
@@ -146,13 +151,13 @@ test('collectClasses reads every value a reassigned binding takes', () => {
 });
 
 test('the scales Tailwind derives from spacing are closed too: no default fraction, keyword or spacing step leaks through them', () => {
-  for (const cls of ['w-1/3', 'w-xs', 'h-screen', 'min-h-screen', 'size-full', 'inset-1/2', '-top-full', 'top-0', 'translate-x-1/2', 'basis-1/2', 'mt-xs', 'space-x-xs', 'scroll-m-xs', 'indent-xs']) {
+  for (const cls of ['w-1/3', 'w-xs', 'h-screen', 'min-h-screen', 'size-full', 'inset-1/2', '-top-full', 'top-xs', 'inset-xs', 'translate-x-1/2', 'basis-1/2', 'mt-xs', 'space-x-xs', 'scroll-m-xs', 'indent-xs']) {
     expect(classify(cls), cls).toMatchObject({ legal: false, kind: 'offlist' });
   }
 });
 
 test('the members the window draws from those scales stay legal', () => {
-  for (const cls of ['w-full', 'min-w-0', 'min-h-full', 'mx-auto', 'm-0', 'h-control', 'h-badge', 'p-xs', 'px-xxl', 'pt-xs', 'pl-xl', 'gap-sm', 'gap-half']) expect(classify(cls), cls).toEqual({ legal: true });
+  for (const cls of ['w-full', 'min-w-0', 'min-h-full', 'mx-auto', 'm-0', 'h-control', 'h-badge', 'p-xs', 'px-xxl', 'pt-xs', 'pl-xl', 'gap-sm', 'gap-half', 'inset-0', 'min-w-middle', 'min-h-0', 'w-grip', 'border-thick', 'cursor-col-resize', 'cursor-row-resize', 'cursor-grabbing', 'w-dot', 'h-xs']) expect(classify(cls), cls).toEqual({ legal: true });
 });
 
 // ---- Review round 2: honest code is not refused ----

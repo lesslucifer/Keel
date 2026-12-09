@@ -49,7 +49,7 @@ function colourVariables(): string[] {
 }
 
 test('the colour tokens are mx3a\'s: the grounds, the rules, the ink, the black action and its outline twin, three state badges, the warn tone (E-APPLIVE.W3) and the problem colour', () => {
-  expect(colourVariables().sort()).toEqual(['canvas', 'card', 'edge', 'found', 'ink', 'ink-secondary', 'line', 'missing', 'on-found', 'on-missing', 'on-primary', 'on-set', 'on-warn', 'outline', 'primary', 'problem', 'set', 'warn']);
+  expect(colourVariables().sort()).toEqual(['canvas', 'card', 'dim', 'edge', 'found', 'ink', 'ink-secondary', 'line', 'missing', 'on-found', 'on-missing', 'on-primary', 'on-set', 'on-warn', 'outline', 'primary', 'problem', 'set', 'warn']);
 });
 
 /** mx3a's colours, as R G B triplets: light is its day world, dark its night world. */
@@ -73,6 +73,8 @@ const DESIGN: Record<string, { light: string; dark: string }> = {
   // E-APPLIVE.W3's one new pair: the warn tone, amber (the W3 design, open point 2).
   warn: { light: '255 236 200', dark: '92 60 0' },
   'on-warn': { light: '122 72 0', dark: '255 214 150' },
+  // E-APPBUILD.W6's dim layer: a chrome colour, dark by day and black by night.
+  dim: { light: '17 17 17', dark: '0 0 0' },
 };
 
 test('each colour is mx3a\'s value: day for light, night for dark', () => {
@@ -87,7 +89,7 @@ test('a secondary button is an outline with no fill; its hover is a faint wash o
   const alpha = (body: string, v: string) => new RegExp(`--${v}\\s*:\\s*([\\d.]+);`).exec(body)?.[1];
   expect([alpha(light(), 'hover-alpha'), alpha(dark(), 'hover-alpha')]).toEqual(['0.06', '0.1']);
   const opacity = (config.theme?.opacity ?? {}) as Record<string, string>;
-  expect(opacity).toEqual({ disabled: '0.45', hover: 'var(--hover-alpha)' });
+  expect(opacity).toEqual({ disabled: '0.45', hover: 'var(--hover-alpha)', 50: '0.5' });
 });
 
 test('type: Mistral\'s faces on the Mac - New York (ui-serif) for the screen title and section heads, the system sans for the rest, mono for paths', () => {
@@ -101,7 +103,7 @@ test('type: Mistral\'s scale - a 34px title, 20px section heads, both tracked in
   expect(sizes.heading).toEqual(['34px', { lineHeight: '38px', letterSpacing: '-0.5px' }]);
   expect(sizes.section).toEqual(['20px', { lineHeight: '26px', letterSpacing: '-0.2px' }]);
   expect(Object.keys(sizes)).not.toContain('eyebrow');
-  expect(config.theme?.fontWeight).toEqual({ regular: '400', ui: '500', medium: '600' });
+  expect(config.theme?.fontWeight).toEqual({ thin: '200', light: '300', regular: '400', ui: '500', medium: '600' });
 });
 
 test('shapes and depth: 12px cards, pills for every button and badge, a 3px brand mark, and no shadow but none', () => {
@@ -110,7 +112,7 @@ test('shapes and depth: 12px cards, pills for every button and badge, a 3px bran
 });
 
 test('spacing is the 8px scale, a 4px half step, mx3a\'s 14px row, the control heights and the run panel\'s bar', () => {
-  expect(config.theme?.spacing).toEqual({ 0: '0px', px: '1px', half: '4px', xs: '8px', sm: '12px', row: '14px', md: '16px', lg: '20px', xl: '24px', xxl: '32px', huge: '40px', badge: '22px', control: '32px', bar: '36px' });
+  expect(config.theme?.spacing).toEqual({ 0: '0px', px: '1px', half: '4px', xs: '8px', sm: '12px', row: '14px', md: '16px', lg: '20px', xl: '24px', xxl: '32px', huge: '40px', badge: '22px', control: '32px', snug: '6px', bar: '36px' });
 });
 
 test('no gradient anywhere: no background-image and no gradient-stop scale, and no gradient in styles.css', () => {
@@ -170,11 +172,11 @@ test('no declared scale equals Tailwind\'s default for it', () => {
 });
 
 test('Tailwind emits Keel\'s tokens and nothing from its own default scales', async () => {
-  const content = 'p-md bg-canvas bg-card text-ink text-body rounded-pill font-ui hover:bg-ink/hover text-sm p-5 bg-red-500 rounded-2xl font-bold font-semibold leading-7 text-ink/50 border-2 shadow-lg bg-gradient-to-r from-primary to-ink';
+  const content = 'p-md bg-canvas bg-card text-ink text-body rounded-pill font-ui hover:bg-ink/hover text-sm p-5 bg-red-500 rounded-2xl font-bold font-semibold leading-7 text-ink/40 border-2 shadow-lg bg-gradient-to-r from-primary to-ink';
   const out = await postcss([tailwindcss({ ...config, content: [{ raw: content, extension: 'html' }] })]).process('@tailwind utilities;', { from: undefined });
   const emitted = new Set([...out.css.matchAll(/\.((?:\\.|[^\s{},:>~+[\]().])+)/g)].map((m) => (m[1] as string).replace(/\\/g, '')));
   for (const cls of ['p-md', 'bg-canvas', 'bg-card', 'text-ink', 'text-body', 'rounded-pill', 'font-ui', 'hover:bg-ink/hover']) expect(emitted.has(cls), cls).toBe(true);
-  for (const cls of ['text-sm', 'p-5', 'bg-red-500', 'rounded-2xl', 'font-bold', 'font-semibold', 'leading-7', 'text-ink/50', 'border-2', 'shadow-lg', 'bg-gradient-to-r', 'from-primary', 'to-ink']) expect(emitted.has(cls), cls).toBe(false);
+  for (const cls of ['text-sm', 'p-5', 'bg-red-500', 'rounded-2xl', 'font-bold', 'font-semibold', 'leading-7', 'text-ink/40', 'border-2', 'shadow-lg', 'bg-gradient-to-r', 'from-primary', 'to-ink']) expect(emitted.has(cls), cls).toBe(false);
   expect(out.css).toContain('rgb(var(--ink) / var(--hover-alpha))');
 });
 
@@ -184,11 +186,22 @@ test('the window\'s entry imports styles.css', () => {
 
 test('the spacing-derived scales the window uses are declared with exactly their members; padding and gap draw on the spacing tokens, height on them and full', () => {
   const theme = config.theme as Record<string, unknown>;
-  expect(theme.width).toEqual({ full: '100%', sm: '12px' });
-  expect(theme.minWidth).toEqual({ 0: '0px' });
-  expect(theme.minHeight).toEqual({ full: '100%' });
+  expect(theme.width).toEqual({ full: '100%', sm: '12px', badge: '22px', control: '32px', bar: '36px', cell: '152px', cell2: '320px', cell3: '488px', grip: '6px', dot: '8px', popup: '88%' });
+  expect(theme.minWidth).toEqual({ 0: '0px', button: '104px', 'button-small': '80px', middle: '360px' });
+  expect(theme.inset).toEqual({ 0: '0px' });
+  // A badge's and a control's least height are the spacing tokens of the same name (a wrapped text grows the box).
+  expect(theme.minHeight).toEqual({ 0: '0px', full: '100%', badge: '22px', control: '32px', bar: '36px' });
   expect(theme.margin).toEqual({ 0: '0px', auto: 'auto' });
   const ours = resolveConfig(config).theme as Record<string, unknown>;
   for (const scale of ['padding', 'gap']) expect(ours[scale], scale).toEqual(ours.spacing);
   expect(ours.height).toEqual({ ...(ours.spacing as object), full: '100%' });
+});
+
+test('E-APPBUILD.W6: the popup has one z step, its most width and height, and one spinner that holds still under reduced motion', () => {
+  const theme = config.theme as Record<string, unknown>;
+  expect(theme.zIndex).toEqual({ popup: '30' });
+  expect(theme.maxWidth).toEqual({ none: 'none', full: '100%', column: '720px', popup: '960px' });
+  expect(theme.maxHeight).toEqual({ popup: '88%' });
+  expect(theme.animation).toEqual({ spin: 'spin 1s linear infinite', none: 'none' });
+  expect(theme.keyframes).toEqual({ spin: { to: { transform: 'rotate(360deg)' } } });
 });

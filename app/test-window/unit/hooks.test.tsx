@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { expect, test } from 'vitest';
 import type { Answer, Change, View } from '../../src/shared/contract.ts';
 import { BridgeProvider } from '../../src/window/bridge.ts';
-import { alertText, answerText, changeText, deliveryKey, deliveryOf, sinceText, useAction, useAppState, useMessages, useWaiting } from '../../src/window/hooks.ts';
+import { alertText, answerText, changeText, deliveryKey, deliveryOf, sinceText, useAction, useAppState, useMessages, useWaiting, useWindowSize } from '../../src/window/hooks.ts';
 import { deferred, makeStub, ok, sampleState, type Stub } from '../support/stub-bridge.ts';
 
 const within = (stub: Stub) => ({ wrapper: ({ children }: { children: ReactNode }) => <BridgeProvider bridge={stub.bridge}>{children}</BridgeProvider> });
@@ -271,4 +271,29 @@ test('useMessages.send: Sending while it goes, then the kept message added; a re
   expect(result.current.error).toBe('Not sent: the message must be 1-1000 visible characters, no control or format character.');
   expect(result.current.list).toHaveLength(1);
   expect(stub.asks.filter((a) => a.name === 'live.message')).toHaveLength(2);
+});
+
+test('useWindowSize holds the window\'s inner size, draws again on each resize, and stops listening on unmount', () => {
+  const { width, height } = { width: window.innerWidth, height: window.innerHeight };
+  const { result, unmount } = renderHook(() => useWindowSize());
+  expect(result.current).toEqual({ width, height });
+  act(() => {
+    window.innerWidth = 700;
+    window.innerHeight = 500;
+    window.dispatchEvent(new Event('resize'));
+  });
+  expect(result.current).toEqual({ width: 700, height: 500 });
+  const same = result.current;
+  act(() => {
+    window.dispatchEvent(new Event('resize'));
+  });
+  expect(result.current).toBe(same);
+  unmount();
+  act(() => {
+    window.innerWidth = 900;
+    window.dispatchEvent(new Event('resize'));
+  });
+  expect(result.current).toEqual({ width: 700, height: 500 });
+  window.innerWidth = width;
+  window.innerHeight = height;
 });

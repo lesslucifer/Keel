@@ -22,7 +22,7 @@ test('no test runs router-app.sh, or a copy of it, without a working directory o
     const lines = readFileSync(f, 'utf8').split('\n');
     lines.forEach((line, i) => {
       if (!/\b(execFileSync|execFile|spawnSync|spawn)\(/.test(line)) return;
-      const call = lines.slice(i, i + 8).join('\n').split(/\n\s*\n|;\s*$/m)[0];
+      const call = lines.slice(i, i + 8).join('\n').split(/\n\s*\n|;\s*$/m)[0] ?? '';
       if (line.includes("'chmod'")) return;
       // the script by name, or held in a variable called `script`
       if (!call.includes("'router-app.sh'") && !/\b(execFileSync|execFile|spawnSync|spawn)\(script\b/.test(line)) return;

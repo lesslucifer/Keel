@@ -160,11 +160,21 @@ pub fn assert_not_a_real_router_root(dir: &Path) {
 
 /// The only way a test spawns a process that can reach git (enforced by `every_test_spawn_strips_gits_env`).
 /// It runs on the test PATH, so a git it reaches is the real one (`every_test_path_comes_from_common`).
+/// Every inherited `KEEL_*` is removed: a caller's KEEL_HOME (the installed app's folder, older than the
+/// build under test) made `keel link` refuse it (E-APPBUILD.W9). A test sets the ones it owns on `c`.
 pub fn cmd(prog: impl AsRef<OsStr>) -> Command {
     let mut c = no_git_env(Command::new(prog));
+    for (k, _) in std::env::vars_os() {
+        if k.to_string_lossy().starts_with(KEEL_ENV_PREFIX) {
+            c.env_remove(k);
+        }
+    }
     c.env("PATH", path());
     c
 }
+
+/// The prefix of Keel's own environment variables, none of which a test inherits from its caller.
+pub const KEEL_ENV_PREFIX: &str = "KEEL_";
 
 /// The rows `sql` (one SELECT) reads from the SQLite file `db`, read-only through the sqlite3 CLI, as JSON objects
 /// (the router's store, E-APPHIST.W1). A statement that fails fails the test.

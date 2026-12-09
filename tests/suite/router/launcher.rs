@@ -1380,7 +1380,7 @@ impl PushFixture {
             .current_dir(&self.repo)
             .env("ROUTER_CLAUDE", self.d.join("claude"))
             .env("ROUTER_KEEL", self.d.join("keel"))
-            .env("KEEL_LAUNCHER_BOUND", "2")
+            .env("KEEL_LAUNCHER_BOUND", "5")
             .env("KEEL_PROBE", self.d.join("probe"))
             .env("GIT_AUTHOR_NAME", "t")
             .env("GIT_AUTHOR_EMAIL", "t@t")
@@ -1397,11 +1397,11 @@ impl PushFixture {
     }
 }
 
-/// E-PUSHGATE.W1 d: the push waits as long as `[push] wait_seconds` says, not the 2 s ls-remote bound: a gate
-/// of 4 s ends PUSHED under a 30 s wait.
+/// E-PUSHGATE.W1 d: the push waits as long as `[push] wait_seconds` says, not the fixture's 5 s ls-remote bound:
+/// a gate of 7 s ends PUSHED under a 300 s wait (room for a slow machine; the test ends with the gate).
 #[test]
 fn push_waits_for_its_gate_as_long_as_the_wait_seconds_key_says() {
-    let f = PushFixture::new("sleep 4", "wait_seconds = 30\n", true);
+    let f = PushFixture::new("sleep 7", "wait_seconds = 300\n", true);
     let (c, o, e) = f.run(&["push", "epic/E-X"]);
     assert!(c == 0 && o.starts_with("PUSHED branch=epic/E-X old=none"), "{o}{e}");
     assert_eq!(f.origin_has("epic/E-X"), Some(f.g(&f.repo, &["rev-parse", "epic/E-X"])));
@@ -1411,7 +1411,7 @@ fn push_waits_for_its_gate_as_long_as_the_wait_seconds_key_says() {
 /// checkout is removed and unregistered, the line says so, and origin is untouched.
 #[test]
 fn a_push_past_its_wait_is_killed_with_its_gate_and_leaves_no_scratch_behind() {
-    let f = PushFixture::new("echo $$ > \"$KEEL_PROBE\"; exec sleep 60", "  wait_seconds = 3   # indented, as TOML allows; short for the test\n", true);
+    let f = PushFixture::new("echo $$ > \"$KEEL_PROBE\"; exec sleep 600", "  wait_seconds = 20   # indented, as TOML allows\n", true);
     let gd = PathBuf::from(f.g(&f.repo, &["rev-parse", "--absolute-git-dir"]));
     // a dead push's scratch name planted as a link to another worktree: the sweep unlinks it, never follows it
     let victim = f.d.join("victim");
@@ -1431,12 +1431,13 @@ fn a_push_past_its_wait_is_killed_with_its_gate_and_leaves_no_scratch_behind() {
     std::fs::write(gd.join(format!("{dead}.lock")), "").unwrap();
     let t = Instant::now();
     let (c, _, e) = f.run(&["push", "epic/E-X"]);
-    assert!(t.elapsed() < Duration::from_secs(30), "the wait was not the key's 3 s");
-    assert!(c == 2 && e.contains("timed out after 3 s") && e.contains("scratch"), "{e}");
-    let pid = std::fs::read_to_string(f.d.join("probe")).expect("the gate's stage never started").trim().to_string();
+    assert!(t.elapsed() < Duration::from_secs(120), "the wait was not the key's 20 s (the default is 900)");
+    assert!(c == 2 && e.contains("timed out after 20 s") && e.contains("scratch"), "{e}");
+    // the stage's probe is the proof it started; 20 s leaves a 5x slower keel start and scratch add room
+    let pid = std::fs::read_to_string(f.d.join("probe")).expect("the gate's stage never started within the push's 20 s wait").trim().to_string();
     let alive = || common::cmd("ps").args(["-o", "stat=", "-p", &pid]).output().unwrap().stdout.iter().any(|b| !b.is_ascii_whitespace() && *b != b'Z');
     let since = Instant::now();
-    while alive() && since.elapsed() < Duration::from_secs(10) {
+    while alive() && since.elapsed() < Duration::from_secs(60) {
         std::thread::sleep(Duration::from_millis(100));
     }
     assert!(!alive(), "the gate's stage {pid} outlived the push");

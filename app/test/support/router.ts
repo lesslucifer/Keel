@@ -100,8 +100,13 @@ export function fakeClaude(bin: string): string {
   return file;
 }
 
+/** One user message as claude's input receives it from the host: a JSON line, never the bare text. */
+export function userLine(content: string): string {
+  return JSON.stringify({ type: 'user', message: { role: 'user', content } });
+}
+
 /** The app's start signal as claude's input receives it: the host's first line (E-APPLIVE.W4 review I1). */
-export const START_LINE = JSON.stringify({ type: 'user', message: { role: 'user', content: START_TEXT } });
+export const START_LINE = userLine(START_TEXT);
 
 /** The input lines the fake received after the start signal, raw. */
 export function afterStart(file: string): string[] {
